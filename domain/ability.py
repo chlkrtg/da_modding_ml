@@ -5,38 +5,39 @@ from dataclasses import dataclass
 
 @dataclass
 class Ability:
-    """Полная запись способности из abi_base.gda.
+    """Полная запись способности из abi_base.gda (115 столбцов)."""
 
-    Поля сгруппированы по логическим блокам, соответствуют
-    реальной структуре GFF v4.0 из Dragon Age 2.
-    """
-
-    # ── Идентификация ──
+    # ── Идентификация (столбцы 1-10) ──
     id: int
     label: str
     name_strref: int
     desc_strref: int
     icon: str
 
-    # ── Дерево способностей ──
-    tree_x: int = 0
-    tree_y: int = 0
+    # ── Дерево способностей (столбцы 11-28) ──
+    parent_1: int = 0
+    parent_2: int = 0
+    parent_3: int = 0
+    branch_prereq: int = 0
     prereq_investment: int = 0
     prereq_level: int = 0
+    tree_x: int = 0
+    tree_y: int = 0
     upgrade_1: int = 0
     upgrade_2: int = 0
     upgrade_3: int = 0
     upgrade_4: int = 0
 
-    # ── Тип и стоимость ──
+    # ── Тип и стоимость (столбцы 29-36) ──
+    flags: int = 0
     type_category: int = 0
     type_cost: int = 0
     type_use: int = 0
-    cost: int = 0
-    cooldown: int = 0
+    cost: float = 0.0
+    cooldown: float = 0.0
     cooldown_group: int = 0
 
-    # ── Таргетинг ──
+    # ── Таргетинг (столбцы 37-47) ──
     target_type: int = 1
     target_auto: bool = False
     target_range: int = 0
@@ -45,22 +46,20 @@ class Ability:
     aoe_primary: int = 0
     aoe_secondary: int = 0
 
-    # ── Анимация ──
+    # ── Анимация (столбцы 48-59) ──
     animation: int = 0
     animation_base: str = ""
     animation_override: str = ""
-    animation_sound: str = ""
-    draw_weapon: bool = False
+    draw_weapon: int = 0
     weapon_trail: int = 0
+    ai_threat: float = 0.0
 
-    # ── AI ──
-    ai_threat: int = 0
-
-    # ── Скрипт ──
+    # ── Скрипт (столбцы 60-63) ──
     script: str = ""
-    script_param: int = 0
+    script_flag_1: bool = False
+    script_flag_2: bool = False
 
-    # ── Эффекты (10 слотов) ──
+    # ── Эффекты (столбцы 76-85) ──
     effect_1: int = 0
     effect_2: int = 0
     effect_3: int = 0
@@ -72,7 +71,7 @@ class Ability:
     effect_9: int = 0
     effect_10: int = 0
 
-    # ── Пассивные свойства (10 слотов) ──
+    # ── Пассивки (столбцы 86-95) ──
     passive_1: int = 0
     passive_2: int = 0
     passive_3: int = 0
@@ -84,7 +83,7 @@ class Ability:
     passive_9: int = 0
     passive_10: int = 0
 
-    # ── Боевые параметры (float_1–12) ──
+    # ── Боевые параметры (столбцы 96-107) ──
     damage_mult: float = 0.0
     hit_count: float = 0.0
     duration: float = 0.0
@@ -98,14 +97,16 @@ class Ability:
     float_11: float = 0.0
     float_12: float = 0.0
 
-    # ── Целочисленные параметры (int_1–3) ──
-    threat_level: int = 0
-    int_2: int = 0
-    int_3: int = 0
+    # ── Целочисленные параметры (столбцы 108-110) ──
+    element_type: int = 0
+    combo_strike: int = 0
+    max_targets: int = 0
 
-    flags: int = 0
+    # ── Звук (столбцы 111-115) ──
+    sound_bank: str = ""
+    sound_event: str = ""
 
-    # ── Расширенные поля ──
+    # ── Расширенные поля приложения ──
     game: str = "DA2"
     class_id: int = 0
     is_upgrade: bool = False
@@ -116,12 +117,10 @@ class Ability:
     # ── Методы ──
 
     def get_upgrade_ids(self) -> list[int]:
-        """ID улучшений (ненулевые)."""
         ids = (self.upgrade_1, self.upgrade_2, self.upgrade_3, self.upgrade_4)
         return [u for u in ids if u != 0]
 
     def get_effects(self) -> list[int]:
-        """Эффекты списком."""
         return [
             self.effect_1,
             self.effect_2,
@@ -136,7 +135,6 @@ class Ability:
         ]
 
     def get_passives(self) -> list[int]:
-        """Пассивки списком."""
         return [
             self.passive_1,
             self.passive_2,
@@ -151,7 +149,6 @@ class Ability:
         ]
 
     def get_floats(self) -> list[float]:
-        """Все float-параметры списком (для ML)."""
         return [
             self.damage_mult,
             self.hit_count,
@@ -168,11 +165,10 @@ class Ability:
         ]
 
     def get_ints(self) -> list[int]:
-        """Int-параметры списком (для ML)."""
-        return [self.threat_level, self.int_2, self.int_3]
+        return [self.element_type, self.combo_strike, self.max_targets]
 
     def is_passive(self) -> bool:
-        return self.type_use == 0
+        return self.type_use in (0, 3)
 
     def is_sustained(self) -> bool:
         return self.type_use == 2
