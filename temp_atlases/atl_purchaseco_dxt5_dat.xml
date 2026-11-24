@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<AtlasData>
+	<AtlasTexture Name="atl_PurchaseCo_dxt5_00.dds">
+		<SourceTexture Name="PurchaseConfirm_I58.dds" OffsetAndScale="0.001953 0.003906 0.587891 0.964844" OffsetAndScale_V2="0.001953 0.003906 0.587891 0.964844" AtlasSize="1024 512" OriginalImageSize="602 494"/>
+		<SourceTexture Name="PurchaseConfirm_I5B.dds" OffsetAndScale="0.001953 0.976563 0.389648 0.001953" OffsetAndScale_V2="0.001953 0.976563 0.389648 0.001953" AtlasSize="1024 512" OriginalImageSize="399 1"/>
+		<SourceTexture Name="PurchaseConfirm_I41.dds" OffsetAndScale="0.593750 0.003906 0.247070 0.089844" OffsetAndScale_V2="0.593750 0.003906 0.247070 0.089844" AtlasSize="1024 512" OriginalImageSize="253 46"/>
+		<SourceTexture Name="PurchaseConfirm_I4E.dds" OffsetAndScale="0.593750 0.101563 0.239258 0.089844" OffsetAndScale_V2="0.593750 0.101563 0.239258 0.089844" AtlasSize="1024 512" OriginalImageSize="245 46"/>
+		<SourceTexture Name="PurchaseConfirm_I3A.dds" OffsetAndScale="0.593750 0.199219 0.066406 0.132813" OffsetAndScale_V2="0.593750 0.199219 0.066406 0.132813" AtlasSize="1024 512" OriginalImageSize="68 68"/>
+	</AtlasTexture>
+</AtlasData>

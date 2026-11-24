@@ -1,18 +1,87 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="da-card p-4">
-  <h2 class="da-title h4 mb-2">Чат «Диалог» — генерация по описанию</h2>
-  <p class="small text-secondary mb-3">
-    Опишите способность словами, например: <em>«Огненный взрыв мага по площади с уроном 3.5x, стоимостью 40 маны и откатом 25 сек»</em>.
-  </p>
+<div class="da-chat-stage">
+  <!-- Верхняя строка над рамками -->
+  <div class="da-chat-header">
+    <div class="d-flex align-items-center gap-2">
+      <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt="" style="height: 67px; filter: brightness(0) invert(0.88) sepia(0.3);">
+      <span class="da-title h5 mb-0">Архивариус Киркволла</span>
+    </div>
 
-  <div id="chatBox" class="p-3 mb-3 border border-secondary rounded bg-dark" style="height: 360px; overflow-y: auto;">
-    <div class="text-secondary small">Архивариус Круга готов к работе. Опишите заклинание или приём...</div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('tree_page') }}" class="da-nav-btn">Дерево умений</a>
+      <a href="{{ url_for('history_page') }}" class="da-nav-btn">История</a>
+      <a href="{{ url_for('index') }}" class="da-nav-btn">В меню</a>
+    </div>
   </div>
 
-  <div class="input-group">
-    <input type="text" id="chatInput" class="form-control bg-dark text-light border-secondary" placeholder="Введите описание способности...">
-    <button id="sendBtn" class="btn btn-da" type="button">Отправить</button>
+  <!-- Две готические рамки рядом: слева Чат, справа Режимы и Сводка способности -->
+  <div class="da-chat-grid">
+    <!-- ЛЕВАЯ ГОТИЧЕСКАЯ РАМКА: Диалог с моделью -->
+    <div class="da-gothic-frame">
+      <div class="da-frame-title">
+        <span>Диалог с моделью</span>
+        <span class="small text-da-muted" id="activeModeBadge">Рефакторинг</span>
+      </div>
+
+      <div class="da-gothic-feed" id="chatBox">
+        <div class="da-gothic-msg bot">
+          <div class="small text-gold fw-bold mb-1">Архивариус Круга</div>
+          <div>
+            Опишите заклинание или боевой приём свободным текстом. Я переведу его в строгие поля игры
+            (<code>float_1</code>, <code>float_2</code>, <code>cost</code>, <code>cooldown</code>),
+            подберу прототипы из базы DA2 и оценю лорность с балансом.
+          </div>
+        </div>
+      </div>
+
+      <div class="da-gothic-input-row">
+        <input type="text" id="chatInput" class="da-gothic-input"
+               placeholder="Опишите способность (например: Огненный взрыв мага по площади, урон 2.5x, 35 маны, откат 18 сек)...">
+        <button id="sendBtn" type="button" class="da-nav-btn">Отправить</button>
+      </div>
+    </div>
+
+    <!-- ПРАВАЯ ГОТИЧЕСКАЯ РАМКА: Режимы и Инспектор разбора -->
+    <div class="da-gothic-frame right-frame">
+      <div class="da-frame-title">
+        <span>Кодекс и параметры</span>
+      </div>
+
+      <div>
+        <button type="button" class="da-mode-btn active"
+                data-mode="refactor"
+                data-badge="Рефакторинг"
+                data-placeholder="Опишите способность (например: Огненный взрыв мага по площади, урон 2.5x, 35 маны, откат 18 сек)...">
+          <span>◆</span>
+          <span>Рефакторинг в поля (float_1 / float_2)</span>
+        </button>
+
+        <button type="button" class="da-mode-btn"
+                data-mode="lore"
+                data-badge="Лор и аналог"
+                data-placeholder="Спросите о стихиях, школах магии или аналогах умений в Dragon Age II...">
+          <span>◆</span>
+          <span>Кодекс и Лор Dragon Age II</span>
+        </button>
+
+        <button type="button" class="da-mode-btn"
+                data-mode="concept"
+                data-badge="Концепт"
+                data-placeholder="Задайте идею (например: Ледяной контроль для мага или кровотечение для разбойника)...">
+          <span>◆</span>
+          <span>Синтез концепта и баланс</span>
+        </button>
+      </div>
+
+      <div class="da-inspector-box" id="inspectorBox">
+        <div class="text-gold text-uppercase small fw-bold mb-2">Последний разбор</div>
+        <div class="text-da-muted small">
+          Отправьте описание способности в левом окне — здесь появятся сгенерированный <code>Label</code>,
+          игровые поля, ближайший прототип и оценка баланса.
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 {% endblock %}
@@ -23,11 +92,25 @@
   const chatBox = document.getElementById("chatBox");
   const chatInput = document.getElementById("chatInput");
   const sendBtn = document.getElementById("sendBtn");
+  const modeBadge = document.getElementById("activeModeBadge");
+  const inspectorBox = document.getElementById("inspectorBox");
+  const modeBtns = document.querySelectorAll(".da-mode-btn");
+  let currentMode = "refactor";
+
+  modeBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      modeBtns.forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentMode = btn.dataset.mode;
+      modeBadge.textContent = btn.dataset.badge;
+      chatInput.placeholder = btn.dataset.placeholder;
+    });
+  });
 
   function appendMsg(author, html, isUser) {
     const div = document.createElement("div");
-    div.className = "mb-3 p-2 rounded " + (isUser ? "bg-secondary bg-opacity-25 text-end" : "border border-warning border-opacity-50");
-    div.innerHTML = `<div class="small text-gold fw-bold">${author}</div><div>${html}</div>`;
+    div.className = "da-gothic-msg " + (isUser ? "user" : "bot");
+    div.innerHTML = `<div class="small text-gold fw-bold mb-1">${author}</div><div>${html}</div>`;
     chatBox.appendChild(div);
     chatBox.scrollTop = chatBox.scrollHeight;
   }
@@ -35,7 +118,7 @@
   async function sendMessage() {
     const text = chatInput.value.trim();
     if (!text) return;
-    appendMsg("Вы", text, true);
+    appendMsg("Хоук (Вы)", text, true);
     chatInput.value = "";
 
     const resp = await fetch("{{ url_for('chat_page') }}", {
@@ -44,23 +127,40 @@
         "Content-Type": "application/json",
         "X-CSRFToken": csrfToken
       },
-      body: JSON.stringify({ message: text })
+      body: JSON.stringify({ message: text, mode: currentMode })
     });
     const data = await resp.json();
     if (!resp.ok) {
-      appendMsg("Ошибка", data.error || "Сбой ML API", false);
+      appendMsg("Ошибка", data.error || "Ошибка связи с ML API", false);
       return;
     }
     const p = data.prediction;
     const f = data.parsed_features;
-    const topProto = p.prototypes && p.prototypes ? p.prototypes.label : "нет";
+    const topProto = (p.prototypes && p.prototypes.length > 0) ? p.prototypes.label : "нет";
+
     appendMsg(
-      "Архивариус (ML)",
-      `<strong>Label:</strong> <code>${p.suggested_label}</code><br>` +
-      `<strong>Распознано:</strong> Cost=${f.cost}, CD=${f.cooldown}s, Dmg=${f.damage_mult}x<br>` +
-      `<strong>Прототип:</strong> ${topProto} | <strong>Лорность:</strong> ${(p.lore_score * 100).toFixed(1)}% | <strong>Баланс:</strong> ${p.balance_verdict}`,
+      "Архивариус Круга",
+      `Распознано как <code>${p.suggested_label}</code>. Ближайший игровой аналог: <code>${topProto}</code>. ` +
+      `Лорность: <strong>${(p.lore_score * 100).toFixed(1)}%</strong>, баланс: <span class="text-gold text-uppercase">${p.balance_verdict}</span>.`,
       false
     );
+
+    inspectorBox.innerHTML = `
+      <div class="text-gold text-uppercase small fw-bold mb-2">Карточка способности</div>
+      <div class="mb-2"><strong>Label:</strong> <code>${p.suggested_label}</code></div>
+      <ul class="list-unstyled small mb-2">
+        <li><code>float_1</code> (Урон): <strong>${f.damage_mult}x</strong></li>
+        <li><code>float_2</code> (Сила / Force): <strong>${f.hit_count}</strong></li>
+        <li><code>cost</code> (Мана/Вынос.): <strong>${f.cost}</strong></li>
+        <li><code>cooldown</code> (Откат): <strong>${f.cooldown} с</strong></li>
+        <li><code>int_1</code> (Стихия): <strong>${f.element_type}</strong></li>
+      </ul>
+      <div class="small border-top border-secondary pt-2">
+        <div>Прототип: <code>${topProto}</code></div>
+        <div>Лорность: <strong>${(p.lore_score * 100).toFixed(1)}%</strong></div>
+        <div>Вердикт: <span class="text-gold text-uppercase fw-bold">${p.balance_verdict}</span></div>
+      </div>
+    `;
   }
 
   sendBtn.addEventListener("click", sendMessage);

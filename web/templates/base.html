@@ -13,6 +13,10 @@
   </script>
 </head>
 <body>
+<div class="da-page-curtain" id="daPageCurtain">
+  <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt="" class="da-curtain-book mb-2">
+  <div class="small text-gold text-uppercase" style="letter-spacing: 0.22em;">Открытие хроник...</div>
+</div>
 <nav class="navbar navbar-expand-lg navbar-da mb-4">
   <div class="container">
     <a class="navbar-brand fw-bold" href="{{ url_for('index') }}">DA2 Modding ML</a>
@@ -57,5 +61,23 @@
 
 <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
 {% block scripts %}{% endblock %}
+<script>
+  const curtain = document.getElementById("daPageCurtain");
+  document.addEventListener("click", (e) => {
+    const link = e.target.closest("a[href]");
+    if (!link) return;
+    const href = link.getAttribute("href");
+    if (!href || href.startsWith("#") || href.startsWith("http") || link.target === "_blank") return;
+    e.preventDefault();
+    curtain.classList.add("active");
+    setTimeout(() => {
+      window.location.href = href;
+    }, 280);
+  });
+
+  window.addEventListener("pageshow", () => {
+    curtain.classList.remove("active");
+  });
+</script>
 </body>
 </html>
