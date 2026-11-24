@@ -82,7 +82,7 @@ ignore_missing_imports = true
 follow_imports = "skip"
 
 [[tool.mypy.overrides]]
-module = ["web.*"]
+module = ["web.*", "tests.*"]
 disallow_subclassing_any = false
 disallow_untyped_decorators = false
 
