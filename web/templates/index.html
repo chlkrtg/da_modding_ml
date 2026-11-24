@@ -1,31 +1,84 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="da-card p-5 text-center my-4">
-  <p class="text-uppercase small text-gold mb-2">Dragon Age II • Bioware GDA Modding Suite</p>
-  <h1 class="display-5 fw-bold da-title mb-3">Кузница способностей</h1>
-  <p class="lead mx-auto mb-4" style="max-width: 680px;">
-    Проектируйте новые таланты и заклинания для Dragon Age II с помощью ансамбля из 4 ML-моделей:
-    поиск игровых прототипов, генерация системных имён, проверка лорности и баланса с экспортом в <code>.xls</code> для <code>ExcelProcessor.exe</code>.
-  </p>
+<div class="da-stage" id="daStage">
+  <!-- НИЖНИЙ СЛОЙ: Главное меню с оригинальными слоями игры -->
+  <div class="da-menu-screen">
+    <div class="da-menu-sky-glow"></div>
+    <div class="da-menu-cliffs"></div>
+    <!-- Постоянная мягкая пульсация кровавой дымки (startmenu_I128) -->
+    <div class="da-blood-smear"></div>
+    <!-- Слой трещин (startmenu_IE9), вспыхивающий при нажатии клавиши -->
+    <div class="da-cracks-flash"></div>
+    <div class="da-menu-prow"></div>
 
-  <div class="d-flex justify-content-center gap-3 flex-wrap mb-4">
-    {% if current_user.is_authenticated %}
-      <a href="{{ url_for('model_page') }}" class="btn btn-da btn-lg px-4">Создать способность</a>
-      <a href="{{ url_for('chat_page') }}" class="btn btn-da-outline btn-lg px-4">Открыть чат «Диалог»</a>
-      <a href="{{ url_for('tree_page') }}" class="btn btn-da-outline btn-lg px-4">Дерево ({{ history_count }})</a>
-    {% else %}
-      <a href="{{ url_for('login') }}" class="btn btn-da btn-lg px-5">Войти в кузницу</a>
-      <a href="{{ url_for('register') }}" class="btn btn-da-outline btn-lg px-5">Создать героя</a>
-    {% endif %}
+    <div class="da-menu-content">
+      <div class="d-flex align-items-center justify-content-end gap-3 mb-1">
+        <div>
+          <img src="{{ url_for('static', filename='img/startmenu_I11E.png') }}" alt="Dragon Age II" class="da-menu-logo-img">
+          <div class="da-game-sub" style="font-size: 0.75rem;">Modding ML Suite</div>
+        </div>
+        <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt="Crest" class="da-menu-crest">
+      </div>
+
+      <ul class="da-menu-list">
+        {% if current_user.is_authenticated %}
+          <li><a href="{{ url_for('model_page') }}" class="da-menu-link">Конструктор способностей</a></li>
+          <li><a href="{{ url_for('chat_page') }}" class="da-menu-link">Чат «Диалог» с моделью</a></li>
+          <li><a href="{{ url_for('tree_page') }}" class="da-menu-link">Дерево способностей ({{ history_count }})</a></li>
+          <li><a href="{{ url_for('history_page') }}" class="da-menu-link">История создания</a></li>
+          <li><a href="{{ url_for('logout') }}" class="da-menu-link text-danger">Выйти ({{ current_user.username }})</a></li>
+        {% else %}
+          <li><a href="{{ url_for('login') }}" class="da-menu-link">Войти в профиль</a></li>
+          <li><a href="{{ url_for('register') }}" class="da-menu-link">Создать нового героя</a></li>
+          <li><a href="{{ url_for('model_page') }}" class="da-menu-link">Конструктор способностей</a></li>
+          <li><a href="{{ url_for('chat_page') }}" class="da-menu-link">Чат «Диалог» с моделью</a></li>
+        {% endif %}
+      </ul>
+    </div>
+
+    <div class="da-status-footer">
+      ML API:
+      {% if ml_online %}
+        <span class="text-gold">ONLINE (4 модели готовы)</span>
+      {% else %}
+        <span class="text-danger">OFFLINE (запустите FastAPI на порту 8000)</span>
+      {% endif %}
+    </div>
   </div>
 
-  <div class="small">
-    Статус ML API:
-    {% if ml_online %}
-      <span class="badge bg-success">ONLINE (4 модели активны)</span>
-    {% else %}
-      <span class="badge bg-danger">OFFLINE (запустите FastAPI на порту 8000)</span>
-    {% endif %}
+  <!-- ВЕРХНИЙ СЛОЙ: Заставка (Мужчина вверх, Женщина вниз) -->
+  <div class="da-splash-overlay" id="splashOverlay">
+    <div class="da-half-left"></div>
+    <div class="da-half-right"></div>
+
+    <div class="da-splash-center">
+      <!-- Пульсирующий кровавый росчерк (startmenu_I128) -->
+      <img src="{{ url_for('static', filename='img/startmenu_I110.png') }}" alt="Dragon Age II" class="da-splash-logo-img" style="position: relative; z-index: 14;">
+      <div class="da-game-sub" style="position: relative; z-index: 14;">Modding ML Suite • Kirkwall Forge</div>
+      <div class="da-press-start" style="position: relative; z-index: 14;">Нажмите любую клавишу или кликните, чтобы продолжить</div>
+    </div>
   </div>
 </div>
 {% endblock %}
+
+{% block scripts %}
+<script>
+  const stage = document.getElementById("daStage");
+  const overlay = document.getElementById("splashOverlay");
+  let opened = false;
+
+  function openMenuStage() {
+    if (opened) return;
+    opened = true;
+    stage.classList.add("cracking");
+    stage.classList.add("opened");
+    sessionStorage.setItem("da2_menu_entered", "1");
+  }
+
+  if (sessionStorage.getItem("da2_menu_entered") !== "1") {
+    overlay.addEventListener("click", openMenuStage);
+    window.addEventListener("keydown", openMenuStage, { once: true });
+  }
+</script>
+{% endblock %}
+

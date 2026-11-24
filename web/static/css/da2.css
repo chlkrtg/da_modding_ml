@@ -1,0 +1,559 @@
+/* Фирменная тема Dragon Age II: Obsidian, Parchment & Split-Screen Transition */
+
+:root {
+  --da-bg-deep: #090707;
+  --da-bg-stone: #14100e;
+  --da-panel: rgba(24, 19, 16, 0.94);
+  --da-panel-inner: #100d0b;
+  --da-gold: #d4af63;
+  --da-gold-bright: #f2cf85;
+  --da-gold-dim: #6e5529;
+  --da-blood: #8f1d1d;
+  --da-blood-glow: rgba(168, 28, 28, 0.35);
+  --da-text: #ebe1ce;
+  --da-muted: #9e917d;
+}
+
+body {
+  background-color: var(--da-bg-deep);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, var(--da-blood-glow) 0%, transparent 55%),
+    radial-gradient(circle at 85% 90%, rgba(110, 85, 41, 0.14) 0%, transparent 45%),
+    linear-gradient(180deg, #16110e 0%, var(--da-bg-deep) 100%);
+  color: var(--da-text);
+  font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  min-height: 100vh;
+}
+
+/* Навигация в стиле верхней панели гримуара */
+.navbar-da {
+  background: linear-gradient(180deg, #18120f 0%, #0d0a09 100%);
+  border-bottom: 2px solid var(--da-gold-dim);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.85);
+}
+
+.navbar-brand {
+  color: var(--da-gold-bright) !important;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 0 0 12px rgba(212, 175, 99, 0.4);
+}
+
+.nav-link {
+  color: var(--da-text) !important;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  transition: color 0.2s ease;
+}
+
+.nav-link:hover,
+.nav-link.active {
+  color: var(--da-gold-bright) !important;
+  text-shadow: 0 0 8px rgba(212, 175, 99, 0.5);
+}
+
+/* Карточки с двойной золотой рамкой */
+.da-card {
+  position: relative;
+  background: var(--da-panel);
+  border: 1px solid var(--da-gold-dim);
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 175, 99, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.85);
+  border-radius: 2px;
+}
+
+.da-card::before,
+.da-card::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: var(--da-gold);
+  border-style: solid;
+  pointer-events: none;
+}
+
+.da-card::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+}
+
+.da-card::after {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 2px 2px 0;
+}
+
+.da-title {
+  color: var(--da-gold-bright);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
+.da-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--da-gold-dim), var(--da-gold), var(--da-gold-dim), transparent);
+  border: 0;
+  margin: 1.25rem 0;
+}
+
+/* Кнопки Dragon Age */
+.btn-da {
+  background: linear-gradient(180deg, #992222 0%, #571010 100%);
+  border: 1px solid var(--da-gold);
+  color: #f8efe0;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border-radius: 2px;
+  box-shadow: 0 4px 12px rgba(143, 29, 29, 0.45);
+  transition: all 0.2s ease;
+}
+
+.btn-da:hover {
+  background: linear-gradient(180deg, #b82929 0%, #6e1414 100%);
+  border-color: var(--da-gold-bright);
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(212, 175, 99, 0.45);
+}
+
+.btn-da-outline {
+  background: rgba(16, 13, 11, 0.7);
+  border: 1px solid var(--da-gold-dim);
+  color: var(--da-gold);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  border-radius: 2px;
+  transition: all 0.2s ease;
+}
+
+.btn-da-outline:hover {
+  border-color: var(--da-gold-bright);
+  background: rgba(212, 175, 99, 0.14);
+  color: #ffffff;
+}
+
+/* Интерактивная сетка дерева способностей DA2 */
+.da-tree-canvas {
+  position: relative;
+  width: 100%;
+  height: 440px;
+  background-color: var(--da-panel-inner);
+  background-image:
+    linear-gradient(to right, rgba(212, 175, 99, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(212, 175, 99, 0.07) 1px, transparent 1px);
+  background-size: 62.5px 62.5px;
+  border: 1px solid var(--da-gold-dim);
+  overflow: hidden;
+}
+
+.da-tree-node {
+  position: absolute;
+  width: 54px;
+  height: 54px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: linear-gradient(135deg, #2b211a 0%, #140f0c 100%);
+  border: 2px solid var(--da-gold);
+  box-shadow: 0 0 14px rgba(212, 175, 99, 0.35);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.da-tree-node:hover,
+.da-tree-node.active {
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.12);
+  border-color: var(--da-gold-bright);
+  box-shadow: 0 0 22px rgba(184, 41, 41, 0.85);
+}
+
+.da-tree-node span {
+  transform: rotate(-45deg);
+  font-size: 0.72rem;
+  font-weight: bold;
+  color: var(--da-gold-bright);
+  text-align: center;
+  line-height: 1;
+}
+
+.text-gold {
+  color: var(--da-gold-bright) !important;
+}
+
+.text-da-muted {
+  color: var(--da-muted) !important;
+}
+
+/* === Оригинальная многослойная сцена Dragon Age II === */
+.da-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  background-color: #070505;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Единый глубокий тёмный фон (и до клика, и после клика) */
+.da-menu-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
+  padding-right: clamp(2.5rem, 10vw, 11rem);
+  background-color: #040303;
+  background-image:
+    radial-gradient(ellipse at 50% 45%, rgba(6, 5, 5, 0.55) 0%, rgba(2, 2, 2, 0.94) 100%),
+    linear-gradient(180deg, rgba(3, 2, 2, 0.92) 0%, rgba(5, 4, 4, 0.88) 55%, rgba(2, 2, 2, 0.97) 100%),
+    url("../img/startmenu_IE9.png");
+  background-size: cover;
+  background-position: center;
+}
+
+/* Приглушённое свечение неба */
+.da-menu-sky-glow {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 70%;
+  height: 70%;
+  background: url("../img/startmenu_IC6.png") no-repeat right top / cover;
+  mix-blend-mode: screen;
+  opacity: 0.12;
+  pointer-events: none;
+}
+
+/* Силуэт скал Киркволла */
+.da-menu-cliffs {
+  position: absolute;
+  inset: 0;
+  background: url("../img/startmenu_IFB.png") no-repeat center bottom / cover;
+  opacity: 0.42;
+  filter: brightness(0.26) contrast(1.25);
+  pointer-events: none;
+}
+
+
+/* Нос корабля / крыло дракона слева — крупнее и чуть уходит за левый край */
+.da-menu-prow {
+  position: absolute;
+  left: -4%;
+  bottom: 0;
+  width: min(62vw, 940px);
+  height: min(85vh, 780px);
+  background: url("../img/startmenu_IBD.png") no-repeat left bottom / contain;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-120px);
+  transition: transform 1.25s cubic-bezier(0.22, 1, 0.36, 1) 0.5s, opacity 1.0s ease 0.5s;
+}
+
+.da-stage.opened .da-menu-prow {
+  opacity: 0.96;
+  transform: translateX(0);
+}
+
+
+/* Прозрачный слой заставки поверх единого фона */
+.da-splash-overlay {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  z-index: 10;
+  transition: visibility 1.3s;
+}
+
+.da-stage.opened .da-splash-overlay {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Если пользователь уже прошёл заставку в этой сессии — сразу скрываем её без единого кадра мелькания */
+html.da2-already-entered .da-splash-overlay {
+  display: none !important;
+}
+
+html.da2-already-entered .da-menu-prow {
+  opacity: 0.96 !important;
+  transform: translateX(0) !important;
+  transition: none !important;
+}
+
+html.da2-already-entered .da-menu-content {
+  opacity: 1 !important;
+  transform: translateY(0) !important;
+  transition: none !important;
+}
+
+html.da2-already-entered .da-status-footer {
+  opacity: 1 !important;
+  transition: none !important;
+}
+
+@keyframes daHeroEntrance {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes daSlideUpOut {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-105%);
+  }
+}
+
+@keyframes daSlideDownOut {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(105%);
+  }
+}
+
+/* Левая фигура: Мужчина-Хоук (плавно проявляется при старте, уезжает ВВЕРХ при клике) */
+.da-half-left {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: min(48vw, 660px);
+  height: 100vh;
+  background: url("../img/startmenu_IF1.png") no-repeat left bottom / contain;
+  filter: drop-shadow(8px 0 24px rgba(0, 0, 0, 0.9));
+  will-change: transform, opacity;
+  animation: daHeroEntrance 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Правая фигура: Женщина-Хоук (плавно проявляется при старте, уезжает ВНИЗ при клике) */
+.da-half-right {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: min(50vw, 700px);
+  height: 100vh;
+  background: url("../img/startmenu_IEE.png") no-repeat right bottom / contain;
+  filter: drop-shadow(-8px 0 24px rgba(0, 0, 0, 0.9));
+  will-change: transform, opacity;
+  animation: daHeroEntrance 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+}
+
+.da-stage.opened .da-half-left {
+  animation: daSlideUpOut 1.35s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.da-stage.opened .da-half-right {
+  animation: daSlideDownOut 1.35s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+
+/* Центральный логотип на заставке */
+.da-splash-center {
+  position: relative;
+  z-index: 15;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 1rem;
+  transition: opacity 0.6s ease, transform 0.8s ease;
+}
+
+.da-stage.opened .da-splash-center {
+  opacity: 0;
+  transform: scale(0.95);
+}
+
+.da-splash-logo-img {
+  width: min(76vw, 640px);
+  height: auto;
+  filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.95));
+}
+
+.da-game-sub {
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--da-gold);
+  font-size: 0.9rem;
+  margin-top: 0.25rem;
+  text-shadow: 0 2px 8px #000;
+}
+
+.da-press-start {
+  margin-top: 3rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  font-size: 0.95rem;
+  color: #e6d7be;
+  text-shadow: 0 2px 8px #000;
+  animation: daPulse 2.4s infinite ease-in-out;
+}
+
+@keyframes daPulse {
+  0%, 100% {
+    opacity: 0.4;
+    text-shadow: 0 2px 8px #000;
+  }
+  50% {
+    opacity: 1;
+    text-shadow: 0 0 14px rgba(212, 175, 99, 0.85), 0 2px 8px #000;
+  }
+}
+
+/* Пункты главного меню (справа, появляются после разъезда фигур) */
+.da-menu-content {
+  position: relative;
+  z-index: 5;
+  text-align: right;
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.9s ease 0.55s, transform 0.9s ease 0.55s;
+}
+
+.da-stage.opened .da-menu-content {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.da-menu-crest {
+  height: 64px;
+  width: auto;
+  filter: brightness(0) invert(0.88) sepia(0.3) saturate(1.5) drop-shadow(0 2px 10px rgba(0, 0, 0, 0.95));
+}
+
+.da-menu-logo-img {
+  height: 52px;
+  width: auto;
+  filter: brightness(0) invert(0.92) sepia(0.25) saturate(1.4) drop-shadow(0 2px 10px rgba(0, 0, 0, 0.95));
+}
+
+.da-menu-list {
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0 0 0;
+}
+
+.da-menu-list li {
+  margin-bottom: 0.55rem;
+}
+
+.da-menu-link {
+  display: inline-block;
+  text-decoration: none;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 1.05rem;
+  color: #f0e6d3;
+  text-shadow: 0 2px 8px #000, 0 0 12px rgba(0, 0, 0, 0.95);
+  padding: 0.25rem 0.65rem;
+  border-right: 2px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.da-menu-link:hover {
+  color: var(--da-gold-bright);
+  border-right-color: #b82929;
+  padding-right: 1.15rem;
+  background: linear-gradient(270deg, rgba(143, 29, 29, 0.32) 0%, transparent 100%);
+  text-shadow: 0 0 14px rgba(242, 207, 133, 0.8), 0 2px 6px #000;
+}
+
+.da-status-footer {
+  position: absolute;
+  z-index: 5;
+  bottom: 1.25rem;
+  right: clamp(2.5rem, 10vw, 11rem);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  color: var(--da-muted);
+  text-shadow: 0 1px 4px #000;
+  opacity: 0;
+  transition: opacity 0.8s ease 0.7s;
+}
+
+.da-stage.opened .da-status-footer {
+  opacity: 1;
+}
+
+
+/* === Фирменные спецэффекты DA2: дышащий кровавый росчерк (I128) и вспышка трещин (IE9) === */
+
+/* Алый росчерк — остаётся на сцене и до, и после клика, мягко пульсируя */
+.da-blood-smear {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(86vw, 840px);
+  height: min(62vh, 580px);
+  background: url("../img/startmenu_I128.png") no-repeat center center / contain;
+  pointer-events: none;
+  z-index: 2;
+  animation: daBloodBreath 5.2s infinite ease-in-out;
+}
+
+@keyframes daBloodBreath {
+  0%, 100% {
+    opacity: 0.06;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 0.36;
+    transform: scale(1.03);
+  }
+}
+
+/* Вспышка трещин камня (startmenu_IE9.png) — деликатный чёрно-белый разлом */
+.da-cracks-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: url("../img/startmenu_IE9.png") no-repeat center center / cover;
+  mix-blend-mode: overlay;
+  opacity: 0;
+  transform: scale(1.05);
+  pointer-events: none;
+}
+
+.da-stage.cracking .da-cracks-flash {
+  animation: daCracksPulse 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes daCracksPulse {
+  0% {
+    opacity: 0;
+    transform: scale(1.05);
+    filter: grayscale(1) contrast(1.8) brightness(0.7);
+  }
+  28% {
+    opacity: 0.18;
+    transform: scale(1.01);
+    filter: grayscale(1) contrast(2.0) brightness(0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+    filter: grayscale(1) contrast(1.5) brightness(0.6);
+  }
+}
+
+

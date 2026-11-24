@@ -5,56 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Dragon Age Modding ML Suite{% endblock %}</title>
   <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
-  <style>
-    :root {
-      --da-bg: #0e0c0b;
-      --da-panel: #191513;
-      --da-gold: #c9a255;
-      --da-gold-dim: #7a602e;
-      --da-text: #e6dcc8;
+  <link href="{{ url_for('static', filename='css/da2.css') }}" rel="stylesheet">
+  <script>
+    if (sessionStorage.getItem("da2_menu_entered") === "1") {
+      document.documentElement.classList.add("da2-already-entered");
     }
-    body {
-      background: radial-gradient(circle at top, #1f1814 0%, var(--da-bg) 70%);
-      color: var(--da-text);
-      font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
-      min-height: 100vh;
-    }
-    .navbar-da {
-      background-color: #120e0c;
-      border-bottom: 1px solid var(--da-gold-dim);
-    }
-    .navbar-brand, .da-title {
-      color: var(--da-gold) !important;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-    .da-card {
-      background-color: var(--da-panel);
-      border: 1px solid var(--da-gold-dim);
-      box-shadow: 0 0 24px rgba(0, 0, 0, 0.7);
-    }
-    .btn-da {
-      background: linear-gradient(180deg, #8c2424 0%, #581212 100%);
-      border: 1px solid var(--da-gold);
-      color: #f5ebd6;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-    .btn-da:hover {
-      background: linear-gradient(180deg, #a62b2b 0%, #6b1616 100%);
-      color: #fff;
-      border-color: #e6be6a;
-    }
-    .btn-da-outline {
-      border: 1px solid var(--da-gold);
-      color: var(--da-gold);
-    }
-    .btn-da-outline:hover {
-      background-color: rgba(201, 162, 85, 0.15);
-      color: #fff;
-    }
-    .text-gold { color: var(--da-gold); }
-  </style>
+  </script>
 </head>
 <body>
 <nav class="navbar navbar-expand-lg navbar-da mb-4">
