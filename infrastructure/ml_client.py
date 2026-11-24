@@ -16,11 +16,13 @@ class HttpMLClient:
     def __init__(self, base_url: str, timeout: float = 10.0) -> None:
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout
+        self._session = requests.Session()
+        self._session.trust_env = False
 
     def health(self) -> bool:
         """Проверяет статус GET /health."""
         try:
-            resp = requests.get(f"{self._base_url}/health", timeout=3.0)
+            resp = self._session.get(f"{self._base_url}/health", timeout=0.4)
             return resp.status_code == 200
         except requests.RequestException as exc:
             logger.error("ML API недоступен (%s): %s", self._base_url, exc)
@@ -30,7 +32,7 @@ class HttpMLClient:
         """Вызывает POST /predict на FastAPI."""
         url = f"{self._base_url}/predict"
         try:
-            resp = requests.post(url, json=payload, timeout=self._timeout)
+            resp = self._session.post(url, json=payload, timeout=self._timeout)
             resp.raise_for_status()
             data: Any = resp.json()
             if not isinstance(data, dict):

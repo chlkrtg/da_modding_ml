@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-5">
+    <div class="da-card p-4">
+      <h2 class="da-title h4 mb-3 text-center">
+        {{ "Регистрация нового героя" if mode == "register" else "Вход в систему" }}
+      </h2>
+      <form method="post">
+        {{ form.hidden_tag() }}
+        <div class="mb-3">
+          {{ form.username.label(class="form-label") }}
+          {{ form.username(class="form-control bg-dark text-light border-secondary") }}
+        </div>
+        <div class="mb-3">
+          {{ form.password.label(class="form-label") }}
+          {{ form.password(class="form-control bg-dark text-light border-secondary") }}
+        </div>
+        <div class="d-grid">
+          {{ form.submit(class="btn btn-da") }}
+        </div>
+      </form>
+      <div class="text-center mt-3 small">
+        {% if mode == "login" %}
+          Нет учётной записи? <a href="{{ url_for('register') }}" class="text-gold">Зарегистрироваться</a>
+        {% else %}
+          Уже есть учётная запись? <a href="{{ url_for('login') }}" class="text-gold">Войти</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

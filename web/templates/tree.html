@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="da-card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <h2 class="da-title h4 mb-1">Дерево способностей (Сетка X / Y)</h2>
+      <p class="small text-secondary mb-0">Настройте координаты узлов в ветке талантов и экспортируйте готовый <code>.xls</code> для <code>ExcelProcessor.exe</code>.</p>
+    </div>
+    <button id="exportBtn" class="btn btn-da">Экспортировать мод (.xls)</button>
+  </div>
+
+  {% if nodes %}
+    <div class="table-responsive">
+      <table class="table table-dark align-middle" id="nodesTable">
+        <thead>
+          <tr>
+            <th>Включить</th>
+            <th>Label</th>
+            <th>Параметры</th>
+            <th>Баланс / Лор</th>
+            <th style="width: 120px;">tree_x</th>
+            <th style="width: 120px;">tree_y</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for n in nodes %}
+            <tr data-pred-id="{{ n.pred_id }}">
+              <td><input type="checkbox" class="form-check-input node-check" checked></td>
+              <td class="text-gold"><code>{{ n.label }}</code></td>
+              <td class="small">Cost: {{ n.cost }} | CD: {{ n.cooldown }}s | Dmg: {{ n.damage_mult }}x</td>
+              <td class="small">{{ n.balance }} ({{ (n.lore_score * 100) | round(0) }}%)</td>
+              <td><input type="number" class="form-control form-control-sm bg-dark text-light node-x" value="{{ n.tree_x }}" step="25"></td>
+              <td><input type="number" class="form-control form-control-sm bg-dark text-light node-y" value="{{ n.tree_y }}" step="25"></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-secondary mb-0">Нет сохранённых способностей. Создайте их в разделе «Конструктор» или в «Чате».</p>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const csrfToken = "{{ csrf_token() }}";
+  const exportBtn = document.getElementById("exportBtn");
+  if (exportBtn) {
+    exportBtn.addEventListener("click", async () => {
+      const rows = document.querySelectorAll("#nodesTable tbody tr");
+      const nodes = [];
+      rows.forEach((tr) => {
+        if (tr.querySelector(".node-check").checked) {
+          nodes.push({
+            pred_id: parseInt(tr.dataset.predId, 10),
+            tree_x: parseInt(tr.querySelector(".node-x").value, 10) || 125,
+            tree_y: parseInt(tr.querySelector(".node-y").value, 10) || 125,
+          });
+        }
+      });
+      if (!nodes.length) {
+        alert("Выберите хотя бы одну способность.");
+        return;
+      }
+      const resp = await fetch("{{ url_for('export_xls') }}", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken
+        },
+        body: JSON.stringify({ nodes })
+      });
+      if (!resp.ok) {
+        alert("Ошибка при экспорте .xls");
+        return;
+      }
+      const blob = await resp.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "abi_custom_mod.xls";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,302 @@
+"""Flask-приложение (пользовательский интерфейс) для Dragon Age Modding ML Suite."""
+
+from __future__ import annotations
+
+import logging
+import os
+import tempfile
+from collections.abc import Generator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+from flask import (
+    Flask,
+    Response,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    url_for,
+)
+from flask_login import (
+    LoginManager,
+    current_user,
+    login_required,
+    login_user,
+    logout_user,
+)
+from flask_wtf.csrf import CSRFProtect
+from werkzeug.wrappers import Response as WerkzeugResponse
+
+from domain.user import User
+from infrastructure.db import SessionLocal
+from infrastructure.ml_client import HttpMLClient
+from infrastructure.repositories import (
+    SqlAlchemyPredictionRepository,
+    SqlAlchemyUserRepository,
+)
+from infrastructure.xls_generator import generate_xls
+from services.app_service import AppService, AuthError
+from web.forms import AbilityForm, AuthForm
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger(__name__)
+
+ML_API_URL = os.getenv("ML_API_URL", "http://127.0.0.1:8000")
+
+app = Flask(__name__, template_folder="templates")
+app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "dev-dragon-age-secret-key-change-me")
+
+csrf = CSRFProtect(app)
+login_manager = LoginManager(app)
+login_manager.login_view = "login"
+login_manager.login_message = "Войдите в систему для доступа к этой странице."
+login_manager.login_message_category = "warning"
+
+
+@contextmanager
+def get_app_service() -> Generator[AppService, None, None]:
+    """Создаёт сессию БД и собирает AppService с внедрением зависимостей."""
+    session = SessionLocal()
+    try:
+        user_repo = SqlAlchemyUserRepository(session)
+        pred_repo = SqlAlchemyPredictionRepository(session)
+        ml_client = HttpMLClient(base_url=ML_API_URL)
+        yield AppService(user_repo=user_repo, prediction_repo=pred_repo, ml_client=ml_client)
+    finally:
+        session.close()
+
+
+@login_manager.user_loader
+def load_user(user_id: str) -> User | None:
+    """Загружает пользователя для Flask-Login по строковому ID."""
+    if not user_id.isdigit():
+        return None
+    with get_app_service() as service:
+        return service.get_user_by_id(int(user_id))
+
+
+@app.route("/")
+def index() -> str:
+    """Главная страница в стиле загрузочного экрана Dragon Age 2."""
+    with get_app_service() as service:
+        ml_online = HttpMLClient(base_url=ML_API_URL).health()
+        history_count = (
+            len(service.get_user_history(current_user.id)) if current_user.is_authenticated else 0
+        )
+    return render_template("index.html", ml_online=ml_online, history_count=history_count)
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register() -> str | WerkzeugResponse:
+    """Регистрация нового пользователя."""
+    if current_user.is_authenticated:
+        return redirect(url_for("index"))
+
+    form = AuthForm()
+    if form.validate_on_submit():
+        try:
+            with get_app_service() as service:
+                user = service.register_user(
+                    username=str(form.username.data or ""),
+                    password=str(form.password.data or ""),
+                )
+                login_user(user)
+            flash(f"Добро пожаловать в Киркволл, {user.username}!", "success")
+            return redirect(url_for("model_page"))
+        except AuthError as exc:
+            flash(str(exc), "danger")
+
+    return render_template("auth.html", form=form, mode="register")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login() -> str | WerkzeugResponse:
+    """Вход в систему."""
+    if current_user.is_authenticated:
+        return redirect(url_for("index"))
+
+    form = AuthForm()
+    if form.validate_on_submit():
+        try:
+            with get_app_service() as service:
+                user = service.authenticate_user(
+                    username=str(form.username.data or ""),
+                    password=str(form.password.data or ""),
+                )
+                login_user(user)
+            flash(f"С возвращением, {user.username}!", "success")
+            return redirect(url_for("model_page"))
+        except AuthError as exc:
+            flash(str(exc), "danger")
+
+    return render_template("auth.html", form=form, mode="login")
+
+
+@app.route("/logout")
+@login_required
+def logout() -> WerkzeugResponse:
+    """Выход из учётной записи."""
+    logout_user()
+    flash("Вы вышли из системы.", "info")
+    return redirect(url_for("index"))
+
+
+@app.route("/model", methods=["GET", "POST"])
+@login_required
+def model_page() -> str:
+    """Форма точного ввода параметров способности и вызов ML API."""
+    form = AbilityForm()
+    prediction_result: dict[str, Any] | None = None
+
+    if form.validate_on_submit():
+        is_aoe = int(form.target_type.data or 4) == 12
+        payload: dict[str, Any] = {
+            "label": str(form.label.data or "CUSTOM_ABILITY"),
+            "description": str(form.description.data or ""),
+            "type_category": int(form.type_category.data or 2),
+            "type_use": int(form.type_use.data or 1),
+            "cost": float(form.cost.data or 0.0),
+            "cooldown": float(form.cooldown.data or 0.0),
+            "target_type": int(form.target_type.data or 4),
+            "target_range": int(form.target_range.data or 5),
+            "aoe_primary": 301030 if is_aoe else 0,
+            "damage_mult": float(form.damage_mult.data or 0.0),
+            "hit_count": float(form.hit_count.data or 1.0),
+            "duration": float(form.duration.data or 0.0),
+            "modifier_pct": float(form.modifier_pct.data or 0.0),
+            "element_type": int(form.element_type.data or 0),
+            "active_effects": 1,
+            "active_passives": 1 if int(form.type_use.data or 1) == 3 else 0,
+        }
+        try:
+            with get_app_service() as service:
+                saved = service.evaluate_and_save(user_id=current_user.id, features=payload)
+                prediction_result = saved.prediction
+            flash("Способность проанализирована и сохранена в историю!", "success")
+        except Exception as exc:
+            logger.error("Ошибка при вызове ML API со страницы /model: %s", exc)
+            flash(f"Не удалось получить ответ от ML API: {exc}", "danger")
+
+    return render_template("model.html", form=form, result=prediction_result)
+
+
+@app.route("/history")
+@login_required
+def history_page() -> str:
+    """Страница истории запросов пользователя."""
+    with get_app_service() as service:
+        items = service.get_user_history(user_id=current_user.id)
+    return render_template("history.html", items=items)
+
+
+@app.route("/chat", methods=["GET", "POST"])
+@login_required
+def chat_page() -> str | tuple[Response, int] | Response:
+    """Чат «Диалог» для генерации способности по текстовому описанию."""
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        message = str(data.get("message", "")).strip()
+        if not message:
+            return jsonify({"error": "Пустое сообщение"}), 400
+        try:
+            with get_app_service() as service:
+                features = service.parse_chat_prompt(message)
+                saved = service.evaluate_and_save(user_id=current_user.id, features=features)
+            return jsonify(
+                {
+                    "id": saved.id,
+                    "parsed_features": features,
+                    "prediction": saved.prediction,
+                }
+            )
+        except Exception as exc:
+            logger.error("Ошибка в чате /chat: %s", exc)
+            return jsonify({"error": str(exc)}), 502
+
+    return render_template("chat.html")
+
+
+@app.route("/tree")
+@login_required
+def tree_page() -> str:
+    """Интерактивный редактор дерева способностей по координатам X, Y."""
+    with get_app_service() as service:
+        items = service.get_user_history(user_id=current_user.id, limit=20)
+
+    nodes: list[dict[str, Any]] = []
+    for idx, item in enumerate(items):
+        col = idx % 3
+        row = idx // 3
+        nodes.append(
+            {
+                "id": 900000 + item.id,
+                "pred_id": item.id,
+                "label": item.prediction.get("suggested_label", f"SKILL_{item.id}"),
+                "cost": item.input_data.get("cost", 0),
+                "cooldown": item.input_data.get("cooldown", 0),
+                "damage_mult": item.input_data.get("damage_mult", 0),
+                "tree_x": 125 + col * 125,
+                "tree_y": 125 + row * 125,
+                "lore_score": item.get_lore_score(),
+                "balance": item.get_balance_verdict(),
+            }
+        )
+    return render_template("tree.html", nodes=nodes)
+
+
+@app.route("/export/xls", methods=["POST"])
+@login_required
+def export_xls() -> Response | tuple[Response, int]:
+    """Экспортирует выбранные узлы дерева в старый формат .xls для ExcelProcessor.exe."""
+    data = request.get_json(silent=True) or {}
+    nodes_payload: list[dict[str, Any]] = data.get("nodes", [])
+
+    with get_app_service() as service:
+        history = service.get_user_history(user_id=current_user.id, limit=100)
+        history_map = {p.id: p for p in history}
+
+    abilities = []
+    for idx, node in enumerate(nodes_payload):
+        pred_id = int(node.get("pred_id", 0))
+        pred = history_map.get(pred_id)
+        if pred is None:
+            continue
+        ability = AppService.build_ability_from_prediction(
+            ability_id=900010 + idx * 10,
+            input_data=pred.input_data,
+            prediction=pred.prediction,
+            tree_x=int(node.get("tree_x", 125)),
+            tree_y=int(node.get("tree_y", 125)),
+        )
+        abilities.append(ability)
+
+    if not abilities:
+        return jsonify({"error": "Нет способностей для экспорта"}), 400
+
+    with tempfile.NamedTemporaryFile(suffix=".xls", delete=False) as tmp:
+        tmp_path = Path(tmp.name)
+
+    generate_xls(abilities, tmp_path)
+
+    logger.info(
+        "Экспортирован мод (.xls) из %d способностей для user_id=%d",
+        len(abilities),
+        current_user.id,
+    )
+    return send_file(
+        tmp_path,
+        as_attachment=True,
+        download_name="abi_custom_mod.xls",
+        mimetype="application/vnd.ms-excel",
+    )
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000, debug=True)

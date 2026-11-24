@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="da-card p-4">
+      <h2 class="da-title h4 mb-3">Параметры способности</h2>
+      <form method="post">
+        {{ form.hidden_tag() }}
+        <div class="row g-3">
+          <div class="col-md-6">
+            {{ form.label.label(class="form-label small") }}
+            {{ form.label(class="form-control bg-dark text-light border-secondary") }}
+          </div>
+          <div class="col-md-6">
+            {{ form.type_category.label(class="form-label small") }}
+            {{ form.type_category(class="form-select bg-dark text-light border-secondary") }}
+          </div>
+          <div class="col-12">
+            {{ form.description.label(class="form-label small") }}
+            {{ form.description(class="form-control bg-dark text-light border-secondary", rows=2) }}
+          </div>
+          <div class="col-md-6">
+            {{ form.type_use.label(class="form-label small") }}
+            {{ form.type_use(class="form-select bg-dark text-light border-secondary") }}
+          </div>
+          <div class="col-md-6">
+            {{ form.element_type.label(class="form-label small") }}
+            {{ form.element_type(class="form-select bg-dark text-light border-secondary") }}
+          </div>
+          <div class="col-md-4">
+            {{ form.cost.label(class="form-label small") }}
+            {{ form.cost(class="form-control bg-dark text-light border-secondary") }}
+          </div>
+          <div class="col-md-4">
+            {{ form.cooldown.label(class="form-label small") }}
+            {{ form.cooldown(class="form-control bg-dark text-light border-secondary") }}
+          </div>
+          <div class="col-md-4">
+            {{ form.duration.label(class="form-label small") }}
+            {{ form.duration(class="form-control bg-dark text-light border-secondary") }}
+          </div>
+          <div class="col-md-4">
+            {{ form.damage_mult.label(class="form-label small") }}
+            {{ form.damage_mult(class="form-control bg-dark text-light border-secondary") }}
+          </div>
+          <div class="col-md-4">
+            {{ form.hit_count.label(class="form-label small") }}
+            {{ form.hit_count(class="form-control bg-dark text-light border-secondary") }}
+          </div>
+          <div class="col-md-4">
+            {{ form.modifier_pct.label(class="form-label small") }}
+            {{ form.modifier_pct(class="form-control bg-dark text-light border-secondary") }}
+          </div>
+          <div class="col-md-6">
+            {{ form.target_type.label(class="form-label small") }}
+            {{ form.target_type(class="form-select bg-dark text-light border-secondary") }}
+          </div>
+          <div class="col-md-6">
+            {{ form.target_range.label(class="form-label small") }}
+            {{ form.target_range(class="form-control bg-dark text-light border-secondary") }}
+          </div>
+        </div>
+        <div class="d-grid mt-4">
+          {{ form.submit(class="btn btn-da") }}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="da-card p-4 h-100">
+      <h2 class="da-title h4 mb-3">Вердикт ML-ансамбля</h2>
+      {% if result %}
+        <div class="mb-3">
+          <div class="small text-secondary">Сгенерированный Label (Модуль 2):</div>
+          <div class="fs-5 text-gold fw-bold"><code>{{ result.suggested_label }}</code></div>
+        </div>
+        <div class="row g-2 mb-4">
+          <div class="col-6">
+            <div class="p-3 border border-secondary rounded">
+              <div class="small text-secondary">Лорность (IsolationForest)</div>
+              <div class="fs-4 fw-bold">{{ (result.lore_score * 100) | round(1) }}%</div>
+              <span class="badge {{ 'bg-success' if result.is_lore_friendly else 'bg-warning text-dark' }}">
+                {{ "Вписывается в лор" if result.is_lore_friendly else "Аномальные параметры" }}
+              </span>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="p-3 border border-secondary rounded">
+              <div class="small text-secondary">Баланс (HistGradientBoosting)</div>
+              <div class="fs-4 fw-bold text-uppercase">{{ result.balance_verdict }}</div>
+              <span class="badge bg-info text-dark">Уверенность: {{ (result.balance_confidence * 100) | round(0) }}%</span>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="h6 text-gold text-uppercase mb-2">Топ-3 игровых прототипа (TF-IDF + kNN)</h3>
+        <div class="list-group">
+          {% for p in result.prototypes %}
+            <div class="list-group-item bg-dark text-light border-secondary">
+              <div class="d-flex justify-content-between">
+                <strong>{{ p.label }}</strong>
+                <span class="badge bg-secondary">Сходство: {{ (p.similarity * 100) | round(1) }}%</span>
+              </div>
+              <div class="small text-secondary mt-1">
+                Cost: {{ p.cost }} | CD: {{ p.cooldown }}s | DmgMult: {{ p.damage_mult }} | Script: <code>{{ p.script }}</code>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-secondary">Заполните параметры слева и нажмите «Оценить способность через ML».</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

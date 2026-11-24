@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="da-card p-4">
+  <h2 class="da-title h4 mb-2">Чат «Диалог» — генерация по описанию</h2>
+  <p class="small text-secondary mb-3">
+    Опишите способность словами, например: <em>«Огненный взрыв мага по площади с уроном 3.5x, стоимостью 40 маны и откатом 25 сек»</em>.
+  </p>
+
+  <div id="chatBox" class="p-3 mb-3 border border-secondary rounded bg-dark" style="height: 360px; overflow-y: auto;">
+    <div class="text-secondary small">Архивариус Круга готов к работе. Опишите заклинание или приём...</div>
+  </div>
+
+  <div class="input-group">
+    <input type="text" id="chatInput" class="form-control bg-dark text-light border-secondary" placeholder="Введите описание способности...">
+    <button id="sendBtn" class="btn btn-da" type="button">Отправить</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const csrfToken = "{{ csrf_token() }}";
+  const chatBox = document.getElementById("chatBox");
+  const chatInput = document.getElementById("chatInput");
+  const sendBtn = document.getElementById("sendBtn");
+
+  function appendMsg(author, html, isUser) {
+    const div = document.createElement("div");
+    div.className = "mb-3 p-2 rounded " + (isUser ? "bg-secondary bg-opacity-25 text-end" : "border border-warning border-opacity-50");
+    div.innerHTML = `<div class="small text-gold fw-bold">${author}</div><div>${html}</div>`;
+    chatBox.appendChild(div);
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  async function sendMessage() {
+    const text = chatInput.value.trim();
+    if (!text) return;
+    appendMsg("Вы", text, true);
+    chatInput.value = "";
+
+    const resp = await fetch("{{ url_for('chat_page') }}", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrfToken
+      },
+      body: JSON.stringify({ message: text })
+    });
+    const data = await resp.json();
+    if (!resp.ok) {
+      appendMsg("Ошибка", data.error || "Сбой ML API", false);
+      return;
+    }
+    const p = data.prediction;
+    const f = data.parsed_features;
+    const topProto = p.prototypes && p.prototypes ? p.prototypes.label : "нет";
+    appendMsg(
+      "Архивариус (ML)",
+      `<strong>Label:</strong> <code>${p.suggested_label}</code><br>` +
+      `<strong>Распознано:</strong> Cost=${f.cost}, CD=${f.cooldown}s, Dmg=${f.damage_mult}x<br>` +
+      `<strong>Прототип:</strong> ${topProto} | <strong>Лорность:</strong> ${(p.lore_score * 100).toFixed(1)}% | <strong>Баланс:</strong> ${p.balance_verdict}`,
+      false
+    );
+  }
+
+  sendBtn.addEventListener("click", sendMessage);
+  chatInput.addEventListener("keydown", (e) => { if (e.key === "Enter") sendMessage(); });
+</script>
+{% endblock %}

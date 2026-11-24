@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="da-card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="da-title h4 mb-0">История созданных способностей</h2>
+    <a href="{{ url_for('tree_page') }}" class="btn btn-sm btn-da">Открыть в дереве и экспортировать .xls</a>
+  </div>
+  {% if items %}
+    <div class="table-responsive">
+      <table class="table table-dark table-hover align-middle">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Дата</th>
+            <th>Системный Label</th>
+            <th>Cost / CD / Dmg</th>
+            <th>Лорность</th>
+            <th>Баланс</th>
+            <th>Топ прототип</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+            <tr>
+              <td>{{ item.id }}</td>
+              <td class="small">{{ item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '-' }}</td>
+              <td class="text-gold"><code>{{ item.prediction.get('suggested_label', '-') }}</code></td>
+              <td class="small">
+                {{ item.input_data.get('cost', 0) }} /
+                {{ item.input_data.get('cooldown', 0) }}s /
+                {{ item.input_data.get('damage_mult', 0) }}x
+              </td>
+              <td>{{ (item.get_lore_score() * 100) | round(1) }}%</td>
+              <td><span class="badge bg-secondary">{{ item.get_balance_verdict() }}</span></td>
+              <td class="small">
+                {% set protos = item.get_prototypes() %}
+                {{ protos[0].get('label', '-') if protos else '-' }}
+
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-secondary mb-0">История пуста. Создайте первую способность в разделе «Конструктор» или в чате.</p>
+  {% endif %}
+</div>
+{% endblock %}

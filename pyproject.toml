@@ -75,3 +75,14 @@ addopts = "-v --tb=short"
 dev = [
     "pre-commit>=4.7.0",
 ]
+
+[[tool.mypy.overrides]]
+module = ["flask_wtf.*", "wtforms.*", "flask_login.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+module = ["web.*"]
+disallow_subclassing_any = false
+disallow_untyped_decorators = false
+

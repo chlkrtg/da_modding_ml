@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Dragon Age Modding ML Suite{% endblock %}</title>
+  <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+  <style>
+    :root {
+      --da-bg: #0e0c0b;
+      --da-panel: #191513;
+      --da-gold: #c9a255;
+      --da-gold-dim: #7a602e;
+      --da-text: #e6dcc8;
+    }
+    body {
+      background: radial-gradient(circle at top, #1f1814 0%, var(--da-bg) 70%);
+      color: var(--da-text);
+      font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+      min-height: 100vh;
+    }
+    .navbar-da {
+      background-color: #120e0c;
+      border-bottom: 1px solid var(--da-gold-dim);
+    }
+    .navbar-brand, .da-title {
+      color: var(--da-gold) !important;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .da-card {
+      background-color: var(--da-panel);
+      border: 1px solid var(--da-gold-dim);
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.7);
+    }
+    .btn-da {
+      background: linear-gradient(180deg, #8c2424 0%, #581212 100%);
+      border: 1px solid var(--da-gold);
+      color: #f5ebd6;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .btn-da:hover {
+      background: linear-gradient(180deg, #a62b2b 0%, #6b1616 100%);
+      color: #fff;
+      border-color: #e6be6a;
+    }
+    .btn-da-outline {
+      border: 1px solid var(--da-gold);
+      color: var(--da-gold);
+    }
+    .btn-da-outline:hover {
+      background-color: rgba(201, 162, 85, 0.15);
+      color: #fff;
+    }
+    .text-gold { color: var(--da-gold); }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-da mb-4">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="{{ url_for('index') }}">DA2 Modding ML</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMain">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navMain">
+      <ul class="navbar-nav me-auto">
+        {% if current_user.is_authenticated %}
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('model_page') }}">Конструктор</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('chat_page') }}">Чат «Диалог»</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('tree_page') }}">Дерево способностей</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('history_page') }}">История</a></li>
+        {% endif %}
+      </ul>
+      <div class="d-flex align-items-center gap-2">
+        {% if current_user.is_authenticated %}
+          <span class="text-gold small me-2">Герой: <strong>{{ current_user.username }}</strong></span>
+          <a href="{{ url_for('logout') }}" class="btn btn-sm btn-da-outline">Выйти</a>
+        {% else %}
+          <a href="{{ url_for('login') }}" class="btn btn-sm btn-da-outline">Вход</a>
+          <a href="{{ url_for('register') }}" class="btn btn-sm btn-da">Регистрация</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</nav>
+
+<main class="container pb-5">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, msg in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+          {{ msg }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  {% block content %}{% endblock %}
+</main>
+
+<script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
