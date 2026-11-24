@@ -140,29 +140,47 @@ def _parse_xlsx(path: Path) -> list[Ability]:
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     ws = wb.active
 
+    rows_iter = ws.iter_rows(values_only=True)
+    header_row = next(rows_iter, None)
+    if header_row is None:
+        wb.close()
+        raise ValueError("Файл пустой")
+
     col_index: dict[str, int] = {}
-    for c in range(1, (ws.max_column or 0) + 1):
-        name = str(ws.cell(row=1, column=c).value or "").strip()
+    for idx, cell_val in enumerate(header_row):
+        name = str(cell_val or "").strip()
         if name:
-            col_index[name] = c
+            col_index[name] = idx
 
     if "ID" not in col_index:
         wb.close()
         raise ValueError("Колонка 'ID' не найдена")
 
-    abilities: list[Ability] = []
+    # Пропускаем вторую строку (типы колонок)
+    next(rows_iter, None)
 
-    for row in range(3, (ws.max_row or 0) + 1):
-        raw_id = str(ws.cell(row=row, column=col_index["ID"]).value or "")
-        if not raw_id.strip():
+    abilities: list[Ability] = []
+    empty_streak = 0
+
+    for row_vals in rows_iter:
+        id_idx = col_index["ID"]
+        raw_id = str(
+            row_vals[id_idx] if id_idx < len(row_vals) and row_vals[id_idx] is not None else ""
+        ).strip()
+        if not raw_id:
+            empty_streak += 1
+            if empty_streak > 20:
+                break
             continue
 
+        empty_streak = 0
         values: dict[str, Any] = {}
         for excel_col, field in _FIELD_MAP.items():
             col = col_index.get(excel_col)
-            if col is None:
+            if col is None or col >= len(row_vals):
                 continue
-            raw = str(ws.cell(row=row, column=col).value or "").strip()
+            cell_val = row_vals[col]
+            raw = str(cell_val if cell_val is not None else "").strip()
 
             if not raw:
                 values[field] = _default_for(field)
