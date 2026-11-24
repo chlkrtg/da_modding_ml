@@ -1,0 +1,19 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+
+COPY domain/ ./domain/
+COPY infrastructure/ ./infrastructure/
+COPY services/ ./services/
+COPY web/ ./web/
+COPY alembic.ini ./
+COPY migrations/ ./migrations/
+
+EXPOSE 5000
+
+CMD ["sh", "-c", "uv run alembic upgrade head && uv run flask --app web.app run --host 0.0.0.0 --port 5000"]
