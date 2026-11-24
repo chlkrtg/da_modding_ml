@@ -46,3 +46,15 @@ class PredictionRepositoryProtocol(Protocol):
     ) -> Prediction: ...
 
     def list_by_user(self, user_id: int, limit: int = 50) -> list[Prediction]: ...
+
+
+class MLClientProtocol(Protocol):
+    """Контракт HTTP-клиента для обращения к FastAPI ML API."""
+
+    def predict(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Отправляет признаки способности в ML API и возвращает ответ."""
+        ...
+
+    def health(self) -> bool:
+        """Проверяет доступность ML API."""
+        ...
