@@ -109,7 +109,7 @@ def register() -> str | WerkzeugResponse:
                 )
                 login_user(user)
             flash(f"Добро пожаловать в Киркволл, {user.username}!", "success")
-            return redirect(url_for("model_page"))
+            return redirect(url_for("chat_page"))
         except AuthError as exc:
             flash(str(exc), "danger")
 
@@ -132,7 +132,7 @@ def login() -> str | WerkzeugResponse:
                 )
                 login_user(user)
             flash(f"С возвращением, {user.username}!", "success")
-            return redirect(url_for("model_page"))
+            return redirect(url_for("chat_page"))
         except AuthError as exc:
             flash(str(exc), "danger")
 

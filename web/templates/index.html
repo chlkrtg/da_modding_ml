@@ -1,13 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="da-stage" id="daStage">
-  <!-- НИЖНИЙ СЛОЙ: Главное меню с оригинальными слоями игры -->
+  <!-- НИЖНИЙ СЛОЙ: Главное меню -->
   <div class="da-menu-screen">
     <div class="da-menu-sky-glow"></div>
     <div class="da-menu-cliffs"></div>
-    <!-- Постоянная мягкая пульсация кровавой дымки (startmenu_I128) -->
     <div class="da-blood-smear"></div>
-    <!-- Слой трещин (startmenu_IE9), вспыхивающий при нажатии клавиши -->
     <div class="da-cracks-flash"></div>
     <div class="da-menu-prow"></div>
 
@@ -22,27 +20,17 @@
 
       <ul class="da-menu-list">
         {% if current_user.is_authenticated %}
-          <li><a href="{{ url_for('model_page') }}" class="da-menu-link">Конструктор способностей</a></li>
-          <li><a href="{{ url_for('chat_page') }}" class="da-menu-link">Чат «Диалог» с моделью</a></li>
+          <li><a href="{{ url_for('chat_page') }}" class="da-menu-link">Чат с моделью</a></li>
           <li><a href="{{ url_for('tree_page') }}" class="da-menu-link">Дерево способностей ({{ history_count }})</a></li>
           <li><a href="{{ url_for('history_page') }}" class="da-menu-link">История создания</a></li>
           <li><a href="{{ url_for('logout') }}" class="da-menu-link text-danger">Выйти ({{ current_user.username }})</a></li>
         {% else %}
+          <li><a href="{{ url_for('chat_page') }}" class="da-menu-link">Чат с моделью</a></li>
+          <li><a href="{{ url_for('tree_page') }}" class="da-menu-link">Дерево способностей</a></li>
           <li><a href="{{ url_for('login') }}" class="da-menu-link">Войти в профиль</a></li>
           <li><a href="{{ url_for('register') }}" class="da-menu-link">Создать нового героя</a></li>
-          <li><a href="{{ url_for('model_page') }}" class="da-menu-link">Конструктор способностей</a></li>
-          <li><a href="{{ url_for('chat_page') }}" class="da-menu-link">Чат «Диалог» с моделью</a></li>
         {% endif %}
       </ul>
-    </div>
-
-    <div class="da-status-footer">
-      ML API:
-      {% if ml_online %}
-        <span class="text-gold">ONLINE (4 модели готовы)</span>
-      {% else %}
-        <span class="text-danger">OFFLINE (запустите FastAPI на порту 8000)</span>
-      {% endif %}
     </div>
   </div>
 
@@ -52,7 +40,6 @@
     <div class="da-half-right"></div>
 
     <div class="da-splash-center">
-      <!-- Пульсирующий кровавый росчерк (startmenu_I128) -->
       <img src="{{ url_for('static', filename='img/startmenu_I110.png') }}" alt="Dragon Age II" class="da-splash-logo-img" style="position: relative; z-index: 14;">
       <div class="da-game-sub" style="position: relative; z-index: 14;">Modding ML Suite • Kirkwall Forge</div>
       <div class="da-press-start" style="position: relative; z-index: 14;">Нажмите любую клавишу или кликните, чтобы продолжить</div>
@@ -81,4 +68,3 @@
   }
 </script>
 {% endblock %}
-
