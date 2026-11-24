@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
+from domain.prediction import Prediction
+from domain.user import User
+
 
 class AbilityPredictorProtocol(Protocol):
     """Контракт ML-сервиса предсказания параметров способности."""
@@ -20,3 +23,26 @@ class AbilityPredictorProtocol(Protocol):
     def predict(self, features: dict[str, Any]) -> dict[str, Any]:
         """Выполняет инференс по входным признакам способности."""
         ...
+
+
+class UserRepositoryProtocol(Protocol):
+    """Контракт репозитория пользователей."""
+
+    def get_by_id(self, user_id: int) -> User | None: ...
+
+    def get_by_username(self, username: str) -> User | None: ...
+
+    def create(self, username: str, hashed_password: str) -> User: ...
+
+
+class PredictionRepositoryProtocol(Protocol):
+    """Контракт репозитория истории предсказаний."""
+
+    def create(
+        self,
+        user_id: int,
+        input_data: dict[str, Any],
+        prediction: dict[str, Any],
+    ) -> Prediction: ...
+
+    def list_by_user(self, user_id: int, limit: int = 50) -> list[Prediction]: ...
