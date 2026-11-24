@@ -1,12 +1,12 @@
-"""Парсер abi_base.xls (Excel Dragon Age, 115 столбцов) → список Ability."""
+"""Парсер abi_*.xls(x) (Excel Dragon Age, 115 столбцов) → список Ability."""
 
 from pathlib import Path
+from typing import Any
 
 import openpyxl
 
 from domain.ability import Ability
 
-# Полный маппинг: оригинальное имя колонки → поле Ability
 _FIELD_MAP: dict[str, str] = {
     # Блок 1: Идентификация
     "ID": "id",
@@ -128,11 +128,16 @@ _FLOAT_FIELDS = {
 
 
 def parse_xls(filepath: str | Path) -> list[Ability]:
-    """Читает .xls с таблицей способностей (115 столбцов).
+    """Читает .xls или .xlsx (115 столбцов)."""
+    path = Path(filepath)
+    suffix = path.suffix.lower()
+    if suffix == ".xls":
+        return _parse_old_xls(path)
+    return _parse_xlsx(path)
 
-    Строка 1 — заголовки, строка 2 — типы, строки 3+ — данные.
-    """
-    wb = openpyxl.load_workbook(filepath, read_only=True, data_only=True)
+
+def _parse_xlsx(path: Path) -> list[Ability]:
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     ws = wb.active
 
     col_index: dict[str, int] = {}
@@ -143,7 +148,7 @@ def parse_xls(filepath: str | Path) -> list[Ability]:
 
     if "ID" not in col_index:
         wb.close()
-        raise ValueError("Колонка 'ID' не найдена в строке 1")
+        raise ValueError("Колонка 'ID' не найдена")
 
     abilities: list[Ability] = []
 
@@ -152,8 +157,7 @@ def parse_xls(filepath: str | Path) -> list[Ability]:
         if not raw_id.strip():
             continue
 
-        values: dict[str, object] = {}
-
+        values: dict[str, Any] = {}
         for excel_col, field in _FIELD_MAP.items():
             col = col_index.get(excel_col)
             if col is None:
@@ -175,7 +179,7 @@ def parse_xls(filepath: str | Path) -> list[Ability]:
                     values[field] = int(float(raw.replace(",", ".")))
 
         try:
-            abilities.append(Ability(**values))  # type: ignore[arg-type]
+            abilities.append(Ability(**values))
         except TypeError as e:
             print(f"Warning: row ID={raw_id}: {e}")
 
@@ -183,7 +187,58 @@ def parse_xls(filepath: str | Path) -> list[Ability]:
     return abilities
 
 
-def _default_for(field: str) -> object:
+def _parse_old_xls(path: Path) -> list[Ability]:
+    import xlrd
+
+    wb = xlrd.open_workbook(str(path))
+    sheet = wb.sheet_by_index(0)
+
+    headers: dict[str, int] = {}
+    for c in range(sheet.ncols):
+        name = str(sheet.cell_value(0, c)).strip()
+        if name:
+            headers[name] = c
+
+    if "ID" not in headers:
+        raise ValueError("Колонка 'ID' не найдена")
+
+    abilities: list[Ability] = []
+
+    for row in range(2, sheet.nrows):
+        raw_id = str(sheet.cell_value(row, headers["ID"])).strip()
+        if not raw_id or raw_id in ("0.0", "0"):
+            continue
+
+        values: dict[str, Any] = {}
+        for excel_col, field in _FIELD_MAP.items():
+            col = headers.get(excel_col)
+            if col is None:
+                continue
+            raw = str(sheet.cell_value(row, col)).strip()
+
+            if not raw or raw in ("0.0", "0", ""):
+                values[field] = _default_for(field)
+            elif field in _STRING_FIELDS:
+                values[field] = raw
+            elif field in _BOOL_FIELDS:
+                values[field] = raw in ("1", "1.0")
+            elif field in _FLOAT_FIELDS:
+                values[field] = float(raw.replace(",", "."))
+            else:
+                try:
+                    values[field] = int(float(raw.replace(",", ".")))
+                except ValueError:
+                    values[field] = _default_for(field)
+
+        try:
+            abilities.append(Ability(**values))
+        except TypeError as e:
+            print(f"Warning: row ID={raw_id}: {e}")
+
+    return abilities
+
+
+def _default_for(field: str) -> Any:
     if field in _STRING_FIELDS:
         return ""
     if field in _BOOL_FIELDS:
