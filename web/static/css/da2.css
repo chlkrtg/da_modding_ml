@@ -419,7 +419,7 @@ html.da2-already-entered .da-status-footer {
   letter-spacing: 0.28em;
   text-transform: uppercase;
   color: var(--da-gold);
-  font-size: 0.9rem;
+  font-size: 1.2rem;
   margin-top: 0.25rem;
   text-shadow: 0 2px 8px #000;
 }
@@ -428,7 +428,7 @@ html.da2-already-entered .da-status-footer {
   margin-top: 3rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  font-size: 0.95rem;
+  font-size: 1.22rem;
   color: #e6d7be;
   text-shadow: 0 2px 8px #000;
   animation: daPulse 2.4s infinite ease-in-out;
