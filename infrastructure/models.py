@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, func
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import JSON
@@ -57,3 +57,56 @@ class PredictionModel(Base):
     )
 
     user: Mapped[UserModel] = relationship(back_populates="predictions")
+
+
+class UserAbilityModel(Base):
+    """Персональное дерево способностей пользователя (клон abi_base + добавленные таланты)."""
+
+    __tablename__ = "user_abilities"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    ability_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    class_key: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    school_prefix: Mapped[str] = mapped_column(String(64), nullable=False)
+    label: Mapped[str] = mapped_column(String(128), nullable=False)
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    shape: Mapped[str] = mapped_column(String(24), nullable=False)
+    is_upgrade: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    type_use: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    icon: Mapped[str] = mapped_column(String(128), nullable=False)
+    x: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    y: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    req_1: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    req_2: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    cost: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    cooldown: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    float_1: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    float_2: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    is_custom: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    def to_node_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.ability_id,
+            "db_id": self.id,
+            "label": self.label,
+            "name": self.name,
+            "shape": self.shape,
+            "is_upgrade": self.is_upgrade,
+            "type_use": self.type_use,
+            "icon": self.icon,
+            "x": self.x,
+            "y": self.y,
+            "req_1": self.req_1,
+            "req_2": self.req_2,
+            "cost": self.cost,
+            "cooldown": self.cooldown,
+            "float_1": self.float_1,
+            "float_2": self.float_2,
+            "is_custom": self.is_custom,
+        }

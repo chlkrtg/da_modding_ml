@@ -289,8 +289,8 @@
 .da-tree-inspector::after {
   content: "";
   position: absolute;
-  inset: 28% 14% 16%;
-  background: url("../img/dxt1_bllood2_75%.png") no-repeat center bottom / contain;
+  inset: 14% 12% 16%;
+  background: url("../img/dxt1_blood19_75%.png") no-repeat center bottom / contain;
   pointer-events: none;
   z-index: 0;
   animation: daBloodPulseRight 6s infinite ease-in-out;

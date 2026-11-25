@@ -31,7 +31,7 @@ from flask_login import (
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.wrappers import Response as WerkzeugResponse
 
-from domain.ability_tree import CLASS_META, build_class_trees
+from domain.ability_tree import CLASS_META, build_user_class_trees
 from domain.user import User
 from infrastructure.db import SessionLocal
 from infrastructure.ml_client import HttpMLClient
@@ -230,7 +230,7 @@ def chat_page() -> str | tuple[Response, int] | Response:
 def tree_page(class_key: str = "mage") -> str:
     if class_key not in CLASS_META:
         class_key = "mage"
-    trees = build_class_trees(class_key)
+    trees = build_user_class_trees(current_user.id, class_key)
     return render_template(
         "tree.html",
         class_key=class_key,

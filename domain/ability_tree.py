@@ -1,15 +1,28 @@
 from __future__ import annotations
 
+import threading
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
+from sqlalchemy import insert, select
+from sqlalchemy.orm import Session
+
+from infrastructure.db import Base, SessionLocal, engine
+from infrastructure.models import UserAbilityModel
 
 CLASS_META: dict[str, dict[str, Any]] = {
     "mage": {"title": "Маг", "prefix": "MAGE_", "id_min": 300000, "id_max": 399999},
     "warrior": {"title": "Воин", "prefix": "WARRIOR_", "id_min": 100000, "id_max": 199999},
     "rogue": {"title": "Разбойник", "prefix": "ROGUE_", "id_min": 200000, "id_max": 299999},
 }
+
+
+@lru_cache(maxsize=1)
+def _get_cached_base_templates() -> dict[str, list[dict[str, Any]]]:
+    """Один раз парсит abi_base и держит готовые деревья всех 3 классов в оперативной памяти."""
+    return {class_key: build_class_trees(class_key) for class_key in CLASS_META}
 
 
 def _find_abi_table() -> Path | None:
@@ -220,6 +233,169 @@ def build_class_trees(
                 "school_prefix": school_prefix,
                 "title": school_title,
                 "root_icon": str(root_row["icon"]).strip(),
+                "nodes": nodes,
+                "edges": edges,
+            }
+        )
+
+    return trees
+
+
+def _seed_user_abilities_worker(user_id: int) -> None:
+    """Фоновая задача: быстро записывает базовые способности пользователя пакетным INSERT."""
+    Base.metadata.create_all(bind=engine)
+    with SessionLocal() as session:
+        exists_stmt = (
+            select(UserAbilityModel.id).where(UserAbilityModel.user_id == user_id).limit(1)
+        )
+        if session.execute(exists_stmt).first() is not None:
+            return
+
+        templates = _get_cached_base_templates()
+        rows_to_insert: list[dict[str, Any]] = []
+        for class_key, trees in templates.items():
+            for school in trees:
+                school_prefix = str(school["school_prefix"])
+                for node in school["nodes"]:
+                    rows_to_insert.append(
+                        {
+                            "user_id": user_id,
+                            "ability_id": int(node["id"]),
+                            "class_key": class_key,
+                            "school_prefix": school_prefix,
+                            "label": str(node["label"]),
+                            "name": str(node["name"]),
+                            "shape": str(node["shape"]),
+                            "is_upgrade": bool(node.get("is_upgrade", False)),
+                            "type_use": int(node["type_use"]),
+                            "icon": str(node["icon"]),
+                            "x": float(node["x"]),
+                            "y": float(node["y"]),
+                            "req_1": int(node["req_1"]),
+                            "req_2": int(node["req_2"]),
+                            "cost": float(node["cost"]),
+                            "cooldown": float(node["cooldown"]),
+                            "float_1": float(node["float_1"]),
+                            "float_2": float(node["float_2"]),
+                            "is_custom": bool(node.get("is_custom", False)),
+                        }
+                    )
+
+        if rows_to_insert:
+            session.execute(insert(UserAbilityModel), rows_to_insert)
+            session.commit()
+
+
+def schedule_user_abilities_seed(user_id: int) -> None:
+    """Запускает наполнение БД пользователя
+    в отдельном фоновом потоке без блокировки сайта."""
+    thread = threading.Thread(
+        target=_seed_user_abilities_worker,
+        args=(user_id,),
+        daemon=True,
+    )
+    thread.start()
+
+
+def ensure_user_abilities_seeded(session: Session, user_id: int) -> None:
+    """Если у пользователя ещё нет записей в user_abilities,
+    один раз загружает все 3 класса из abi_base."""
+    Base.metadata.create_all(bind=engine)
+    exists_stmt = select(UserAbilityModel.id).where(UserAbilityModel.user_id == user_id).limit(1)
+    if session.execute(exists_stmt).first() is not None:
+        return
+
+    records: list[UserAbilityModel] = []
+    for class_key in CLASS_META:
+        trees = build_class_trees(class_key)
+        for school in trees:
+            school_prefix = str(school["school_prefix"])
+            for node in school["nodes"]:
+                records.append(
+                    UserAbilityModel(
+                        user_id=user_id,
+                        ability_id=int(node["id"]),
+                        class_key=class_key,
+                        school_prefix=school_prefix,
+                        label=str(node["label"]),
+                        name=str(node["name"]),
+                        shape=str(node["shape"]),
+                        is_upgrade=bool(node.get("is_upgrade", False)),
+                        type_use=int(node["type_use"]),
+                        icon=str(node["icon"]),
+                        x=float(node["x"]),
+                        y=float(node["y"]),
+                        req_1=int(node["req_1"]),
+                        req_2=int(node["req_2"]),
+                        cost=float(node["cost"]),
+                        cooldown=float(node["cooldown"]),
+                        float_1=float(node["float_1"]),
+                        float_2=float(node["float_2"]),
+                        is_custom=bool(node.get("is_custom", False)),
+                    )
+                )
+
+    if records:
+        session.add_all(records)
+        session.commit()
+
+
+def build_user_class_trees(user_id: int, class_key: str) -> list[dict[str, Any]]:
+    """Читает деревья из БД пользователя; если фоновая запись ещё идёт — отдаёт мгновенный кэш."""
+    meta = CLASS_META.get(class_key, CLASS_META["mage"])
+    class_prefix = str(meta["prefix"])
+
+    with SessionLocal() as session:
+        stmt = (
+            select(UserAbilityModel)
+            .where(
+                UserAbilityModel.user_id == user_id,
+                UserAbilityModel.class_key == class_key,
+            )
+            .order_by(UserAbilityModel.ability_id.asc())
+        )
+        rows = list(session.scalars(stmt).all())
+
+    if not rows:
+        # Запускаем фоновый посев (если ещё не запущен) и сразу отдаём кэш из RAM без ожидания
+        schedule_user_abilities_seed(user_id)
+        return _get_cached_base_templates().get(class_key, [])
+
+    by_school: dict[str, list[UserAbilityModel]] = {}
+    for row in rows:
+        by_school.setdefault(row.school_prefix, []).append(row)
+
+    trees: list[dict[str, Any]] = []
+    for school_prefix, school_rows in by_school.items():
+        root_row = next((r for r in school_rows if r.shape == "root"), school_rows[0])
+        nodes = [r.to_node_dict() for r in school_rows]
+        id_to_coords = {int(n["id"]): (float(n["x"]), float(n["y"])) for n in nodes}
+
+        edges: list[dict[str, float]] = []
+        for n in nodes:
+            if bool(n.get("is_upgrade")):
+                continue
+            for req_id in (int(n["req_1"]), int(n["req_2"])):
+                if req_id and req_id in id_to_coords:
+                    x1, y1 = id_to_coords[req_id]
+                    edges.append(
+                        {
+                            "x1": x1,
+                            "y1": y1,
+                            "x2": float(n["x"]),
+                            "y2": float(n["y"]),
+                        }
+                    )
+
+        school_title = (
+            root_row.label.replace(class_prefix, "").replace("_ROOT", "").replace("_", " ")
+        )
+        trees.append(
+            {
+                "root_id": int(root_row.ability_id),
+                "school_prefix": school_prefix,
+                "title": school_title,
+                "root_icon": root_row.icon,
                 "nodes": nodes,
                 "edges": edges,
             }

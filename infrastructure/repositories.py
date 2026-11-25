@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
+from domain.ability_tree import schedule_user_abilities_seed
 from domain.prediction import Prediction
 from domain.user import User
 from infrastructure.models import PredictionModel, UserModel
@@ -41,6 +42,7 @@ class SqlAlchemyUserRepository:
         self._session.add(row)
         self._session.commit()
         self._session.refresh(row)
+        schedule_user_abilities_seed(row.id)
         return self._to_domain(row)
 
 
