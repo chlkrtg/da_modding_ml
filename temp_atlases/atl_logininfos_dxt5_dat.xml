@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<AtlasData>
+	<AtlasTexture Name="atl_LoginInfoS_dxt5_00.dds">
+		<SourceTexture Name="LoginInfoSharing_I82.dds" OffsetAndScale="0.003906 0.003906 0.753906 0.949219" OffsetAndScale_V2="0.003906 0.003906 0.753906 0.949219" AtlasSize="512 512" OriginalImageSize="386 486"/>
+	</AtlasTexture>
+	<AtlasTexture Name="atl_LoginInfoS_dxt5_01.dds">
+		<SourceTexture Name="LoginInfoSharing_I86.dds" OffsetAndScale="0.003906 0.031250 0.896484 0.015625" OffsetAndScale_V2="0.003906 0.031250 0.896484 0.015625" AtlasSize="512 64" OriginalImageSize="459 1"/>
+		<SourceTexture Name="LoginInfoSharing_I6C.dds" OffsetAndScale="0.003906 0.109375 0.640625 0.515625" OffsetAndScale_V2="0.003906 0.109375 0.640625 0.515625" AtlasSize="512 64" OriginalImageSize="328 33"/>
+	</AtlasTexture>
+	<AtlasTexture Name="atl_LoginInfoS_dxt5_02.dds">
+		<SourceTexture Name="LoginInfoSharing_I68.dds" OffsetAndScale="0.015625 0.031250 0.437500 0.765625" OffsetAndScale_V2="0.015625 0.031250 0.437500 0.765625" AtlasSize="128 64" OriginalImageSize="56 49"/>
+		<SourceTexture Name="LoginInfoSharing_I65.dds" OffsetAndScale="0.484375 0.031250 0.406250 0.765625" OffsetAndScale_V2="0.484375 0.031250 0.406250 0.765625" AtlasSize="128 64" OriginalImageSize="52 49"/>
+	</AtlasTexture>
+</AtlasData>
