@@ -40,6 +40,13 @@
   padding-bottom: 0.75rem;
 }
 
+.da-tree-stage .da-menu-light-rays,
+.da-tree-stage .da-blood-smear {
+  z-index: 1;
+  filter: brightness(0.65);
+}
+
+
 /* Вкладки 3 классов (Маг / Воин / Разбойник) */
 .da-class-tabs {
   display: flex;
