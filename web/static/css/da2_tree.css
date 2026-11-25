@@ -1,0 +1,290 @@
+/* === Экран "Способности / Дерево умений" Dragon Age II === */
+.da-tree-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1060;
+  display: flex;
+  flex-direction: column;
+  padding: 1.4rem clamp(1.5rem, 4vw, 3.5rem) 1.6rem;
+  background:
+    radial-gradient(ellipse at 35% 30%, rgba(138, 28, 28, 0.22) 0%, transparent 55%),
+    radial-gradient(ellipse at 75% 70%, rgba(168, 92, 36, 0.14) 0%, transparent 50%),
+    linear-gradient(180deg, rgba(8, 6, 6, 0.94) 0%, rgba(4, 3, 3, 0.98) 100%),
+    url("../img/startmenu_IFB.png") no-repeat center bottom / cover;
+  overflow: hidden;
+}
+
+.da-tree-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid rgba(212, 175, 99, 0.22);
+  z-index: 5;
+}
+
+/* Вкладки 3 классов (Маг / Воин / Разбойник) */
+.da-class-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.da-class-tab {
+  text-decoration: none;
+  padding: 0.42rem 1.35rem;
+  font-size: 0.95rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #b5a792;
+  background: rgba(14, 11, 9, 0.82);
+  border: 1px solid #6e5529;
+  transition: all 0.2s ease;
+}
+
+.da-class-tab:hover {
+  color: #fff;
+  border-color: var(--da-gold);
+}
+
+.da-class-tab.active {
+  color: #160c05;
+  font-weight: 700;
+  border-color: #f7d98c;
+  background: linear-gradient(180deg, #f7d98c 0%, #d49b45 100%);
+  box-shadow: 0 0 16px rgba(242, 207, 133, 0.55);
+}
+
+/* Основное пространство: сетка школ слева + готический инспектор при приближении справа */
+.da-tree-workspace {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 1.5rem;
+  padding-top: 1rem;
+}
+
+.da-schools-viewport {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.5rem 0.75rem 1.5rem 0.25rem;
+}
+
+/* Сетка всех школ класса (обзорный режим) */
+.da-schools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(390px, 1fr));
+  gap: 1.35rem;
+  transition: all 0.35s ease;
+}
+
+/* Режим приближения к одной выбранной школе */
+.da-schools-grid.zoomed-mode {
+  grid-template-columns: 1fr;
+}
+
+.da-school-card {
+  position: relative;
+  background: rgba(12, 9, 8, 0.72);
+  border: 1px solid rgba(110, 85, 41, 0.45);
+  border-radius: 2px;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.da-school-card:hover {
+  border-color: var(--da-gold);
+  box-shadow: 0 0 22px rgba(212, 175, 99, 0.22);
+}
+
+.da-schools-grid.zoomed-mode .da-school-card:not(.zoomed) {
+  display: none;
+}
+
+.da-school-card.zoomed {
+  cursor: default;
+  border-color: var(--da-gold-bright);
+  box-shadow: 0 0 32px rgba(212, 175, 99, 0.3);
+  padding: 1.25rem 1.5rem;
+}
+
+.da-school-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.45rem;
+}
+
+.da-school-title {
+  font-size: 0.92rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--da-gold-bright);
+  text-shadow: 0 2px 6px #000;
+}
+
+/* Холст ветки (масштабируется при приближении) */
+.da-branch-canvas {
+  position: relative;
+  width: 100%;
+  height: 290px;
+  transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.da-school-card.zoomed .da-branch-canvas {
+  height: 540px;
+  max-width: 660px;
+  margin: 0 auto;
+}
+
+.da-branch-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.da-branch-lines line {
+  stroke: rgba(235, 225, 206, 0.42);
+  stroke-width: 2;
+}
+
+.da-school-card.zoomed .da-branch-lines line {
+  stroke: rgba(242, 207, 133, 0.65);
+  stroke-width: 2.5;
+}
+
+/* === УЗЛЫ СПОСОБНОСТЕЙ (точные размеры: корень 80x80, остальные 64x64) === */
+.da-node {
+  position: absolute;
+  transform: translate(-50%, -50%) scale(0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #14100e;
+  cursor: pointer;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+  z-index: 2;
+}
+
+/* При приближении к школе узлы раскрываются в полный натуральный размер 80x80 и 64x64 */
+.da-school-card.zoomed .da-node {
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.da-school-card.zoomed .da-node:hover,
+.da-node.selected {
+  z-index: 4;
+  filter: drop-shadow(0 0 14px rgba(242, 207, 133, 0.9));
+}
+
+.da-node img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+/* 1. Дерево (корень ветки) — 80x80 квадрат */
+.da-node.shape-root {
+  width: 80px;
+  height: 80px;
+  border: 2px solid var(--da-gold-bright);
+  box-shadow: 0 0 18px rgba(212, 175, 99, 0.45);
+}
+
+/* 2. Активная способность — 64x64 ромб */
+.da-node.shape-active {
+  width: 64px;
+  height: 64px;
+  border: 2px solid var(--da-gold);
+  transform: translate(-50%, -50%) scale(0.56) rotate(45deg);
+  overflow: hidden;
+}
+
+.da-school-card.zoomed .da-node.shape-active {
+  transform: translate(-50%, -50%) scale(1) rotate(45deg);
+}
+
+.da-node.shape-active img {
+  transform: rotate(-45deg) scale(1.38);
+}
+
+/* 3. Улучшение активной способности (апгрейд) — 64x64 меньший ромб */
+.da-node.shape-upgrade {
+  width: 64px;
+  height: 64px;
+  border: 1.5px solid #c99642;
+  transform: translate(-50%, -50%) scale(0.42) rotate(45deg);
+  overflow: hidden;
+}
+
+.da-school-card.zoomed .da-node.shape-upgrade {
+  transform: translate(-50%, -50%) scale(0.74) rotate(45deg);
+}
+
+.da-node.shape-upgrade img {
+  transform: rotate(-45deg) scale(1.38);
+}
+
+/* 4. Пассивная способность — 64x64 круг */
+.da-node.shape-passive {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2px solid var(--da-gold);
+  overflow: hidden;
+}
+
+/* 5. Модальная способность — 64x64 вертикальный шестиугольник (вершины сверху и снизу) */
+.da-node.shape-modal {
+  width: 64px;
+  height: 64px;
+  background: var(--da-gold);
+  clip-path: polygon(50% 2%, 96% 26%, 96% 74%, 50% 98%, 4% 74%, 4% 26%);
+  padding: 2px;
+}
+
+.da-node.shape-modal img {
+  clip-path: polygon(50% 2%, 96% 26%, 96% 74%, 50% 98%, 4% 74%, 4% 26%);
+}
+
+
+/* Правая панель инспектора способности и локальной ML-оценки баланса */
+.da-tree-inspector {
+  width: 410px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 3.4rem 2.6rem 3.8rem;
+  background: url("../img/PurchaseConfirm_I58.png") no-repeat center center / 100% 100%;
+  filter: drop-shadow(0 20px 44px rgba(0, 0, 0, 0.95));
+  animation: daGothicReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Уменьшенный масштаб для улучшений (сохраняет форму ромба или многоугольника родителя) */
+.da-node.shape-active.is-upgrade {
+  transform: translate(-50%, -50%) scale(0.35) rotate(45deg);
+}
+
+.da-school-card.zoomed .da-node.shape-active.is-upgrade {
+  transform: translate(-50%, -50%) scale(0.62) rotate(45deg);
+}
+
+.da-node.shape-modal.is-upgrade {
+  transform: translate(-50%, -50%) scale(0.35);
+}
+
+.da-school-card.zoomed .da-node.shape-modal.is-upgrade {
+  transform: translate(-50%, -50%) scale(0.62);
+}
+
+
+@media (max-width: 1100px) {
+  .da-tree-workspace { flex-direction: column; overflow-y: auto; }
+  .da-tree-inspector { width: 100%; }
+}

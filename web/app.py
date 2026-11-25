@@ -31,6 +31,7 @@ from flask_login import (
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.wrappers import Response as WerkzeugResponse
 
+from domain.ability_tree import CLASS_META, build_class_trees
 from domain.user import User
 from infrastructure.db import SessionLocal
 from infrastructure.ml_client import HttpMLClient
@@ -224,31 +225,18 @@ def chat_page() -> str | tuple[Response, int] | Response:
 
 
 @app.route("/tree")
+@app.route("/tree/<class_key>")
 @login_required
-def tree_page() -> str:
-    """Интерактивный редактор дерева способностей по координатам X, Y."""
-    with get_app_service() as service:
-        items = service.get_user_history(user_id=current_user.id, limit=20)
-
-    nodes: list[dict[str, Any]] = []
-    for idx, item in enumerate(items):
-        col = idx % 3
-        row = idx // 3
-        nodes.append(
-            {
-                "id": 900000 + item.id,
-                "pred_id": item.id,
-                "label": item.prediction.get("suggested_label", f"SKILL_{item.id}"),
-                "cost": item.input_data.get("cost", 0),
-                "cooldown": item.input_data.get("cooldown", 0),
-                "damage_mult": item.input_data.get("damage_mult", 0),
-                "tree_x": 125 + col * 125,
-                "tree_y": 125 + row * 125,
-                "lore_score": item.get_lore_score(),
-                "balance": item.get_balance_verdict(),
-            }
-        )
-    return render_template("tree.html", nodes=nodes)
+def tree_page(class_key: str = "mage") -> str:
+    if class_key not in CLASS_META:
+        class_key = "mage"
+    trees = build_class_trees(class_key)
+    return render_template(
+        "tree.html",
+        class_key=class_key,
+        class_meta=CLASS_META,
+        trees=trees,
+    )
 
 
 @app.route("/export/xls", methods=["POST"])
