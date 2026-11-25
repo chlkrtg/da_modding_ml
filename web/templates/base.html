@@ -18,7 +18,7 @@
   <div class="small text-gold text-uppercase" style="letter-spacing: 0.22em;">Открытие хроник...</div>
 </div>
 
-{% if request.endpoint != 'index' %}
+{% if request.endpoint not in ['index', 'login', 'register'] %}
 <nav class="navbar navbar-expand-lg navbar-da mb-4">
   <div class="container">
     <a class="navbar-brand fw-bold" href="{{ url_for('index') }}">DA2 Modding ML</a>
@@ -48,16 +48,19 @@
 {% endif%}
 
 <main class="container pb-5">
-  {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}
-      {% for category, msg in messages %}
-        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-          {{ msg }}
-          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-      {% endfor %}
-    {% endif %}
-  {% endwith %}
+    {% if request.endpoint not in ['login', 'register'] %}
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, msg in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show py-2 small" role="alert">
+            {{ msg }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+  {% endif %}
+
 
   {% block content %}{% endblock %}
 </main>

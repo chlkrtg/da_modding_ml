@@ -1,31 +1,71 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-md-5">
-    <div class="da-card p-4">
-      <h2 class="da-title h4 mb-3 text-center">
-        {{ "Регистрация нового героя" if mode == "register" else "Вход в систему" }}
-      </h2>
-      <form method="post">
-        {{ form.hidden_tag() }}
-        <div class="mb-3">
-          {{ form.username.label(class="form-label") }}
-          {{ form.username(class="form-control bg-dark text-light border-secondary") }}
+<div class="da-auth-stage">
+  <div class="da-auth-wrap">
+    <!-- Крупный заголовок с гербом по центру над рамкой -->
+    <div style="display: flex; align-items: center; justify-content: center; gap: 0.75rem; width: 100%; margin-bottom: 1.1rem;">
+      <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt="" style="height: 0px; filter: brightness(0) invert(0.88) sepia(0.3);">
+      <span class="da-title" style="font-size: 2.5rem; color: #f7d98c; letter-spacing: 0.14em; text-shadow: 0 2px 10px #000; margin: 0;">
+        {{ title or ('Регистрация профиля' if mode == 'register' else 'Вход в профиль') }}
+      </span>
+    </div>
+
+    <div class="da-auth-frame">
+      <div class="da-auth-body">
+        <div class="da-frame-title">
+          <span>{{ 'Новая летопись' if mode == 'register' else 'Авторизация героя' }}</span>
+          <span>Kirkwall</span>
         </div>
-        <div class="mb-3">
-          {{ form.password.label(class="form-label") }}
-          {{ form.password(class="form-control bg-dark text-light border-secondary") }}
+
+        <form method="POST" novalidate>
+          {{ form.hidden_tag() }}
+
+          <div class="mb-4">
+            <label class="da-auth-label">
+              {{ form.username.label.text }}
+            </label>
+            {{ form.username(class="da-auth-input", placeholder="Введите имя профиля (например, Hawke)...") }}
+          </div>
+
+          <div class="mb-4">
+            <label class="da-auth-label">
+              {{ form.password.label.text }}
+            </label>
+            {{ form.password(class="da-auth-input", placeholder="Введите пароль...") }}
+          </div>
+
+          <!-- Единый блок ошибок и уведомлений по центру прямо над кнопками -->
+          {% set flash_msgs = get_flashed_messages(with_categories=true) %}
+          {% if flash_msgs or form.username.errors or form.password.errors %}
+            <div class="da-auth-alert">
+              {% for _, msg in flash_msgs %}
+                <div>{{ msg }}</div>
+              {% endfor %}
+              {% if form.username.errors %}
+                <div>Укажите имя героя (от 3 до 64 символов)</div>
+              {% endif %}
+              {% if form.password.errors %}
+                <div>Укажите пароль (не менее 6 символов)</div>
+              {% endif %}
+            </div>
+          {% endif %}
+
+          <div class="da-auth-actions pt-1">
+            {% if mode == 'register' %}
+              <button type="submit" class="da-nav-btn">Создать</button>
+              <a href="{{ url_for('login') }}" class="da-nav-btn">Уже есть профиль</a>
+            {% else %}
+              <button type="submit" class="da-nav-btn">Войти</button>
+              <a href="{{ url_for('register') }}" class="da-nav-btn">Создать героя</a>
+            {% endif %}
+          </div>
+        </form>
+
+        <div style="display: flex; justify-content: flex-end; width: 100%; margin-top: 1.3rem; padding-top: 0.75rem; border-top: 1px solid rgba(212, 175, 99, 0.2);">
+          <a href="{{ url_for('index') }}" class="da-auth-back-link">
+            Вернуться в главное меню →
+          </a>
         </div>
-        <div class="d-grid">
-          {{ form.submit(class="btn btn-da") }}
-        </div>
-      </form>
-      <div class="text-center mt-3 small">
-        {% if mode == "login" %}
-          Нет учётной записи? <a href="{{ url_for('register') }}" class="text-gold">Зарегистрироваться</a>
-        {% else %}
-          Уже есть учётная запись? <a href="{{ url_for('login') }}" class="text-gold">Войти</a>
-        {% endif %}
       </div>
     </div>
   </div>

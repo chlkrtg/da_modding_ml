@@ -5,6 +5,7 @@
   <div class="da-menu-screen">
     <div class="da-menu-sky-glow"></div>
     <div class="da-menu-cliffs"></div>
+    <div class="da-menu-light-rays"></div>
     <div class="da-blood-smear"></div>
     <div class="da-cracks-flash"></div>
     <div class="da-menu-prow"></div>
@@ -13,7 +14,7 @@
       <div class="d-flex align-items-center justify-content-end gap-3 mb-1">
         <div>
           <img src="{{ url_for('static', filename='img/startmenu_I11E.png') }}" alt="Dragon Age II" class="da-menu-logo-img">
-          <div class="da-game-sub" style="font-size: 0.75rem;">Modding ML Suite</div>
+          <div class="da-game-sub" style="font-size: 1.75rem;">Modding ML Suite</div>
         </div>
         <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt="Crest" class="da-menu-crest">
       </div>
@@ -62,9 +63,32 @@
     sessionStorage.setItem("da2_menu_entered", "1");
   }
 
+  function preloadAndDecode(urls) {
+    return Promise.all(
+      urls.map((src) => {
+        const img = new Image();
+        img.src = src;
+        return img.decode ? img.decode().catch(() => {}) : new Promise((r) => { img.onload = r; img.onerror = r; });
+      })
+    );
+  }
+
   if (sessionStorage.getItem("da2_menu_entered") !== "1") {
+    const assets = [
+      "{{ url_for('static', filename='img/startmenu_IF1.png') }}",
+      "{{ url_for('static', filename='img/startmenu_IEE.png') }}",
+      "{{ url_for('static', filename='img/startmenu_I110.png') }}"
+    ];
+
+    preloadAndDecode(assets).then(() => {
+      requestAnimationFrame(() => {
+        overlay.classList.add("ready");
+      });
+    });
+
     overlay.addEventListener("click", openMenuStage);
     window.addEventListener("keydown", openMenuStage, { once: true });
   }
 </script>
 {% endblock %}
+
