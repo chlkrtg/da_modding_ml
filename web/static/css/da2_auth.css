@@ -1,0 +1,151 @@
+/* === Окно входа и регистрации в готической рамке DA2 === */
+.da-auth-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1060;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background-image:
+    url("../img/startmenu_IFB.png"),
+    url("../img/startmenu_IE9.png");
+  background-size: cover, cover;
+  background-position: center bottom, center;
+  overflow: hidden;
+}
+
+.da-auth-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(6, 5, 5, 0.78) 0%, rgba(2, 2, 2, 0.95) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.da-auth-wrap {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 880px;
+}
+
+.da-auth-frame {
+  position: relative;
+  padding: 3.4rem 10.5% 4.2rem;
+  background: url("../img/PurchaseConfirm_I58.png") no-repeat center center / 100% 100%;
+  filter: drop-shadow(0 22px 48px rgba(0, 0, 0, 0.95));
+  animation: daGothicReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.da-auth-frame::after {
+  content: "";
+  position: absolute;
+  inset: 16% 14%;
+  background: url("../img/dxt1_blood19_75%.png") no-repeat center center / contain;
+  pointer-events: none;
+  z-index: 0;
+  animation: daBloodPulseLeft 6s infinite ease-in-out;
+}
+
+.da-auth-frame .da-frame-title {
+  font-size: 1.15rem;
+}
+
+.da-auth-frame .da-frame-title span:last-child {
+  font-size: 0.95rem !important;
+}
+
+.da-auth-label {
+  display: block;
+  font-size: 1.05rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--da-gold-bright);
+  margin-bottom: 0.55rem;
+}
+
+.da-auth-body {
+  position: relative;
+  z-index: 1;
+}
+
+.da-auth-input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 56px;
+  background: url("../img/PurchaseConfirm_I4E.png") no-repeat center center / 100% 100%;
+  border: none;
+  color: #f8efe0;
+  padding: 0 4.5rem 0 2.6rem;
+  font-family: inherit;
+  font-size: 1.15rem;
+  outline: none;
+  filter: brightness(0.82) contrast(1.15);
+  transition: filter 0.2s ease;
+}
+
+.da-auth-input::placeholder {
+  color: #b5a58e;
+}
+
+.da-auth-input:focus {
+  filter: brightness(1.05) sepia(0.15) saturate(1.2) drop-shadow(0 0 8px rgba(242, 207, 133, 0.35));
+}
+
+.da-auth-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.8rem;
+}
+
+.da-auth-actions .da-nav-btn {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  font-size: 1.08rem;
+}
+
+.da-auth-back-link {
+  font-size: 1.02rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--da-muted);
+  transition: color 0.2s ease;
+}
+
+.da-auth-back-link:hover {
+  color: var(--da-gold-bright);
+}
+
+@keyframes daAlertPop {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.da-auth-alert {
+  text-align: center;
+  padding: 0.7rem 1.25rem;
+  margin-top: 1.4rem;
+  margin-bottom: 1.3rem;
+  font-size: 1.02rem;
+  letter-spacing: 0.04em;
+  color: #f7d98c;
+  background: linear-gradient(90deg, transparent 0%, rgba(143, 29, 29, 0.45) 20%, rgba(143, 29, 29, 0.45) 80%, transparent 100%);
+  border-top: 1px solid rgba(212, 175, 99, 0.35);
+  border-bottom: 1px solid rgba(212, 175, 99, 0.35);
+  text-shadow: 0 2px 6px #000;
+  animation: daAlertPop 0.3s ease both;
+}

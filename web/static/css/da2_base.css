@@ -1,0 +1,252 @@
+/* Фирменная тема Dragon Age II: Obsidian, Parchment & Transitions */
+
+:root {
+  --da-bg-deep: #090707;
+  --da-bg-stone: #14100e;
+  --da-panel: rgba(24, 19, 16, 0.94);
+  --da-panel-inner: #100d0b;
+  --da-gold: #d4af63;
+  --da-gold-bright: #f2cf85;
+  --da-gold-dim: #6e5529;
+  --da-blood: #8f1d1d;
+  --da-blood-glow: rgba(168, 28, 28, 0.35);
+  --da-text: #ebe1ce;
+  --da-muted: #9e917d;
+}
+
+body {
+  background-color: var(--da-bg-deep);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, var(--da-blood-glow) 0%, transparent 55%),
+    radial-gradient(circle at 85% 90%, rgba(110, 85, 41, 0.14) 0%, transparent 45%),
+    linear-gradient(180deg, #16110e 0%, var(--da-bg-deep) 100%);
+  color: var(--da-text);
+  font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  min-height: 100vh;
+}
+
+/* Навигация в стиле верхней панели гримуара */
+.navbar-da {
+  background: linear-gradient(180deg, #18120f 0%, #0d0a09 100%);
+  border-bottom: 2px solid var(--da-gold-dim);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.85);
+}
+
+.navbar-brand {
+  color: var(--da-gold-bright) !important;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 0 0 12px rgba(212, 175, 99, 0.4);
+}
+
+.nav-link {
+  color: var(--da-text) !important;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  transition: color 0.2s ease;
+}
+
+.nav-link:hover,
+.nav-link.active {
+  color: var(--da-gold-bright) !important;
+  text-shadow: 0 0 8px rgba(212, 175, 99, 0.5);
+}
+
+/* Карточки с двойной золотой рамкой */
+.da-card {
+  position: relative;
+  background: var(--da-panel);
+  border: 1px solid var(--da-gold-dim);
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 175, 99, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.85);
+  border-radius: 2px;
+}
+
+.da-card::before,
+.da-card::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: var(--da-gold);
+  border-style: solid;
+  pointer-events: none;
+}
+
+.da-card::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+}
+
+.da-card::after {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 2px 2px 0;
+}
+
+.da-title {
+  color: var(--da-gold-bright);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
+.da-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--da-gold-dim), var(--da-gold), var(--da-gold-dim), transparent);
+  border: 0;
+  margin: 1.25rem 0;
+}
+
+/* Стандартные кнопки Dragon Age */
+.btn-da {
+  background: linear-gradient(180deg, #992222 0%, #571010 100%);
+  border: 1px solid var(--da-gold);
+  color: #f8efe0;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border-radius: 2px;
+  box-shadow: 0 4px 12px rgba(143, 29, 29, 0.45);
+  transition: all 0.2s ease;
+}
+
+.btn-da:hover {
+  background: linear-gradient(180deg, #b82929 0%, #6e1414 100%);
+  border-color: var(--da-gold-bright);
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(212, 175, 99, 0.45);
+}
+
+.btn-da-outline {
+  background: rgba(16, 13, 11, 0.7);
+  border: 1px solid var(--da-gold-dim);
+  color: var(--da-gold);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  border-radius: 2px;
+  transition: all 0.2s ease;
+}
+
+.btn-da-outline:hover {
+  border-color: var(--da-gold-bright);
+  background: rgba(212, 175, 99, 0.14);
+  color: #ffffff;
+}
+
+/* Оригинальные скошенные кнопки из атласа PurchaseConfirm */
+.da-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 195px;
+  height: 54px;
+  text-decoration: none;
+  background: url("../img/PurchaseConfirm_I4E.png") no-repeat center center / 100% 100%;
+  border: none;
+  color: #f2e8d5;
+  padding: 0 2rem;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 4px #000;
+  cursor: pointer;
+  transition: filter 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+
+.da-nav-btn:hover {
+  color: #ffdf8e;
+  filter: brightness(1.45) sepia(0.3) saturate(1.6) drop-shadow(0 0 10px rgba(242, 207, 133, 0.55));
+  transform: translateY(-1px);
+}
+
+.text-gold {
+  color: var(--da-gold-bright) !important;
+}
+
+.text-da-muted {
+  color: var(--da-muted) !important;
+}
+
+/* Кинематографичные переходы страниц */
+.da-page-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: none;
+  background: radial-gradient(circle at center, rgba(143, 29, 29, 0.25) 0%, rgba(6, 5, 5, 0.97) 75%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.da-page-curtain.active {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.da-curtain-book {
+  width: 200px;
+  height: auto;
+  filter: drop-shadow(0 0 24px rgba(212, 175, 99, 0.45));
+}
+
+@keyframes daPageFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+main.container {
+  animation: daPageFade 0.35s ease both;
+}
+
+@keyframes daInkAppear {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes daGothicReveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes daBloodPulseLeft {
+  0%, 100% {
+    opacity: 0.05;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.22;
+    transform: scale(1);
+  }
+}
+
+@keyframes daBloodPulseRight {
+  0%, 100% {
+    opacity: 0.06;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.22;
+    transform: scale(1);
+  }
+}
