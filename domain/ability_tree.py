@@ -182,10 +182,10 @@ def build_class_trees(
 
                 if parent_shape == "modal":
                     offset_x = 26.5
-                    offset_y = 38.5
+                    offset_y = 52
                 else:
                     offset_x = 38.0
-                    offset_y = 38.0 * (600.0 / 520.0)
+                    offset_y = 52
 
                 new_x = round(px + sx * offset_x, 1)
                 new_y = round(py + sy * offset_y, 1)
