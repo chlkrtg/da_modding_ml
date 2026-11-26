@@ -518,3 +518,16 @@
 .da-tree-inspector.is-hidden {
   display: none !important;
 }
+
+/* Строчные иконки статусов (Ошеломление / Хрупкость / Дезориентация) внутри описания */
+.da-status-inline-icon {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  vertical-align: -3px;
+  margin-right: 4px;
+  border: 1px solid rgba(212, 175, 99, 0.55);
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.85);
+}
+
+

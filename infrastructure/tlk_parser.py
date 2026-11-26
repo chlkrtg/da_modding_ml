@@ -137,12 +137,13 @@ def format_da2_description(raw_text: str, stats: dict[str, Any]) -> str:
         text = re.sub(pattern, repl, text, flags=re.IGNORECASE)
 
     status_icons = {
-        r"<staggericon\s*/?>": "[ОШЕЛОМЛЕНИЕ] ",
-        r"<brittleicon\s*/?>": "[ХРУПКОСТЬ] ",
-        r"<disorienticon\s*/?>": "[ДЕЗОРИЕНТАЦИЯ] ",
+        r"<staggericon\s*/?>": "[[ICON:ico_stagger]]",
+        r"<brittleicon\s*/?>": "[[ICON:ico_brittle]]",
+        r"<disorienticon\s*/?>": "[[ICON:ico_disorient]]",
         r"<nocopy\s*/?>": "",
         r"<upgrade1\s*/?>": "",
     }
+
     for pattern, repl in status_icons.items():
         text = re.sub(pattern, repl, text, flags=re.IGNORECASE)
 

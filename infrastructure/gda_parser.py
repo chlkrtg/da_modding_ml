@@ -289,18 +289,58 @@ def find_abi_table() -> Path | None:
     return None
 
 
-def load_abi_base_df() -> pd.DataFrame:
-    """Загружает таблицу abi_base в DataFrame, пропуская служебную строку типов."""
-    path = find_abi_table()
-    if path is None:
-        return pd.DataFrame()
-    if path.suffix.lower() == ".csv":
-        df = pd.read_csv(path, low_memory=False)
-    else:
-        df = pd.read_excel(path)
+def _read_gda_table(path: Path) -> pd.DataFrame:
+    """Читает одну таблицу .xlsx и убирает служебную строку типов BioWare."""
+    df = pd.read_excel(path, engine="openpyxl")
     if len(df) > 0 and str(df.iloc[0].get("ID", "")).strip().lower() == "int":
         df = df.iloc[1:].reset_index(drop=True)
     return df
+
+
+def _find_all_gda_tables(prefix_or_keyword: str, sub_folder: str | None = None) -> list[Path]:
+    """Ищет все .xlsx файлы по подпапке или ключевому слову в data/gda/."""
+    base_dir = Path(__file__).resolve().parent.parent
+    gda_dir = base_dir / "data" / "gda"
+    if not gda_dir.exists():
+        return []
+
+    found: list[Path] = []
+    if sub_folder and (gda_dir / sub_folder).exists():
+        for p in sorted((gda_dir / sub_folder).rglob("*.xlsx")):
+            if p.is_file() and not p.name.startswith("~$"):
+                found.append(p)
+
+    for p in sorted(gda_dir.rglob(f"*{prefix_or_keyword}*.xlsx")):
+        if p.is_file() and not p.name.startswith("~$") and p not in found:
+            found.append(p)
+
+    # Ставим базовую таблицу (с 'base' в имени) первой, чтобы DLC/моды шли поверх неё
+    found.sort(key=lambda p: (0 if "base" in p.stem.lower() else 1, p.name.lower()))
+    return found
+
+
+def load_abi_base_df() -> pd.DataFrame:
+    """Загружает и объединяет все таблицы способностей (abi_base, abi_eye и т.д.) из data/gda/."""
+    files = _find_all_gda_tables("abi_", sub_folder="abilities")
+    if not files:
+        return pd.DataFrame()
+
+    frames: list[pd.DataFrame] = []
+    for path in files:
+        try:
+            df = _read_gda_table(path)
+            if not df.empty and "ID" in df.columns:
+                frames.append(df)
+        except Exception:
+            continue
+
+    if not frames:
+        return pd.DataFrame()
+
+    combined = pd.concat(frames, ignore_index=True)
+    combined["_num_id"] = pd.to_numeric(combined["ID"], errors="coerce")
+    combined = combined.dropna(subset=["_num_id"]).drop_duplicates(subset=["_num_id"], keep="last")
+    return combined.drop(columns=["_num_id"]).reset_index(drop=True)
 
 
 def _find_gda_by_keyword(keyword: str) -> Path | None:
@@ -318,99 +358,104 @@ def _find_gda_by_keyword(keyword: str) -> Path | None:
 
 @lru_cache(maxsize=1)
 def load_passive_abilities_map() -> dict[int, dict[str, Any]]:
-    """Динамически загружает {passive_id: {'property': int, 'modifier': float}}
-    из passive_abilities.*."""
-    target = _find_gda_by_keyword("passive")
-    if target is None:
-        return {}
-
-    df = (
-        pd.read_csv(target, low_memory=False)
-        if target.suffix.lower() == ".csv"
-        else pd.read_excel(target)
-    )
-    if len(df) > 0 and str(df.iloc[0].get("ID", "")).strip().lower() == "int":
-        df = df.iloc[1:].reset_index(drop=True)
-
-    df["ID"] = pd.to_numeric(df.get("ID", -1), errors="coerce").fillna(-1).astype(int)
-    df["property"] = pd.to_numeric(df.get("property", 0), errors="coerce").fillna(0).astype(int)
-    df["modifier"] = (
-        pd.to_numeric(df.get("modifier", 0.0), errors="coerce").fillna(0.0).astype(float)
-    )
-
+    """Динамически объединяет {passive_id: {'property': int, 'modifier': float}}
+    из всех passive_abilities.*."""
+    files = _find_all_gda_tables("passive", sub_folder="passives")
     result: dict[int, dict[str, Any]] = {}
-    for _, r in df.iterrows():
-        pid = int(r["ID"])
-        if pid > 0:
-            result[pid] = {"property": int(r["property"]), "modifier": float(r["modifier"])}
+
+    for path in files:
+        try:
+            df = _read_gda_table(path)
+        except Exception:
+            continue
+        if df.empty or "ID" not in df.columns or "property" not in df.columns:
+            continue
+
+        df["ID"] = pd.to_numeric(df["ID"], errors="coerce").fillna(-1).astype(int)
+        df["property"] = pd.to_numeric(df["property"], errors="coerce").fillna(0).astype(int)
+        df["modifier"] = (
+            pd.to_numeric(df["modifier"], errors="coerce").fillna(0.0).astype(float)
+            if "modifier" in df.columns
+            else 0.0
+        )
+
+        for _, r in df.iterrows():
+            pid = int(r["ID"])
+            if pid > 0:
+                result[pid] = {
+                    "property": int(r["property"]),
+                    "modifier": float(r["modifier"]),
+                }
     return result
 
 
 @lru_cache(maxsize=1)
 def load_effects_map() -> dict[int, dict[str, Any]]:
-    """Динамически загружает {effect_id: {'label': str, 'name_strref': int, 'desc_strref': int}}
-    из effects_base.*."""
-    target = _find_gda_by_keyword("effect")
-    if target is None:
-        return {}
-
-    df = (
-        pd.read_csv(target, low_memory=False)
-        if target.suffix.lower() == ".csv"
-        else pd.read_excel(target)
-    )
-    if len(df) > 0 and str(df.iloc[0].get("ID", "")).strip().lower() == "int":
-        df = df.iloc[1:].reset_index(drop=True)
-
-    df["ID"] = pd.to_numeric(df.get("ID", -1), errors="coerce").fillna(-1).astype(int)
-    df["string_name"] = (
-        pd.to_numeric(df.get("string_name", 0), errors="coerce").fillna(0).astype(int)
-    )
-    df["$1ABD6665"] = pd.to_numeric(df.get("$1ABD6665", 0), errors="coerce").fillna(0).astype(int)
-
+    """Динамически объединяет {effect_id: {'label': str, 'name_strref': int, 'desc_strref': int}}
+    из всех effects_*."""
+    files = _find_all_gda_tables("effect", sub_folder="effects")
     result: dict[int, dict[str, Any]] = {}
-    for _, r in df.iterrows():
-        eid = int(r["ID"])
-        if eid > 0:
-            result[eid] = {
-                "label": str(r.get("Label", "")).strip(),
-                "name_strref": int(r["string_name"]),
-                "desc_strref": int(r["$1ABD6665"]),
-            }
+
+    for path in files:
+        try:
+            df = _read_gda_table(path)
+        except Exception:
+            continue
+        if df.empty or "ID" not in df.columns:
+            continue
+
+        df["ID"] = pd.to_numeric(df["ID"], errors="coerce").fillna(-1).astype(int)
+        df["string_name"] = (
+            pd.to_numeric(df["string_name"], errors="coerce").fillna(0).astype(int)
+            if "string_name" in df.columns
+            else 0
+        )
+        df["$1ABD6665"] = (
+            pd.to_numeric(df["$1ABD6665"], errors="coerce").fillna(0).astype(int)
+            if "$1ABD6665" in df.columns
+            else 0
+        )
+
+        for _, r in df.iterrows():
+            eid = int(r["ID"])
+            if eid > 0:
+                result[eid] = {
+                    "label": str(r["Label"]).strip() if "Label" in df.columns else "",
+                    "name_strref": int(r["string_name"]),
+                    "desc_strref": int(r["$1ABD6665"]),
+                }
     return result
 
 
 @lru_cache(maxsize=1)
 def load_properties_map() -> dict[int, dict[str, Any]]:
-    """Динамически загружает {property_id: {'stat': str, 'name_strref': int}}
-    из properties.* (DA2)."""
-    target = _find_gda_by_keyword("propert")
-    if target is None:
-        return {}
-
-    df = (
-        pd.read_csv(target, low_memory=False)
-        if target.suffix.lower() == ".csv"
-        else pd.read_excel(target)
-    )
-    if len(df) > 0 and str(df.iloc[0].get("ID", "")).strip().lower() == "int":
-        df = df.iloc[1:].reset_index(drop=True)
-
-    df["ID"] = pd.to_numeric(df["ID"], errors="coerce").fillna(-1).astype(int)
-    str_col = "string_name" if "string_name" in df.columns else "NameStrId"
-    label_col = "Label" if "Label" in df.columns else "Stat"
-    df[str_col] = (
-        pd.to_numeric(df[str_col], errors="coerce").fillna(0).astype(int)
-        if str_col in df.columns
-        else 0
-    )
-
+    """Динамически объединяет {property_id: {'stat': str, 'name_strref': int}}
+    из всех properties.*."""
+    files = _find_all_gda_tables("propert", sub_folder="properties")
     result: dict[int, dict[str, Any]] = {}
-    for _, r in df.iterrows():
-        pid = int(r["ID"])
-        if pid > 0:
-            result[pid] = {
-                "stat": str(r.get(label_col, "")).strip(),
-                "name_strref": int(r[str_col]),
-            }
+
+    for path in files:
+        try:
+            df = _read_gda_table(path)
+        except Exception:
+            continue
+        if df.empty or "ID" not in df.columns:
+            continue
+
+        df["ID"] = pd.to_numeric(df["ID"], errors="coerce").fillna(-1).astype(int)
+        str_col = "string_name" if "string_name" in df.columns else "NameStrId"
+        label_col = "Label" if "Label" in df.columns else "Stat"
+        df[str_col] = (
+            pd.to_numeric(df[str_col], errors="coerce").fillna(0).astype(int)
+            if str_col in df.columns
+            else 0
+        )
+
+        for _, r in df.iterrows():
+            pid = int(r["ID"])
+            if pid > 0:
+                result[pid] = {
+                    "stat": str(r.get(label_col, "")).strip(),
+                    "name_strref": int(r[str_col]),
+                }
     return result

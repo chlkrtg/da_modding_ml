@@ -1,0 +1,445 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<tlk>
+  <string id="6249281">Дракон</string>
+  <string id="6249285">Виверн</string>
+  <string id="6249290">Всадник на виверне</string>
+  <string id="6249294">Упырь-дикарь</string>
+  <string id="6249298">Упыренок</string>
+  <string id="6249302">Вельгаст</string>
+  <string id="6249306">Вельгастриал</string>
+  <string id="6252446">Вывод из строя</string>
+  <string id="6252447">Отвлечение</string>
+  <string id="6252448">Рывок</string>
+  <string id="6252449">Хоук лишает сознания находящегося рядом стражника. После этого становится возможно обыскать его карманы.</string>
+  <string id="6252450">Хоук бросает камешек в выбранную область, чтобы ближайший стражник пошел туда проверить, что за шум.</string>
+  <string id="6252451">В течение короткого промежутка времени Хоук бежит очень быстро, чтобы ускользнуть от стражников.</string>
+  <string id="6253406">Там, где Сердце</string>
+  <string id="6253408">Ограничение: Таллис</string>
+  <string id="6255204">You will fall, cretin!</string>
+  <string id="6255205">Fereldan mongrel!</string>
+  <string id="6255206">For Orlais!</string>
+  <string id="6255207">Inconceivable!</string>
+  <string id="6255208">Have at them, Leopold!</string>
+  <string id="6255212">Guards! To me!</string>
+  <string id="6255213">Earn your pay, you wretches!</string>
+  <string id="6255217">Fall in!</string>
+  <string id="6255218">Formations!</string>
+  <string id="6255222">Flames take you!</string>
+  <string id="6255223">You think this trickery will stop me?</string>
+  <string id="6255227">Time for a second wind!</string>
+  <string id="6255228">I will not be beaten by you!</string>
+  <string id="6255237">This foolish gambit will not save you!</string>
+  <string id="6255238">You think you can slow me down?</string>
+  <string id="6255242">Enough of this nonsense!</string>
+  <string id="6255243">No more!</string>
+  <string id="6255252">This is not over!</string>
+  <string id="6255253">I will not be defeated!</string>
+  <string id="6255254">My dogs will feast on your corpse!</string>
+  <string id="6255258">Meat for Leopold!</string>
+  <string id="6255259">Another snack for my pet!</string>
+  <string id="6255263">You only delay the inevitable!</string>
+  <string id="6255264">A pathetic tactic.</string>
+  <string id="6255268">Let&apos;s waste no more time!</string>
+  <string id="6255269">Come out and fight!</string>
+  <string id="6255273">Slay the mage!</string>
+  <string id="6255274">Kill the caster!</string>
+  <string id="6255278">The archer! Kill the archer!</string>
+  <string id="6255279">No, the bowman! Kill the archer first!</string>
+  <string id="6255283">I will be back!</string>
+  <string id="6255284">You have not won yet!</string>
+  <string id="6255632">Ferelden turnip!</string>
+  <string id="6255633">I&apos;ll beat you like a dog!</string>
+  <string id="6255634">The Empire forever!</string>
+  <string id="6255635">Learn your place, mongrel!</string>
+  <string id="6255636">No more from you!</string>
+  <string id="6255640">Why must I do all the work?</string>
+  <string id="6255641">Where are my blighted servants when I need them?</string>
+  <string id="6255645">Over here!</string>
+  <string id="6255646">Fall back to my position!</string>
+  <string id="6255650">You leave me no choice!</string>
+  <string id="6255651">Fine, have it your way!</string>
+  <string id="6255655">Only a setback!</string>
+  <string id="6255656">This is easily remedied!</string>
+  <string id="6255665">You stinking whelp! You think this will stop me?</string>
+  <string id="6255666">You filthy, stinking turnip! I&apos;ll tear you to shreds!</string>
+  <string id="6255670">I tire of this!</string>
+  <string id="6255671">You are beginning to bore me, turnip!</string>
+  <string id="6255680">No! This is impossible!</string>
+  <string id="6255681">Blessed Andraste, protect me!</string>
+  <string id="6255682">No more! I cannot endure this!</string>
+  <string id="6255686">On your knees, scum!</string>
+  <string id="6255687">Ha! In the dirt where you belong, turnip!</string>
+  <string id="6255691">What trickery is this?</string>
+  <string id="6255692">You blighter!</string>
+  <string id="6255696">Where is your honor? Fight me like a man!</string>
+  <string id="6255697">Your stench precedes you, Fereldan turnip!</string>
+  <string id="6255701">The mage first! Kill the mage!</string>
+  <string id="6255702">Strike down the caster!</string>
+  <string id="6255706">I&apos;ve had enough of that archer!</string>
+  <string id="6255707">The bowman dies now!</string>
+  <string id="6255711">Look out!</string>
+  <string id="6255712">Maker protect me!</string>
+  <string id="6255768">Die, Fereldan scum!</string>
+  <string id="6255769">Stinking turnip!</string>
+  <string id="6255770">Beg for mercy!</string>
+  <string id="6255771">I&apos;ll feed you to your own dogs!</string>
+  <string id="6255772">You&apos;ll regret that, dog-lover!</string>
+  <string id="6255776">Help me strike this bastard down!</string>
+  <string id="6255777">Over here, men! Give me a hand!</string>
+  <string id="6255781">Form up!</string>
+  <string id="6255782">Get over here, you blighters!</string>
+  <string id="6255786">You leave me no choice!</string>
+  <string id="6255787">I&apos;ll kill you anyway!</string>
+  <string id="6255791">Ugh! Disgusting!</string>
+  <string id="6255792">Alchemists and their medicines...</string>
+  <string id="6255801">You can&apos;t slow me down forever!</string>
+  <string id="6255802">A cheap trick!</string>
+  <string id="6255806">We&apos;ve wasted enough time!</string>
+  <string id="6255807">I&apos;ll finish this now!</string>
+  <string id="6255822">Ha! One falls!</string>
+  <string id="6255823">Victory for Orlais!</string>
+  <string id="6255827">No use!</string>
+  <string id="6255828">What&apos;s wrong with this thing?</string>
+  <string id="6255832">Sneaky little blighter, aren&apos;t you?</string>
+  <string id="6255833">Intruder!</string>
+  <string id="6255837">The mage first! Kill the mage!</string>
+  <string id="6255838">Strike down the caster!</string>
+  <string id="6255842">I&apos;ve had enough of that archer!</string>
+  <string id="6255843">The bowman dies now!</string>
+  <string id="6255847">Look out!</string>
+  <string id="6255848">Maker protect me!</string>
+  <string id="6256189">Хотите сыграть в Dragon Age II - Клеймо убийцы?</string>
+  <string id="6257535">Die!</string>
+  <string id="6257536">Face me, Fereldan!</string>
+  <string id="6257537">I&apos;ll feed you to the vultures!</string>
+  <string id="6257538">Enough!</string>
+  <string id="6257539">I&apos;ll tear you apart!</string>
+  <string id="6257543">This one dies now!</string>
+  <string id="6257544">Watch this one fall!</string>
+  <string id="6257548">Here!</string>
+  <string id="6257549">To me!</string>
+  <string id="6257553">Hardly a challenge!</string>
+  <string id="6257554">You think this stops me?</string>
+  <string id="6257558">Watch this!</string>
+  <string id="6257559">This battle will continue!</string>
+  <string id="6257568">A simple trick!</string>
+  <string id="6257569">I will not be stopped!</string>
+  <string id="6257578">Think you can wait me out?</string>
+  <string id="6257579">Playing a waiting game, Hawke?</string>
+  <string id="6257583">I will not fall!</string>
+  <string id="6257584">Never!</string>
+  <string id="6257585">Spirits avenge me!</string>
+  <string id="6257589">Meat for the Lady of the Skies!</string>
+  <string id="6257590">Another victory!</string>
+  <string id="6257594">Worthless!</string>
+  <string id="6257595">Don&apos;t defy me!</string>
+  <string id="6257599">There!</string>
+  <string id="6257600">Deceitful...</string>
+  <string id="6257604">Weakling mage!</string>
+  <string id="6257605">Enough spells, lowlander!</string>
+  <string id="6257609">Die, little archer!</string>
+  <string id="6257610">Your bow won&apos;t save you!</string>
+  <string id="6257614">No!</string>
+  <string id="6257615">Look out!</string>
+  <string id="6261885">Охотник</string>
+  <string id="6267526">Охотник</string>
+  <string id="6267530">Стражник</string>
+  <string id="6267534">Стражник</string>
+  <string id="6267538">Стражник</string>
+  <string id="6267542">Стражник</string>
+  <string id="6267546">Стражник</string>
+  <string id="6267550">Стражник</string>
+  <string id="6267554">Стражник</string>
+  <string id="6267558">Стражник</string>
+  <string id="6267562">Маг</string>
+  <string id="6267566">Командир-орлесианец</string>
+  <string id="6267570">Убийца-орлесианец</string>
+  <string id="6267574">Стражник</string>
+  <string id="6267578">Стражник</string>
+  <string id="6268583">Кинжал Четырех Ветров</string>
+  <string id="6270212">Лазутчица</string>
+  <string id="6270213">Маскировка</string>
+  <string id="6270214">Плащ</string>
+  <string id="6270215">Кинжал</string>
+  <string id="6270216">Подсекание</string>
+  <string id="6270217">Обрушение</string>
+  <string id="6270218">Магическое касание</string>
+  <string id="6270219">Неуловимость</string>
+  <string id="6270220">Равновесие</string>
+  <string id="6270221">Алиби</string>
+  <string id="6270222">Глубокое сокрытие</string>
+  <string id="6270223">Таллис проявляет таланты, которым позавидовал бы вор-домушник. Но кто, интересно знать, обучил ее таким умениям?</string>
+  <string id="6270224">Таллис исчезает в тени, тут же появляется перед целью и затыкает ей рот, не давая использовать заклинания и умения на короткое время. При этом она остается невидимой.
+
+Вероятность эффекта &quot;Тишина&quot;: 100 %
+Вероятность невидимости: 100 %
+Длительность: &lt;duration/&gt; с.</string>
+  <string id="6270225">С помощью редкого и необъяснимого умения Таллис окутывает себя пеленой, защищающей от магических атак.
+
+Физический урон: &lt;damage/&gt; против врагов, творящих заклинания против Таллис 
+Устойчивость к магии: +&lt;float5/&gt; %
+Длительность: &lt;duration/&gt; с.</string>
+  <string id="6270226">Пока Таллис защищена &quot;Плащом&quot;, она автоматически наносит ответный удар врагам, атакующим ее магией.
+
+Физический урон: &lt;damage/&gt; против врагов, творящих заклинания против Таллис</string>
+  <string id="6270227">&quot;Подсекание&quot; убивает слабых врагов на месте, а выжившие враги получают значительный критический урон.
+
+Физический урон: &lt;damage/&gt;
+Физический урон: &lt;float5x100/&gt; % против &lt;brittleicon/&gt;ХРУПКИХ целей
+Физический урон: &lt;float6x100/&gt; % против заклинателей и существ из Тени
+Вероятность критического удара: 100 %
+&lt;upgrade2/&gt;</string>
+  <string id="6270228">Теперь &quot;Подсекание&quot; наносит критический удар и тем врагам, которые до этого были к нему устойчивы. Оно становится еще опаснее для &lt;brittleicon/&gt;ХРУПКИХ целей.
+
+Физический урон: &lt;float5x100/&gt; % против &lt;brittleicon/&gt;ХРУПКИХ целей</string>
+  <string id="6270229">&lt;nocopy/&gt;Теперь &quot;Подсекание&quot; особенно действенно против врагов, применяющих магию; оно автоматически оглушает их и наносит значительно больше урона.
+&lt;nocopy/&gt;
+Физический урон: &lt;float6x100/&gt; % против заклинателей и существ из Тени
+Вероятность оглушения: 100 % против заклинателей и существ из Тени</string>
+  <string id="6270230">Таллис не стоит долго на одном месте. Многие из атак ее врагов просто не попадают по цели.
+
+&lt;passive1/&gt; %</string>
+  <string id="6270231">Никто не отвлечет Таллис от ее добычи.
+
+Устойчивость к замедлению: 100 %
+Устойчивость к оглушению: 100 %</string>
+  <string id="6270232">Ни Хоуку, ни Таллис не нужно выдумывать, где был второй из них, когда случилось то или это. Они были вместе. Это правда.
+
+&lt;passive1/&gt; % для Таллис
+&lt;passive1/&gt; % для Хоука</string>
+  <string id="6270233">Таллис готова действовать в одиночку.
+
+&lt;passive1/&gt; %</string>
+  <string id="6270864">Die!</string>
+  <string id="6270865">&apos;Tis &quot;runscript die,&quot; now at the push of a button!&#13;
+&#13;
+Damage: 1000000</string>
+  <string id="6270866">Zoom!</string>
+  <string id="6270867">Very like a toggleable version of &quot;setgamespeed 3.&quot; Nay, exactly like that.</string>
+  <string id="6270868">Obey!</string>
+  <string id="6270869">At your command, the godlike power of &quot;runscript zz_eye_debug.&quot; This script will change over time to reflect the module that most people are working on.</string>
+  <string id="6271200">Короткий лук псаря</string>
+  <string id="6271204">Жало виверна</string>
+  <string id="6271208">Жертвенный кинжал</string>
+  <string id="6271212">Щит барона Арланжа</string>
+  <string id="6271216">Меч барона Арланжа</string>
+  <string id="6271220">Дыхание дракона</string>
+  <string id="6271224">Пояс охотника на вивернов</string>
+  <string id="6271228">Испорченное блестящее кольцо</string>
+  <string id="6271232">Пояс Небес</string>
+  <string id="6271237">Миниатюрный семейный портрет</string>
+  <string id="6271241">Печать Красной</string>
+  <string id="6271245">Амулет энтузиаста</string>
+  <string id="6271249">Дар воина тумана</string>
+  <string id="6271253">Путь истинной любви</string>
+  <string id="6271257">Жетон настоящего автора</string>
+  <string id="6271261">Значок Армады Удачи</string>
+  <string id="6271265">Дар эпикурейца</string>
+  <string id="6271269">Птицы одного полета</string>
+  <string id="6271273">Кровь Вал Форе</string>
+  <string id="6271418">Знак отваги</string>
+  <string id="6271422">Приз за убийство виверна</string>
+  <string id="6271426">Украшение из фаланги пальца</string>
+  <string id="6271434">Пахучая железа виверна</string>
+  <string id="6271438">Жадеитовый желчный камень виверна</string>
+  <string id="6271442">Отличный глаз виверна</string>
+  <string id="6271446">Маленький зуб виверна</string>
+  <string id="6271450">Ожерелье из зубов</string>
+  <string id="6271454">Проклятый браслет</string>
+  <string id="6271458">Знак дурного глаза</string>
+  <string id="6271462">Грубо изготовленный тотем</string>
+  <string id="6271466">Наградные ленты</string>
+  <string id="6271470">Шпоры шевалье</string>
+  <string id="6271474">Орлесианский лев</string>
+  <string id="6271478">Военное коммюнике</string>
+  <string id="6271498">Травленый кислотой зуб виверна</string>
+  <string id="6271502">Зуб виверна</string>
+  <string id="6271506">Большой зуб виверна</string>
+  <string id="6271510">Замысловатый тотем</string>
+  <string id="6271514">Племенной тотем</string>
+  <string id="6271518">Золотой идол</string>
+  <string id="6271522">Орлесианский военный устав</string>
+  <string id="6271526">Орлесианская шифровка</string>
+  <string id="6271530">Девичья любезность</string>
+  <string id="6271551">Грубый защитный амулет</string>
+  <string id="6271555">Плетеное кольцо из жил</string>
+  <string id="6271559">Костяной амулет-идол</string>
+  <string id="6271563">Жуткий амулет</string>
+  <string id="6271567">Сегментированное костяное кольцо</string>
+  <string id="6271571">Резное защитное кольцо</string>
+  <string id="6271586">Орлесианский амулет</string>
+  <string id="6271590">Орлесианский пояс</string>
+  <string id="6271594">Орлесианское кольцо</string>
+  <string id="6271598">Украшенный орлесианский амулет</string>
+  <string id="6271602">Упырь</string>
+  <string id="6271606">Орлесианский амулет со львом</string>
+  <string id="6271610">Украшенный орлесианский пояс</string>
+  <string id="6271614">Орлесианский пояс со львом</string>
+  <string id="6271618">Украшенное орлесианское кольцо</string>
+  <string id="6271622">Орлесианское кольцо со львом</string>
+  <string id="6271674">Орлесианский длинный лук</string>
+  <string id="6271678">Орлесианский короткий лук</string>
+  <string id="6271682">Орлесианский кинжал</string>
+  <string id="6271686">Орлесианский топор</string>
+  <string id="6271690">Орлесианский длинный меч</string>
+  <string id="6271694">Орлесианская булава</string>
+  <string id="6271698">Орлесианский тяжелый щит</string>
+  <string id="6271702">Орлесианский щит</string>
+  <string id="6271706">Орлесианский зачарованный посох</string>
+  <string id="6271710">Орлесианский посох с рунами</string>
+  <string id="6271714">Орлесианский зачарованный посох</string>
+  <string id="6271718">Орлесианский деревянный посох</string>
+  <string id="6271722">Орлесианский зачарованный посох</string>
+  <string id="6271726">Орлесианский посох с гравировкой</string>
+  <string id="6271730">Орлесианский боевой топор</string>
+  <string id="6271734">Орлесианский молот</string>
+  <string id="6271738">Орлесианский большой меч</string>
+  <string id="6271801">Орлесианские тяжелые сапоги</string>
+  <string id="6271805">Орлесианский латный доспех</string>
+  <string id="6271809">Орлесианские рукавицы</string>
+  <string id="6271813">Орлесианский боевой шлем</string>
+  <string id="6271817">Орлесианские сапоги</string>
+  <string id="6271821">Орлесианская военная форма</string>
+  <string id="6271825">Орлесианские легкие перчатки</string>
+  <string id="6271829">Орлесианский легкий шлем</string>
+  <string id="6271833">Орлесианские легкие сапоги</string>
+  <string id="6271837">Орлесианские полулаты</string>
+  <string id="6271841">Орлесианские перчатки</string>
+  <string id="6271845">Орлесианский шлем</string>
+  <string id="6271864">Клеймо убийцы</string>
+  <string id="6271865">Вас ждет захватывающее приключение, полное обманов и интриг, и тайна, скрывающая убийцу. Проберитесь в поместье далеко за пределами Киркволла и сразите новых врагов с помощью Таллис, прообразом новой спутницы является Фелиция Дэй. 
+
+В комплекте:
+* Много часов приключений в нескольких совершенно новых местах.
+* Впечатляющее новое снаряжение для всех членов отряда.
+
+Чтобы начать играть, вернитесь к себе домой в Киркволле и найдите сувенир, напоминающий о &quot;Клейме убийцы&quot;.</string>
+  <string id="6272056">Сапоги чародейки Илланы</string>
+  <string id="6272060">Одеяние чародейки Илланы</string>
+  <string id="6272064">Перчатки чародейки Илланы</string>
+  <string id="6272068">Головной убор чародейки Илланы</string>
+  <string id="6272072">Сапоги гонца</string>
+  <string id="6272076">Орлесианские сапоги копьеносца</string>
+  <string id="6272080">Орлесианский доспех копьеносца</string>
+  <string id="6272084">Орлесианские перчатки копьеносца</string>
+  <string id="6272088">Орлесианский шлем копьеносца</string>
+  <string id="6272092">Плащ гонца</string>
+  <string id="6272096">Перчатки гонца</string>
+  <string id="6272100">Шлем гонца</string>
+  <string id="6272133">Скептицизм</string>
+  <string id="6272137">Тревога</string>
+  <string id="6272141">Неопределенность</string>
+  <string id="6272219">Таллис: дружба</string>
+  <string id="6272220">Таллис: соперничество</string>
+  <string id="6272966">Fereldan turnip!</string>
+  <string id="6272967">I&apos;ll beat you like a dog!</string>
+  <string id="6272968">The Empire forever!</string>
+  <string id="6272969">Learn your place, mongrel!</string>
+  <string id="6272970">No more from you!</string>
+  <string id="6272974">Why must I do all the work?</string>
+  <string id="6272975">Where are my servants?</string>
+  <string id="6272984">You leave me no choice!</string>
+  <string id="6272985">Have it your way!</string>
+  <string id="6272989">Only a setback!</string>
+  <string id="6272990">Easily remedied!</string>
+  <string id="6272999">You think this will stop me?</string>
+  <string id="6273000">Filthy, turnip!</string>
+  <string id="6273004">I tire of this!</string>
+  <string id="6273005">You are beginning to bore me!</string>
+  <string id="6273009">Impossible!</string>
+  <string id="6273010">Andraste, protect me!</string>
+  <string id="6273011">No more!</string>
+  <string id="6273015">On your knees!</string>
+  <string id="6273016">In the dirt where you belong!</string>
+  <string id="6273020">What is this?</string>
+  <string id="6273021">You blighter!</string>
+  <string id="6273025">Where is your honor?</string>
+  <string id="6273026">Your stench precedes you!</string>
+  <string id="6273151">Дверь</string>
+  <string id="6273155">Дверь</string>
+  <string id="6273261">Пояс почетного охотника на вивернов</string>
+  <string id="6273933">Злой упыренок</string>
+  <string id="6273995">Барьер</string>
+  <string id="6274536">Новый день</string>
+  <string id="6274537">Погоня за дичью</string>
+  <string id="6274538">Тихой сапой</string>
+  <string id="6274539">Добыча</string>
+  <string id="6274540">Клеймо убийцы</string>
+  <string id="6274541">Встретьтесь с Таллис в Верхнем городе.</string>
+  <string id="6274542">Приманите и убейте виверна-вожака возле замка Эн.</string>
+  <string id="6274543">Проберитесь мимо охраны в погребе замка Эн.</string>
+  <string id="6274544">Обезвредьте огненные ловушки в погребе замка Эн.</string>
+  <string id="6274545">Убейте герцога Проспера с помощью Таллис или без нее.</string>
+  <string id="6274546">Таллис присоединилась к отряду.</string>
+  <string id="6274547">Вы приманили и убили виверна-вожака возле замка Эн.</string>
+  <string id="6274548">Вы пробрались мимо охраны в погребе замка Эн.</string>
+  <string id="6274549">Вы обезвредили огненные ловушки в погребе замка Эн.</string>
+  <string id="6274550">Вы убили герцога Проспера с помощью Таллис или без нее.</string>
+  <string id="6274861">Протестировано в EA North American Test Center, центре, основанном при поддержке Louisiana Economic Development Office of Entertainment Industry Development.</string>
+  <string id="6275281">Мабари</string>
+  <string id="6276770">Жало</string>
+  <string id="6277033">Стражник</string>
+  <string id="6277037">Стражник</string>
+  <string id="6277041">Стражник</string>
+  <string id="6277045">Стражник</string>
+  <string id="6277049">Стражник</string>
+  <string id="6277053">Стражник</string>
+  <string id="6277057">Стражник</string>
+  <string id="6277061">Стражник</string>
+  <string id="6277065">Стражник</string>
+  <string id="6277069">Стражник</string>
+  <string id="6277073">Стражник</string>
+  <string id="6277077">Стражник</string>
+  <string id="6277081">Стражник</string>
+  <string id="6277085">Стражник</string>
+  <string id="6277089">Стражник</string>
+  <string id="6277093">Стражник</string>
+  <string id="6277097">Стражник</string>
+  <string id="6277101">Стражник</string>
+  <string id="6277105">Стражник</string>
+  <string id="6277109">Стражник</string>
+  <string id="6277113">Стражник</string>
+  <string id="6277117">Стражник</string>
+  <string id="6277121">Стражник</string>
+  <string id="6277125">Стражник</string>
+  <string id="6277129">Стражник</string>
+  <string id="6277133">Стражник</string>
+  <string id="6277137">Стражник</string>
+  <string id="6277141">Стражник</string>
+  <string id="6277145">Стражник</string>
+  <string id="6277149">Стражник</string>
+  <string id="6277159">Стражник</string>
+  <string id="6277163">Стражник</string>
+  <string id="6277167">Стражник</string>
+  <string id="6277237">При надевании вещей из одного комплекта вы получаете бонус за комплект.
+
+&lt;passive1/&gt; %
+&lt;passive2/&gt; %
+&lt;passive3/&gt; %
+&lt;passive4/&gt; %
+&lt;passive5/&gt; %
+&lt;passive6/&gt; %
+&lt;passive7/&gt; %
+&lt;passive8/&gt; %
+&lt;passive9x100/&gt;
+&lt;passive10x100/&gt;</string>
+  <string id="6277238">При надевании вещей из одного комплекта вы получаете бонус за комплект.
+
+Устойчивость к оглушению: 100 %</string>
+  <string id="6277239">При надевании вещей из одного комплекта вы получаете бонус за комплект.
+
+&lt;passive1x100/&gt;
+&lt;passive2/&gt; %
+&lt;passive3/&gt; %
+&lt;passive4/&gt; %
+&lt;passive5/&gt; %
+&lt;passive6/&gt; %
+&lt;passive7/&gt; %
+&lt;passive8/&gt; %
+&lt;passive9x100/&gt;
+&lt;passive10x100/&gt;</string>
+  <string id="6277482">Сабля</string>
+  <string id="6277486">Сабля игумена</string>
+  <string id="6277490">Заколдованная сабля</string>
+  <string id="6277533">Сердце Многих</string>
+</tlk>

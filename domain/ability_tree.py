@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import threading
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -334,19 +336,56 @@ def build_class_trees(
 
 _CACHE_LOCK = threading.Lock()
 _CACHED_TEMPLATES: dict[str, list[dict[str, Any]]] | None = None
+_USER_TREES_CACHE: dict[tuple[int, str], list[dict[str, Any]]] = {}
+_CACHE_FILE = Path(__file__).resolve().parent.parent / "data" / "cache" / "cache_trees.json"
+
+
+def _is_disk_cache_fresh() -> bool:
+    if not _CACHE_FILE.exists():
+        return False
+    cache_mtime = _CACHE_FILE.stat().st_mtime
+    data_dir = _CACHE_FILE.parent
+    for sub in ("gda", "tlk"):
+        sub_dir = data_dir / sub
+        if sub_dir.exists():
+            for f in sub_dir.rglob("*"):
+                if f.is_file() and f.stat().st_mtime > cache_mtime:
+                    return False
+    return True
 
 
 def _get_cached_base_templates() -> dict[str, list[dict[str, Any]]]:
-    """Потокобезопасно парсит abi_base + .xml один раз и держит в памяти."""
+    """Читает готовый JSON-кэш за ~3 мс или один раз парсит Excel/XML и сохраняет на диск."""
     global _CACHED_TEMPLATES
     if _CACHED_TEMPLATES is not None:
         return _CACHED_TEMPLATES
     with _CACHE_LOCK:
-        if _CACHED_TEMPLATES is None:
-            _CACHED_TEMPLATES = {
-                class_key: build_class_trees(class_key) for class_key in CLASS_META
-            }
+        if _CACHED_TEMPLATES is not None:
+            return _CACHED_TEMPLATES
+        if _is_disk_cache_fresh():
+            try:
+                _CACHED_TEMPLATES = json.loads(_CACHE_FILE.read_text(encoding="utf-8"))
+                return _CACHED_TEMPLATES
+            except Exception:
+                pass
+
+        _CACHED_TEMPLATES = {class_key: build_class_trees(class_key) for class_key in CLASS_META}
+        try:
+            _CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+            _CACHE_FILE.write_text(
+                json.dumps(_CACHED_TEMPLATES, ensure_ascii=False),
+                encoding="utf-8",
+            )
+        except Exception:
+            pass
     return _CACHED_TEMPLATES
+
+
+def invalidate_user_trees_cache(user_id: int) -> None:
+    """Сбрасывает RAM-кэш деревьев пользователя при добавлении/изменении его способностей."""
+    for key in list(_USER_TREES_CACHE.keys()):
+        if key[0] == user_id:
+            _USER_TREES_CACHE.pop(key, None)
 
 
 def _seed_user_abilities_worker(user_id: int) -> None:
@@ -398,6 +437,7 @@ def _seed_user_abilities_worker(user_id: int) -> None:
         if rows_to_insert:
             session.execute(insert(UserAbilityModel), rows_to_insert)
             session.commit()
+    invalidate_user_trees_cache(user_id)
 
 
 def schedule_user_abilities_seed(user_id: int) -> None:
@@ -411,7 +451,11 @@ def schedule_user_abilities_seed(user_id: int) -> None:
 
 
 def build_user_class_trees(user_id: int, class_key: str) -> list[dict[str, Any]]:
-    """Читает деревья из БД пользователя; если фоновая запись ещё идёт — отдаёт кэш из RAM."""
+    """Мгновенно возвращает деревья из RAM-кэша или БД пользователя."""
+    cache_key = (user_id, class_key)
+    if cache_key in _USER_TREES_CACHE:
+        return _USER_TREES_CACHE[cache_key]
+
     meta = CLASS_META.get(class_key, CLASS_META["mage"])
     class_prefix = str(meta["prefix"])
 
@@ -471,10 +515,5 @@ def build_user_class_trees(user_id: int, class_key: str) -> list[dict[str, Any]]
             }
         )
 
+    _USER_TREES_CACHE[cache_key] = trees
     return trees
-
-
-def warmup_tree_cache() -> None:
-    """Асинхронно прогревает кэш Excel/XML в RAM один раз."""
-    if _CACHED_TEMPLATES is None:
-        threading.Thread(target=_get_cached_base_templates, daemon=True).start()

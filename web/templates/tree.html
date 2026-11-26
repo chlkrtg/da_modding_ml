@@ -1,430 +1,448 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="da-tree-stage">
-  <div class="da-menu-light-rays"></div>
-  <div class="da-blood-smear"></div>
-  <!-- Верхняя панель: Заголовок, вкладки 3 классов (Маг / Воин / Разбойник) и навигация -->
-  <div class="da-tree-topbar">
-    <div class="d-flex align-items-center gap-3 flex-wrap">
-      <div class="d-flex align-items-center gap-2">
-        <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt="" style="height: 67px; filter: brightness(0) invert(0.88) sepia(0.3);">
-        <span class="da-title mb-0" style="font-size: 1.8rem; color: #f7d98c; letter-spacing: 0.14em;">
+    <div class="da-menu-light-rays"></div>
+    <div class="da-blood-smear"></div>
+    <!-- Верхняя панель: Заголовок, вкладки 3 классов (Маг / Воин / Разбойник) и навигация -->
+    <div class="da-tree-topbar">
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <div class="d-flex align-items-center gap-2">
+                <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt=""
+                     style="height: 67px; filter: brightness(0) invert(0.88) sepia(0.3);">
+                <span class="da-title mb-0" style="font-size: 1.8rem; color: #f7d98c; letter-spacing: 0.14em;">
           Способности
         </span>
-      </div>
-
-      <div class="da-class-tabs">
-        {% for key, info in class_meta.items() %}
-          <a href="{{ url_for('tree_page', class_key=key) }}"
-             class="da-class-tab {{ 'active' if class_key == key else '' }}">
-            {{ info.title }}
-          </a>
-        {% endfor %}
-      </div>
-    </div>
-
-    <div class="d-flex gap-2">
-      <button type="button" id="resetZoomBtn" class="da-nav-btn">Сбросить вид</button>
-      <a href="{{ url_for('export_xls') }}" class="da-nav-btn">Экспорт .XLS</a>
-      <a href="{{ url_for('chat_page') }}" class="da-nav-btn">Чат с моделью</a>
-      <a href="{{ url_for('index') }}" class="da-nav-btn">В меню</a>
-    </div>
-  </div>
-
-  <!-- Рабочая зона: слева панорамное полотно, справа инспектор и локальная оценка баланса -->
-  <div class="da-tree-workspace">
-    <div class="da-schools-viewport" id="schoolsViewport" data-nodes="{{ nodes_map | tojson | forceescape }}">
-      <div class="da-schools-grid" id="schoolsGrid">
-        {% for school in trees %}
-          <div class="da-school-card" data-school="{{ school.school_prefix }}">
-            <div class="da-school-header">
-              <span class="da-school-title">{{ school.title }}</span>
             </div>
 
-            <div class="da-branch-canvas">
-              <!-- Двойные рельефные линии связей по required_ability -->
-              <svg class="da-branch-lines" viewBox="-60 0 520 600" preserveAspectRatio="none">
-                {% for edge in school.edges %}
-                  <line class="edge-outer" x1="{{ edge.x1 }}" y1="{{ edge.y1 }}" x2="{{ edge.x2 }}" y2="{{ edge.y2 }}" />
-                  <line class="edge-inner" x1="{{ edge.x1 }}" y1="{{ edge.y1 }}" x2="{{ edge.x2 }}" y2="{{ edge.y2 }}" />
+            <div class="da-class-tabs">
+                {% for key, info in class_meta.items() %}
+                <a href="{{ url_for('tree_page', class_key=key) }}"
+                   class="da-class-tab {{ 'active' if class_key == key else '' }}">
+                    {{ info.title }}
+                </a>
                 {% endfor %}
-              </svg>
-
-              <!-- Узлы способностей по координатам x, y из abi_base -->
-              {% for node in school.nodes %}
-                {% set left_pct = ((node.x + 60) / 520.0 * 100) | round(2) %}
-                {% set top_pct = (node.y / 600.0 * 100) | round(2) %}
-                <div class="da-node shape-{{ node.shape }} {{ 'is-upgrade' if node.is_upgrade else '' }}"
-                     data-left="{{ left_pct }}"
-                     data-top="{{ top_pct }}"
-                     data-node-id="{{ node.id }}"
-                     title="{{ node.name }} ({{ node.label }})">
-
-                  <img src="{{ url_for('static', filename='img/' + node.icon + '.png') }}"
-                       data-fallback="{{ url_for('static', filename='img/ico_attack.png') }}"
-                       alt="{{ node.name }}">
-                </div>
-              {% endfor %}
             </div>
-          </div>
-        {% endfor %}
-      </div>
-    </div>
-
-    <!-- Правая панель инспектора способности (появляется только при выборе школы) -->
-    <div class="da-tree-inspector is-hidden" id="treeInspector">
-      <div class="da-frame-title">
-        <span>Инспектор умения</span>
-        <span class="small text-da-muted">{{ class_meta[class_key].title }}</span>
-      </div>
-
-      <div id="nodeInspectorContent" class="flex-grow-1 overflow-y-auto">
-        <div class="text-da-muted small mb-3">
-          Зажмите <strong>ЛКМ</strong> для перемещения по полотну и крутите <strong>колёсико мыши</strong> для приближения.
-          Нажмите на любой узел способности для просмотра параметров из <code>abi_base</code> и оценки баланса.
         </div>
 
-        <div class="border-top border-secondary border-opacity-25 pt-3 small">
-          <div class="text-gold text-uppercase fw-bold mb-2">Легенда форм узлов:</div>
-          <ul class="list-unstyled text-da-muted mb-0">
-            <li class="mb-1">▪ <strong>Квадрат (80×80)</strong> — корень школы (дерево)</li>
-            <li class="mb-1">◆ <strong>Ромб (64×64)</strong> — активная способность</li>
-            <li class="mb-1">◇ <strong>Малый ромб</strong> — улучшение способности</li>
-            <li class="mb-1">● <strong>Круг (64×64)</strong> — пассивное умение</li>
-            <li>⬡ <strong>Многоугольник (64×64)</strong> — модальный режим</li>
-          </ul>
+        <div class="d-flex gap-2">
+            <button type="button" id="resetZoomBtn" class="da-nav-btn">Сбросить вид</button>
+            <a href="{{ url_for('export_xls') }}" class="da-nav-btn">Экспорт .XLS</a>
+            <a href="{{ url_for('chat_page') }}" class="da-nav-btn">Чат с моделью</a>
+            <a href="{{ url_for('index') }}" class="da-nav-btn">В меню</a>
         </div>
-      </div>
-
-      <div id="balanceResultBox" class="mt-3 pt-2 border-top border-secondary border-opacity-25 small"></div>
     </div>
-  </div>
+
+    <!-- Рабочая зона: слева панорамное полотно, справа инспектор и локальная оценка баланса -->
+    <div class="da-tree-workspace">
+        <div class="da-schools-viewport" id="schoolsViewport" data-nodes="{{ nodes_map | tojson | forceescape }}">
+            <div class="da-schools-grid" id="schoolsGrid">
+                {% for school in trees %}
+                <div class="da-school-card" data-school="{{ school.school_prefix }}">
+                    <div class="da-school-header">
+                        <span class="da-school-title">{{ school.title }}</span>
+                    </div>
+
+                    <div class="da-branch-canvas">
+                        <!-- Двойные рельефные линии связей по required_ability -->
+                        <svg class="da-branch-lines" viewBox="-60 0 520 600" preserveAspectRatio="none">
+                            {% for edge in school.edges %}
+                            <line class="edge-outer" x1="{{ edge.x1 }}" y1="{{ edge.y1 }}" x2="{{ edge.x2 }}"
+                                  y2="{{ edge.y2 }}"/>
+                            <line class="edge-inner" x1="{{ edge.x1 }}" y1="{{ edge.y1 }}" x2="{{ edge.x2 }}"
+                                  y2="{{ edge.y2 }}"/>
+                            {% endfor %}
+                        </svg>
+
+                        <!-- Узлы способностей по координатам x, y из abi_base -->
+                        {% for node in school.nodes %}
+                        {% set left_pct = ((node.x + 60) / 520.0 * 100) | round(2) %}
+                        {% set top_pct = (node.y / 600.0 * 100) | round(2) %}
+                        <div class="da-node shape-{{ node.shape }} {{ 'is-upgrade' if node.is_upgrade else '' }}"
+                             data-left="{{ left_pct }}"
+                             data-top="{{ top_pct }}"
+                             data-node-id="{{ node.id }}"
+                             title="{{ node.name }} ({{ node.label }})">
+
+                            <img src="{{ url_for('static', filename='img/' + node.icon + '.png') }}"
+                                 data-fallback="{{ url_for('static', filename='img/ico_attack.png') }}"
+                                 alt="{{ node.name }}">
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Правая панель инспектора способности (появляется только при выборе школы) -->
+        <div class="da-tree-inspector is-hidden" id="treeInspector">
+            <div class="da-frame-title">
+                <span>Инспектор умения</span>
+                <span class="small text-da-muted">{{ class_meta[class_key].title }}</span>
+            </div>
+
+            <div id="nodeInspectorContent" class="flex-grow-1 overflow-y-auto">
+                <div class="text-da-muted small mb-3">
+                    Зажмите <strong>ЛКМ</strong> для перемещения по полотну и крутите <strong>колёсико мыши</strong> для
+                    приближения.
+                    Нажмите на любой узел способности для просмотра параметров из <code>abi_base</code> и оценки
+                    баланса.
+                </div>
+
+                <div class="border-top border-secondary border-opacity-25 pt-3 small">
+                    <div class="text-gold text-uppercase fw-bold mb-2">Легенда форм узлов:</div>
+                    <ul class="list-unstyled text-da-muted mb-0">
+                        <li class="mb-1">▪ <strong>Квадрат (80×80)</strong> — корень школы (дерево)</li>
+                        <li class="mb-1">◆ <strong>Ромб (64×64)</strong> — активная способность</li>
+                        <li class="mb-1">◇ <strong>Малый ромб</strong> — улучшение способности</li>
+                        <li class="mb-1">● <strong>Круг (64×64)</strong> — пассивное умение</li>
+                        <li>⬡ <strong>Многоугольник (64×64)</strong> — модальный режим</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div id="balanceResultBox" class="mt-3 pt-2 border-top border-secondary border-opacity-25 small"></div>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-  const csrfToken = "{{ csrf_token() }}";
-  const treeStage = document.querySelector(".da-tree-stage");
-  const viewport = document.getElementById("schoolsViewport");
-  const schoolsGrid = document.getElementById("schoolsGrid");
-  const resetZoomBtn = document.getElementById("resetZoomBtn");
-  const inspectorContent = document.getElementById("nodeInspectorContent");
-  const balanceResultBox = document.getElementById("balanceResultBox");
-  const treeInspector = document.getElementById("treeInspector");
+    const csrfToken = "{{ csrf_token() }}";
+    const treeStage = document.querySelector(".da-tree-stage");
+    const viewport = document.getElementById("schoolsViewport");
+    const schoolsGrid = document.getElementById("schoolsGrid");
+    const resetZoomBtn = document.getElementById("resetZoomBtn");
+    const inspectorContent = document.getElementById("nodeInspectorContent");
+    const balanceResultBox = document.getElementById("balanceResultBox");
+    const treeInspector = document.getElementById("treeInspector");
 
-  const NODES_BY_ID = JSON.parse(viewport.dataset.nodes || "{}");
+    const NODES_BY_ID = JSON.parse(viewport.dataset.nodes || "{}");
 
-  document.querySelectorAll(".da-node").forEach((el) => {
-    el.style.left = el.dataset.left + "%";
-    el.style.top = el.dataset.top + "%";
-    const img = el.querySelector("img");
-    if (img) {
-      img.addEventListener("error", () => {
-        if (img.src !== img.dataset.fallback) img.src = img.dataset.fallback;
-      });
-    }
-  });
-
-  let scale = 0.68;
-  let panX = 20;
-  let panY = 10;
-  let isDragging = false;
-  let hasDragged = false;
-  let isLocked = false;
-  let startX = 0;
-  let startY = 0;
-
-  function applyTransform(animated) {
-    if (animated) {
-      schoolsGrid.style.transition = "transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)";
-    } else {
-      schoolsGrid.style.transition = "";
-    }
-    schoolsGrid.style.transform = "translate3d(" + panX + "px, " + panY + "px, 0) scale(" + scale + ")";
-    if (treeStage) {
-      const bgX = 50 - panX * 0.015;
-      const bgY = 50 - panY * 0.015;
-      treeStage.style.backgroundPosition = bgX + "% bottom, " + bgX + "% " + bgY + "%";
-    }
-  }
-
-  function resetCamera(animated) {
-    isLocked = false;
-    isDragging = false;
-    viewport.classList.remove("locked", "dragging");
-    schoolsGrid.classList.remove("locked-mode");
-    document.querySelectorAll(".da-school-card").forEach((c) => c.classList.remove("focused"));
-    resetZoomBtn.textContent = "Сбросить вид";
-
-    if (treeInspector) treeInspector.classList.add("is-hidden");
-
-    const vpW = viewport.clientWidth;
-    const gridW = schoolsGrid.offsetWidth || 1520;
-    scale = Math.min(0.85, Math.max(0.52, (vpW - 40) / gridW));
-    panX = Math.max(10, (vpW - gridW * scale) / 2);
-    panY = 10;
-    applyTransform(Boolean(animated));
-  }
-
-  function focusOnSchool(card) {
-    isLocked = true;
-    isDragging = false;
-    viewport.classList.add("locked");
-    viewport.classList.remove("dragging");
-    schoolsGrid.classList.add("locked-mode");
-    document.querySelectorAll(".da-school-card").forEach((c) => c.classList.remove("focused"));
-    card.classList.add("focused");
-    resetZoomBtn.textContent = "← Назад";
-
-    if (treeInspector) treeInspector.classList.remove("is-hidden");
-
-    balanceResultBox.innerHTML = "";
-    inspectorContent.innerHTML =
-      '<div class="text-da-muted small">' +
-        'Нажмите на любой узел способности в выбранной ветке, чтобы изучить его описание, характеристики и оценить баланс.' +
-      '</div>';
-
-
-    const vpW = viewport.clientWidth;
-    const vpH = viewport.clientHeight;
-    const cardW = card.offsetWidth || 460;
-    const cardH = card.offsetHeight || 450;
-
-    // Подбираем масштаб так, чтобы выбранная школа заняла ~82% высоты области и встала ровно по центру
-    const targetScale = Math.min(1.45, Math.max(1.05, (vpH * 0.82) / cardH));
-    scale = targetScale;
-    panX = vpW / 2 - (card.offsetLeft + cardW / 2) * targetScale;
-    panY = vpH / 2 - (card.offsetTop + cardH / 2) * targetScale;
-    applyTransform(true);
-  }
-
-  resetCamera(false);
-  window.addEventListener("resize", () => {
-    if (!isLocked) resetCamera(false);
-  });
-
-  resetZoomBtn.addEventListener("click", () => resetCamera(true));
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") resetCamera(true);
-  });
-
-  // Перетаскивание ЛКМ работает только в обзорном режиме (пока школа не зафиксирована)
-  viewport.addEventListener("mousedown", (e) => {
-    if (isLocked || e.button !== 0) return;
-    isDragging = true;
-    hasDragged = false;
-    startX = e.clientX - panX;
-    startY = e.clientY - panY;
-    viewport.classList.add("dragging");
-  });
-
-  window.addEventListener("mousemove", (e) => {
-    if (isLocked || !isDragging) return;
-    const dx = (e.clientX - startX) - panX;
-    const dy = (e.clientY - startY) - panY;
-    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
-      hasDragged = true;
-    }
-    panX = e.clientX - startX;
-    panY = e.clientY - startY;
-    applyTransform(false);
-  });
-
-  window.addEventListener("mouseup", () => {
-    isDragging = false;
-    viewport.classList.remove("dragging");
-  });
-
-  // Зум колёсиком работает только в обзорном режиме
-  viewport.addEventListener("wheel", (e) => {
-    e.preventDefault();
-    if (isLocked) return;
-
-    const rect = viewport.getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
-
-    const zoomFactor = e.deltaY < 0 ? 1.12 : 0.89;
-    const nextScale = Math.min(1.6, Math.max(0.45, scale * zoomFactor));
-
-    panX = mouseX - (mouseX - panX) * (nextScale / scale);
-    panY = mouseY - (mouseY - panY) * (nextScale / scale);
-    scale = nextScale;
-    applyTransform(false);
-  }, { passive: false });
-
-  // Клик по школе приближает её и блокирует камеру до нажатия Escape / "← Назад"
-  document.querySelectorAll(".da-school-card").forEach((card) => {
-    card.addEventListener("click", () => {
-      if (hasDragged || isLocked) return;
-      focusOnSchool(card);
+    document.querySelectorAll(".da-node").forEach((el) => {
+        el.style.left = el.dataset.left + "%";
+        el.style.top = el.dataset.top + "%";
+        const img = el.querySelector("img");
+        if (img) {
+            img.addEventListener("error", () => {
+                if (img.src !== img.dataset.fallback) img.src = img.dataset.fallback;
+            });
+        }
     });
-  });
+
+    let scale = 0.68;
+    let panX = 20;
+    let panY = 10;
+    let isDragging = false;
+    let hasDragged = false;
+    let isLocked = false;
+    let startX = 0;
+    let startY = 0;
+
+    function applyTransform(animated) {
+        if (animated) {
+            schoolsGrid.style.transition = "transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)";
+        } else {
+            schoolsGrid.style.transition = "";
+        }
+        schoolsGrid.style.transform = "translate3d(" + panX + "px, " + panY + "px, 0) scale(" + scale + ")";
+        if (treeStage) {
+            const bgX = 50 - panX * 0.015;
+            const bgY = 50 - panY * 0.015;
+            treeStage.style.backgroundPosition = bgX + "% bottom, " + bgX + "% " + bgY + "%";
+        }
+    }
+
+    function resetCamera(animated) {
+        isLocked = false;
+        isDragging = false;
+        viewport.classList.remove("locked", "dragging");
+        schoolsGrid.classList.remove("locked-mode");
+        document.querySelectorAll(".da-school-card").forEach((c) => c.classList.remove("focused"));
+        resetZoomBtn.textContent = "Сбросить вид";
+
+        if (treeInspector) treeInspector.classList.add("is-hidden");
+
+        const vpW = viewport.clientWidth;
+        const gridW = schoolsGrid.offsetWidth || 1520;
+        scale = Math.min(0.85, Math.max(0.52, (vpW - 40) / gridW));
+        panX = Math.max(10, (vpW - gridW * scale) / 2);
+        panY = 10;
+        applyTransform(Boolean(animated));
+    }
+
+    function focusOnSchool(card) {
+        isLocked = true;
+        isDragging = false;
+        viewport.classList.add("locked");
+        viewport.classList.remove("dragging");
+        schoolsGrid.classList.add("locked-mode");
+        document.querySelectorAll(".da-school-card").forEach((c) => c.classList.remove("focused"));
+        card.classList.add("focused");
+        resetZoomBtn.textContent = "← Назад";
+
+        if (treeInspector) treeInspector.classList.remove("is-hidden");
+
+        balanceResultBox.innerHTML = "";
+        inspectorContent.innerHTML =
+            '<div class="text-da-muted small">' +
+            'Нажмите на любой узел способности в выбранной ветке, чтобы изучить его описание, характеристики и оценить баланс.' +
+            '</div>';
+
+
+        const vpW = viewport.clientWidth;
+        const vpH = viewport.clientHeight;
+        const cardW = card.offsetWidth || 460;
+        const cardH = card.offsetHeight || 450;
+
+        // Подбираем масштаб так, чтобы выбранная школа заняла ~82% высоты области и встала ровно по центру
+        const targetScale = Math.min(1.45, Math.max(1.05, (vpH * 0.82) / cardH));
+        scale = targetScale;
+        panX = vpW / 2 - (card.offsetLeft + cardW / 2) * targetScale;
+        panY = vpH / 2 - (card.offsetTop + cardH / 2) * targetScale;
+        applyTransform(true);
+    }
+
+    resetCamera(false);
+    window.addEventListener("resize", () => {
+        if (!isLocked) resetCamera(false);
+    });
+
+    resetZoomBtn.addEventListener("click", () => resetCamera(true));
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") resetCamera(true);
+    });
+
+    // Перетаскивание ЛКМ работает только в обзорном режиме (пока школа не зафиксирована)
+    viewport.addEventListener("mousedown", (e) => {
+        if (isLocked || e.button !== 0) return;
+        isDragging = true;
+        hasDragged = false;
+        startX = e.clientX - panX;
+        startY = e.clientY - panY;
+        viewport.classList.add("dragging");
+    });
+
+    window.addEventListener("mousemove", (e) => {
+        if (isLocked || !isDragging) return;
+        const dx = (e.clientX - startX) - panX;
+        const dy = (e.clientY - startY) - panY;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+            hasDragged = true;
+        }
+        panX = e.clientX - startX;
+        panY = e.clientY - startY;
+        applyTransform(false);
+    });
+
+    window.addEventListener("mouseup", () => {
+        isDragging = false;
+        viewport.classList.remove("dragging");
+    });
+
+    // Зум колёсиком работает только в обзорном режиме
+    viewport.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        if (isLocked) return;
+
+        const rect = viewport.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+
+        const zoomFactor = e.deltaY < 0 ? 1.12 : 0.89;
+        const nextScale = Math.min(1.6, Math.max(0.45, scale * zoomFactor));
+
+        panX = mouseX - (mouseX - panX) * (nextScale / scale);
+        panY = mouseY - (mouseY - panY) * (nextScale / scale);
+        scale = nextScale;
+        applyTransform(false);
+    }, {passive: false});
+
+    // Клик по школе приближает её и блокирует камеру до нажатия Escape / "← Назад"
+    document.querySelectorAll(".da-school-card").forEach((card) => {
+        card.addEventListener("click", () => {
+            if (hasDragged || isLocked) return;
+            focusOnSchool(card);
+        });
+    });
 
     const STAT_LABELS = {
-    cost: "Стоимость",
-    cooldown: "Перезарядка",
-    float_1: "Урон (float_1)",
-    float_2: "Сила (float_2)",
-    float_3: "Длительность (float_3)",
-    float_4: "Интервал (float_4)",
-    float_5: "Модификатор (float_5)",
-    float_6: "Параметр float_6",
-    float_7: "Параметр float_7",
-    float_8: "Параметр float_8",
-    float_9: "Параметр float_9",
-    float_10: "Параметр float_10",
-    float_11: "Параметр float_11",
-    float_12: "Параметр float_12",
-    int_1: "Параметр int_1",
-    int_2: "Параметр int_2",
-    int_3: "Параметр int_3"
-  };
+        cost: "Стоимость",
+        cooldown: "Перезарядка",
+        float_1: "Урон (float_1)",
+        float_2: "Сила (float_2)",
+        float_3: "Длительность (float_3)",
+        float_4: "Интервал (float_4)",
+        float_5: "Модификатор (float_5)",
+        float_6: "Параметр float_6",
+        float_7: "Параметр float_7",
+        float_8: "Параметр float_8",
+        float_9: "Параметр float_9",
+        float_10: "Параметр float_10",
+        float_11: "Параметр float_11",
+        float_12: "Параметр float_12",
+        int_1: "Параметр int_1",
+        int_2: "Параметр int_2",
+        int_3: "Параметр int_3"
+    };
 
-  function formatStatValue(key, val) {
-    if (key === "cooldown") return val + " с";
-    if (key === "float_1" || key === "float_2") return val + "x";
-    return String(val);
-  }
+    function formatStatValue(key, val) {
+        if (key === "cooldown") return val + " с";
+        if (key === "float_1" || key === "float_2") return val + "x";
+        return String(val);
+    }
 
     function buildBaseStats(d) {
-    if (d.base_stats && Object.keys(d.base_stats).length > 0) return d.base_stats;
-    const fallback = {};
-    STAT_ORDER.forEach((k) => {
-      if (d[k] !== undefined && Number(d[k]) !== 0) {
-        fallback[k] = d[k];
-      }
-    });
-    return fallback;
-  }
+        if (d.base_stats && Object.keys(d.base_stats).length > 0) return d.base_stats;
+        const fallback = {};
+        STAT_ORDER.forEach((k) => {
+            if (d[k] !== undefined && Number(d[k]) !== 0) {
+                fallback[k] = d[k];
+            }
+        });
+        return fallback;
+    }
 
 
     const STAT_ORDER = Object.keys(STAT_LABELS);
 
-  function renderStatsHtml(currentStats, baseStats, isUpgradedMode) {
-    const entries = STAT_ORDER
-      .filter((k) => currentStats[k] !== undefined && Number(currentStats[k]) !== 0)
-      .map((k) => [k, currentStats[k]]);
+    function renderStatsHtml(currentStats, baseStats, isUpgradedMode) {
+        const entries = STAT_ORDER
+            .filter((k) => currentStats[k] !== undefined && Number(currentStats[k]) !== 0)
+            .map((k) => [k, currentStats[k]]);
 
-    if (!entries.length) return "";
-    return '<div class="da-insp-stats-grid">' +
-      entries.map(([k, v]) => {
-        const changed = isUpgradedMode && (baseStats[k] === undefined || Number(baseStats[k]) !== Number(v));
-        const label = STAT_LABELS[k] || k;
-        return '<div class="da-stat-cell">' +
-          '<span class="da-stat-label">' + label + '</span>' +
-          '<span class="da-stat-val' + (changed ? ' upgraded-highlight' : '') + '">' + formatStatValue(k, v) + '</span>' +
-        '</div>';
-      }).join("") +
-    '</div>';
-  }
+        if (!entries.length) return "";
+        return '<div class="da-insp-stats-grid">' +
+            entries.map(([k, v]) => {
+                const changed = isUpgradedMode && (baseStats[k] === undefined || Number(baseStats[k]) !== Number(v));
+                const label = STAT_LABELS[k] || k;
+                return '<div class="da-stat-cell">' +
+                    '<span class="da-stat-label">' + label + '</span>' +
+                    '<span class="da-stat-val' + (changed ? ' upgraded-highlight' : '') + '">' + formatStatValue(k, v) + '</span>' +
+                    '</div>';
+            }).join("") +
+            '</div>';
+    }
+
+    function renderDescriptionHtml(rawDesc) {
+        if (!rawDesc) return "";
+        const escaped = String(rawDesc)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+        return escaped.replace(
+            /\[\[ICON:(ico_[a-z0-9_]+)\]\]/gi,
+            '<img src="/static/img/$1.png" class="da-status-inline-icon" onerror="this.style.display=\'none\'" alt="">'
+        );
+    }
 
 
     // Клик по способности
-  document.querySelectorAll(".da-node").forEach((nodeEl) => {
-    nodeEl.addEventListener("click", (e) => {
-      if (hasDragged) return;
+    document.querySelectorAll(".da-node").forEach((nodeEl) => {
+        nodeEl.addEventListener("click", (e) => {
+            if (hasDragged) return;
 
-      const parentCard = nodeEl.closest(".da-school-card");
-      if (!isLocked && parentCard) {
-        focusOnSchool(parentCard);
-      }
-      e.stopPropagation();
+            const parentCard = nodeEl.closest(".da-school-card");
+            if (!isLocked && parentCard) {
+                focusOnSchool(parentCard);
+            }
+            e.stopPropagation();
 
-      document.querySelectorAll(".da-node").forEach((n) => n.classList.remove("selected"));
-      nodeEl.classList.add("selected");
+            document.querySelectorAll(".da-node").forEach((n) => n.classList.remove("selected"));
+            nodeEl.classList.add("selected");
 
-      const data = NODES_BY_ID[nodeEl.dataset.nodeId];
-      if (!data) return;
+            const data = NODES_BY_ID[nodeEl.dataset.nodeId];
+            if (!data) return;
 
-      balanceResultBox.innerHTML = "";
+            balanceResultBox.innerHTML = "";
 
-      const baseStats = buildBaseStats(data);
-      const upStats = data.upgraded_stats || {};
+            const baseStats = buildBaseStats(data);
+            const upStats = data.upgraded_stats || {};
 
-      const reqItems = [];
-      if (data.prereq_level > 0) {
-        reqItems.push('<span class="da-req-pill">Уровень: <strong>' + data.prereq_level + '</strong></span>');
-      }
-      if (data.prereq_investment > 0) {
-        reqItems.push('<span class="da-req-pill">Вложено очков: <strong>' + data.prereq_investment + '</strong></span>');
-      }
-      const reqHtml = reqItems.length ? '<div class="da-insp-reqs">' + reqItems.join("") + '</div>' : "";
+            const reqItems = [];
+            if (data.prereq_level > 0) {
+                reqItems.push('<span class="da-req-pill">Уровень: <strong>' + data.prereq_level + '</strong></span>');
+            }
+            if (data.prereq_investment > 0) {
+                reqItems.push('<span class="da-req-pill">Вложено очков: <strong>' + data.prereq_investment + '</strong></span>');
+            }
+            const reqHtml = reqItems.length ? '<div class="da-insp-reqs">' + reqItems.join("") + '</div>' : "";
 
-      const hasUpgrades = Boolean(data.has_upgrades || (upStats && Object.keys(upStats).length > 0));
-      const upgradeToggleHtml = hasUpgrades
-        ? '<label class="da-upgrade-toggle">' +
-            '<input type="checkbox" id="withUpgradesCheck">' +
-            '<span>С учётом улучшений</span>' +
-          '</label>'
-        : "";
+            const hasUpgrades = Boolean(data.has_upgrades || (upStats && Object.keys(upStats).length > 0));
+            const upgradeToggleHtml = hasUpgrades
+                ? '<label class="da-upgrade-toggle">' +
+                '<input type="checkbox" id="withUpgradesCheck">' +
+                '<span>С учётом улучшений</span>' +
+                '</label>'
+                : "";
 
-      const descHtml = data.description
-        ? '<div id="abilityDescBox" class="da-insp-desc">' + data.description + '</div>'
-        : "";
+            const descHtml = data.description
+                ? '<div id="abilityDescBox" class="da-insp-desc">' + renderDescriptionHtml(data.description) + '</div>'
+                : "";
 
-      inspectorContent.innerHTML =
-        '<div class="da-insp-header">' +
-          '<div class="da-insp-icon-wrap shape-' + data.shape + '">' +
-            '<img src="/static/img/' + data.icon + '.png" onerror="this.src=\'/static/img/ico_attack.png\'" alt="">' +
-          '</div>' +
-          '<div>' +
-            '<div class="da-insp-title">' + data.name + '</div>' +
-            '<div class="da-insp-code">' + data.label + '</div>' +
-          '</div>' +
-        '</div>' +
-        reqHtml +
-        upgradeToggleHtml +
-        descHtml +
-        '<div id="inspStatsContainer">' + renderStatsHtml(baseStats, baseStats, false) + '</div>' +
-        '<button type="button" id="evalNodeBalanceBtn" class="da-nav-btn w-100">Оценить баланс (ML)</button>';
 
-      const upCheck = document.getElementById("withUpgradesCheck");
-      if (upCheck) {
-        upCheck.addEventListener("change", () => {
-          const descBox = document.getElementById("abilityDescBox");
-          const statsBox = document.getElementById("inspStatsContainer");
-          if (upCheck.checked) {
-            if (descBox) descBox.textContent = data.upgraded_description || data.description;
-            if (statsBox) statsBox.innerHTML = renderStatsHtml(upStats, baseStats, true);
-          } else {
-            if (descBox) descBox.textContent = data.description;
-            if (statsBox) statsBox.innerHTML = renderStatsHtml(baseStats, baseStats, false);
-          }
+            inspectorContent.innerHTML =
+                '<div class="da-insp-header">' +
+                '<div class="da-insp-icon-wrap shape-' + data.shape + '">' +
+                '<img src="/static/img/' + data.icon + '.png" onerror="this.src=\'/static/img/ico_attack.png\'" alt="">' +
+                '</div>' +
+                '<div>' +
+                '<div class="da-insp-title">' + data.name + '</div>' +
+                '<div class="da-insp-code">' + data.label + '</div>' +
+                '</div>' +
+                '</div>' +
+                reqHtml +
+                upgradeToggleHtml +
+                descHtml +
+                '<div id="inspStatsContainer">' + renderStatsHtml(baseStats, baseStats, false) + '</div>' +
+                '<button type="button" id="evalNodeBalanceBtn" class="da-nav-btn w-100">Оценить баланс (ML)</button>';
+
+            const upCheck = document.getElementById("withUpgradesCheck");
+            if (upCheck) {
+                upCheck.addEventListener("change", () => {
+                    const descBox = document.getElementById("abilityDescBox");
+                    const statsBox = document.getElementById("inspStatsContainer");
+                    if (upCheck.checked) {
+                        if (descBox) descBox.innerHTML = renderDescriptionHtml(data.upgraded_description || data.description);
+                        if (statsBox) statsBox.innerHTML = renderStatsHtml(upStats, baseStats, true);
+                    } else {
+                        if (descBox) descBox.innerHTML = renderDescriptionHtml(data.description);
+                        if (statsBox) statsBox.innerHTML = renderStatsHtml(baseStats, baseStats, false);
+                    }
+                });
+            }
+
+            document.getElementById("evalNodeBalanceBtn").addEventListener("click", async () => {
+                const activeStats = (upCheck && upCheck.checked) ? upStats : baseStats;
+                const statsSummary = Object.entries(activeStats)
+                    .map(([k, v]) => k + " " + v)
+                    .join(", ");
+
+                balanceResultBox.innerHTML = '<span class="text-da-muted">Запрос к локальной модели...</span>';
+                const resp = await fetch("{{ url_for('chat_page') }}", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRFToken": csrfToken
+                    },
+                    body: JSON.stringify({
+                        message: data.label + ": " + statsSummary
+                    })
+                });
+                const res = await resp.json();
+                if (!resp.ok) {
+                    balanceResultBox.innerHTML = '<span class="text-danger">' + (res.error || "Ошибка оценки") + '</span>';
+                    return;
+                }
+                const p = res.prediction;
+                balanceResultBox.innerHTML =
+                    '<div class="text-gold text-uppercase fw-bold mb-1">Вердикт локальной модели:</div>' +
+                    '<div>Баланс: <span class="text-gold text-uppercase fw-bold">' + p.balance_verdict + '</span></div>' +
+                    '<div>Соответствие лору: <strong>' + (p.lore_score * 100).toFixed(1) + '%</strong></div>';
+            });
         });
-      }
-
-      document.getElementById("evalNodeBalanceBtn").addEventListener("click", async () => {
-        const activeStats = (upCheck && upCheck.checked) ? upStats : baseStats;
-        const statsSummary = Object.entries(activeStats)
-          .map(([k, v]) => k + " " + v)
-          .join(", ");
-
-        balanceResultBox.innerHTML = '<span class="text-da-muted">Запрос к локальной модели...</span>';
-        const resp = await fetch("{{ url_for('chat_page') }}", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-CSRFToken": csrfToken
-          },
-          body: JSON.stringify({
-            message: data.label + ": " + statsSummary
-          })
-        });
-        const res = await resp.json();
-        if (!resp.ok) {
-          balanceResultBox.innerHTML = '<span class="text-danger">' + (res.error || "Ошибка оценки") + '</span>';
-          return;
-        }
-        const p = res.prediction;
-        balanceResultBox.innerHTML =
-          '<div class="text-gold text-uppercase fw-bold mb-1">Вердикт локальной модели:</div>' +
-          '<div>Баланс: <span class="text-gold text-uppercase fw-bold">' + p.balance_verdict + '</span></div>' +
-          '<div>Соответствие лору: <strong>' + (p.lore_score * 100).toFixed(1) + '%</strong></div>';
-      });
     });
-  });
 </script>
 {% endblock %}
 
