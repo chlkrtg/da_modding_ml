@@ -285,15 +285,17 @@
     return String(val);
   }
 
-  function buildBaseStats(d) {
+    function buildBaseStats(d) {
     if (d.base_stats && Object.keys(d.base_stats).length > 0) return d.base_stats;
     const fallback = {};
-    if (Number(d.cost) !== 0) fallback.cost = d.cost;
-    if (Number(d.cooldown) !== 0) fallback.cooldown = d.cooldown;
-    if (Number(d.float_1) !== 0) fallback.float_1 = d.float_1;
-    if (Number(d.float_2) !== 0) fallback.float_2 = d.float_2;
+    STAT_ORDER.forEach((k) => {
+      if (d[k] !== undefined && Number(d[k]) !== 0) {
+        fallback[k] = d[k];
+      }
+    });
     return fallback;
   }
+
 
     const STAT_ORDER = Object.keys(STAT_LABELS);
 
