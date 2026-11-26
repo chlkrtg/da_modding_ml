@@ -275,16 +275,17 @@
 /* === Правая готическая рамка инспектора === */
 .da-tree-inspector {
   position: relative;
-  width: 580px;
+  width: clamp(800px, 44vw, 900px);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 4.1rem 4.3rem 4.8rem;
+  padding: 3.6rem 6.0rem 5.2rem;
   background: url("../img/PurchaseConfirm_I58.png") no-repeat center center / 100% 100%;
   filter: drop-shadow(0 20px 44px rgba(0, 0, 0, 0.95));
   animation: daGothicReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
 
 .da-tree-inspector::after {
   content: "";
@@ -320,6 +321,8 @@
 .da-insp-icon-wrap {
   width: 52px;
   height: 52px;
+  margin-top: 0.35rem;
+  margin-left: 0.45rem;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -339,9 +342,11 @@
 .da-insp-icon-wrap.shape-active {
   width: 42px;
   height: 42px;
-  margin: 5px;
+  margin: 0.55rem 5px 5px 0.75rem;
   transform: rotate(45deg);
 }
+
+
 
 .da-insp-icon-wrap.shape-active img {
   transform: rotate(-45deg) scale(1.38);
@@ -363,46 +368,56 @@
 }
 
 .da-insp-title {
-  font-size: 1.05rem;
+  font-size: 1.28rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--da-gold-bright);
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .da-insp-code {
-  font-size: 0.72rem;
+  font-size: 0.85rem;
   color: #9e917d;
   word-break: break-all;
 }
 
 /* Плашки требований (Уровень / Вложено очков) */
+/* Строка требований (слева) и переключателя улучшений (справа) */
 .da-insp-reqs {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.da-insp-req-pills {
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.45rem;
-  margin-bottom: 0.65rem;
 }
 
 .da-req-pill {
-  font-size: 0.76rem;
-  padding: 0.18rem 0.6rem;
+  font-size: 0.88rem;
+  padding: 0.25rem 0.72rem;
   background: rgba(24, 17, 13, 0.85);
   border: 1px solid rgba(212, 175, 99, 0.38);
   color: #e6d7bd;
   letter-spacing: 0.04em;
 }
 
-/* Кастомный готический чекбокс "С учётом улучшений" */
+
 .da-upgrade-toggle {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  margin-bottom: 0.65rem;
+  margin-left: auto;
+  margin-bottom: 0;
   cursor: pointer;
   user-select: none;
-  font-size: 0.82rem;
+  font-size: 0.9rem;
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--da-gold-bright);
@@ -441,12 +456,12 @@
 
 /* Свиток описания умения */
 .da-insp-desc {
-  font-size: 0.84rem;
-  line-height: 1.48;
+  font-size: 1.1rem;
+  line-height: 1.56;
   color: #ede4d3;
   white-space: pre-line;
-  padding: 0.65rem 0.75rem;
-  margin-bottom: 0.75rem;
+  padding: 0.85rem 0.95rem;
+  margin-bottom: 0.9rem;
   background: linear-gradient(180deg, rgba(14, 10, 9, 0.75) 0%, rgba(9, 7, 6, 0.85) 100%);
   border-left: 2px solid var(--da-gold);
   border-top: 1px solid rgba(212, 175, 99, 0.15);
@@ -463,7 +478,7 @@
 }
 
 .da-stat-cell {
-  padding: 0.38rem 0.6rem;
+  padding: 0.5rem 0.75rem;
   background: rgba(16, 12, 10, 0.78);
   border: 1px solid rgba(110, 85, 41, 0.38);
   display: flex;
@@ -471,16 +486,27 @@
 }
 
 .da-stat-label {
-  font-size: 0.68rem;
+  font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: #9e917d;
 }
 
 .da-stat-val {
-  font-size: 0.9rem;
+  font-size: 1.08rem;
   font-weight: 700;
   color: #f3e7d0;
+}
+
+
+.da-status-inline-icon {
+  display: inline-block;
+  width: 21px;
+  height: 21px;
+  vertical-align: -4px;
+  margin-right: 5px;
+  border: none;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.85);
 }
 
 .da-stat-val.upgraded-highlight {
@@ -522,11 +548,11 @@
 /* Строчные иконки статусов (Ошеломление / Хрупкость / Дезориентация) внутри описания */
 .da-status-inline-icon {
   display: inline-block;
-  width: 18px;
-  height: 18px;
-  vertical-align: -3px;
-  margin-right: 4px;
-  border: 1px solid rgba(212, 175, 99, 0.55);
+  width: 21px;
+  height: 21px;
+  vertical-align: -4px;
+  margin-right: 5px;
+  border: none;
   box-shadow: 0 0 6px rgba(0, 0, 0, 0.85);
 }
 

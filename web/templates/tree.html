@@ -327,14 +327,33 @@
 
     function renderDescriptionHtml(rawDesc) {
         if (!rawDesc) return "";
-        const escaped = String(rawDesc)
+        let html = String(rawDesc)
             .replace(/&/g, "&amp;")
             .replace(/</g, "&lt;")
             .replace(/>/g, "&gt;");
-        return escaped.replace(
+
+        // 1. Заменяем явные теги [[ICON:ico_...]]
+        html = html.replace(
             /\[\[ICON:(ico_[a-z0-9_]+)\]\]/gi,
             '<img src="/static/img/$1.png" class="da-status-inline-icon" onerror="this.style.display=\'none\'" alt="">'
         );
+
+        // 2. Если в русском тексте написано слово статуса без тега — ставим иконку перед ним
+        const wordIcons = [
+            {re: /(^|[\s(])(ОШЕЛОМЛ[ЕЁ]Н+[А-ЯЁ]*)/g, icon: "ico_stagger"},
+            {re: /(^|[\s(])(ХРУПК[А-ЯЁ]*)/g, icon: "ico_brittle"},
+            {re: /(^|[\s(])(ДЕЗОРИЕНТИРОВАН+[А-ЯЁ]*)/g, icon: "ico_disorient"}
+        ];
+
+
+        wordIcons.forEach(({re, icon}) => {
+            html = html.replace(
+                re,
+                '$1<img src="/static/img/' + icon + '.png" class="da-status-inline-icon" onerror="this.style.display=\'none\'" alt=""><strong>$2</strong>'
+            );
+        });
+
+        return html;
     }
 
 
@@ -367,7 +386,6 @@
             if (data.prereq_investment > 0) {
                 reqItems.push('<span class="da-req-pill">Вложено очков: <strong>' + data.prereq_investment + '</strong></span>');
             }
-            const reqHtml = reqItems.length ? '<div class="da-insp-reqs">' + reqItems.join("") + '</div>' : "";
 
             const hasUpgrades = Boolean(data.has_upgrades || (upStats && Object.keys(upStats).length > 0));
             const upgradeToggleHtml = hasUpgrades
@@ -376,6 +394,14 @@
                 '<span>С учётом улучшений</span>' +
                 '</label>'
                 : "";
+
+            const metaRowHtml = (reqItems.length || upgradeToggleHtml)
+                ? '<div class="da-insp-reqs">' +
+                (reqItems.length ? '<div class="da-insp-req-pills">' + reqItems.join("") + '</div>' : '<div></div>') +
+                upgradeToggleHtml +
+                '</div>'
+                : "";
+
 
             const descHtml = data.description
                 ? '<div id="abilityDescBox" class="da-insp-desc">' + renderDescriptionHtml(data.description) + '</div>'
@@ -392,11 +418,11 @@
                 '<div class="da-insp-code">' + data.label + '</div>' +
                 '</div>' +
                 '</div>' +
-                reqHtml +
-                upgradeToggleHtml +
+                metaRowHtml +
                 descHtml +
                 '<div id="inspStatsContainer">' + renderStatsHtml(baseStats, baseStats, false) + '</div>' +
                 '<button type="button" id="evalNodeBalanceBtn" class="da-nav-btn w-100">Оценить баланс (ML)</button>';
+
 
             const upCheck = document.getElementById("withUpgradesCheck");
             if (upCheck) {
