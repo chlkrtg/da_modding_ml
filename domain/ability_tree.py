@@ -137,6 +137,20 @@ def build_class_trees(
                     formatted_desc = f"{formatted_desc}\n\n" + "\n".join(passive_lines)
                     formatted_desc = formatted_desc.strip()
 
+            base_non_zero: dict[str, Any] = {}
+            if abs(float(r["Cost"])) > 1e-9:
+                base_non_zero["cost"] = round(float(r["Cost"]), 1)
+            if abs(float(r["cooldown"])) > 1e-9:
+                base_non_zero["cooldown"] = round(float(r["cooldown"]), 1)
+            for fi in range(1, 13):
+                val = float(r[f"float_{fi}"])
+                if abs(val) > 1e-9:
+                    base_non_zero[f"float_{fi}"] = round(val, 2)
+            for ii in range(1, 4):
+                ival = int(r[f"int_{ii}"])
+                if ival != 0:
+                    base_non_zero[f"int_{ii}"] = ival
+
             nodes.append(
                 {
                     "id": nid,
@@ -156,6 +170,7 @@ def build_class_trees(
                     "cooldown": round(float(r["cooldown"]), 1),
                     "float_1": round(float(r["float_1"]), 2),
                     "float_2": round(float(r["float_2"]), 2),
+                    "base_stats": base_non_zero,
                     "is_custom": False,
                 }
             )
@@ -186,6 +201,7 @@ def build_class_trees(
                             "cooldown": float(ca.get("cooldown", 15)),
                             "float_1": float(ca.get("damage_mult", 2.0)),
                             "float_2": float(ca.get("hit_count", 2.0)),
+                            "base_stats": base_non_zero,
                             "is_custom": True,
                         }
                     )
@@ -364,6 +380,7 @@ def _seed_user_abilities_worker(user_id: int) -> None:
                             "float_2": float(node["float_2"]),
                             "upgraded_description": str(node.get("upgraded_description", "")),
                             "upgraded_stats": dict(node.get("upgraded_stats") or {}),
+                            "base_stats": dict(node.get("gase_stats") or {}),
                             "is_custom": bool(node.get("is_custom", False)),
                         }
                     )

@@ -94,6 +94,7 @@ class UserAbilityModel(Base):
     is_custom: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     upgraded_description: Mapped[str] = mapped_column(Text, default="", nullable=False)
     upgraded_stats: Mapped[dict[str, Any]] = mapped_column(JsonType, default=dict, nullable=False)
+    base_stats: Mapped[dict[str, Any]] = mapped_column(JsonType, default=dict, nullable=False)
 
     def to_node_dict(self) -> dict[str, Any]:
         return {
@@ -118,5 +119,6 @@ class UserAbilityModel(Base):
             "float_2": self.float_2,
             "upgraded_description": self.upgraded_description,
             "upgraded_stats": self.upgraded_stats or {},
+            "base_stats": self.base_stats or {},
             "is_custom": self.is_custom,
         }

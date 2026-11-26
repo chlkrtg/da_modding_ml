@@ -70,8 +70,8 @@
       </div>
     </div>
 
-    <!-- Правая панель инспектора способности и локальной ML-оценки баланса -->
-    <div class="da-tree-inspector">
+    <!-- Правая панель инспектора способности (появляется только при выборе школы) -->
+    <div class="da-tree-inspector is-hidden" id="treeInspector">
       <div class="da-frame-title">
         <span>Инспектор умения</span>
         <span class="small text-da-muted">{{ class_meta[class_key].title }}</span>
@@ -110,6 +110,7 @@
   const resetZoomBtn = document.getElementById("resetZoomBtn");
   const inspectorContent = document.getElementById("nodeInspectorContent");
   const balanceResultBox = document.getElementById("balanceResultBox");
+  const treeInspector = document.getElementById("treeInspector");
 
   document.querySelectorAll(".da-node").forEach((el) => {
     el.style.left = el.dataset.left + "%";
@@ -153,6 +154,8 @@
     document.querySelectorAll(".da-school-card").forEach((c) => c.classList.remove("focused"));
     resetZoomBtn.textContent = "Сбросить вид";
 
+    if (treeInspector) treeInspector.classList.add("is-hidden");
+
     const vpW = viewport.clientWidth;
     const gridW = schoolsGrid.offsetWidth || 1520;
     scale = Math.min(0.85, Math.max(0.52, (vpW - 40) / gridW));
@@ -170,6 +173,15 @@
     document.querySelectorAll(".da-school-card").forEach((c) => c.classList.remove("focused"));
     card.classList.add("focused");
     resetZoomBtn.textContent = "← Назад";
+
+    if (treeInspector) treeInspector.classList.remove("is-hidden");
+
+    balanceResultBox.innerHTML = "";
+    inspectorContent.innerHTML =
+      '<div class="text-da-muted small">' +
+        'Нажмите на любой узел способности в выбранной ветке, чтобы изучить его описание, характеристики и оценить баланс.' +
+      '</div>';
+
 
     const vpW = viewport.clientWidth;
     const vpH = viewport.clientHeight;
@@ -247,7 +259,64 @@
     });
   });
 
-  // Клик по способности
+    const STAT_LABELS = {
+    cost: "Стоимость",
+    cooldown: "Перезарядка",
+    float_1: "Урон (float_1)",
+    float_2: "Сила (float_2)",
+    float_3: "Длительность (float_3)",
+    float_4: "Интервал (float_4)",
+    float_5: "Модификатор (float_5)",
+    float_6: "Параметр float_6",
+    float_7: "Параметр float_7",
+    float_8: "Параметр float_8",
+    float_9: "Параметр float_9",
+    float_10: "Параметр float_10",
+    float_11: "Параметр float_11",
+    float_12: "Параметр float_12",
+    int_1: "Параметр int_1",
+    int_2: "Параметр int_2",
+    int_3: "Параметр int_3"
+  };
+
+  function formatStatValue(key, val) {
+    if (key === "cooldown") return val + " с";
+    if (key === "float_1" || key === "float_2") return val + "x";
+    return String(val);
+  }
+
+  function buildBaseStats(d) {
+    if (d.base_stats && Object.keys(d.base_stats).length > 0) return d.base_stats;
+    const fallback = {};
+    if (Number(d.cost) !== 0) fallback.cost = d.cost;
+    if (Number(d.cooldown) !== 0) fallback.cooldown = d.cooldown;
+    if (Number(d.float_1) !== 0) fallback.float_1 = d.float_1;
+    if (Number(d.float_2) !== 0) fallback.float_2 = d.float_2;
+    return fallback;
+  }
+
+    const STAT_ORDER = Object.keys(STAT_LABELS);
+
+  function renderStatsHtml(currentStats, baseStats, isUpgradedMode) {
+    const entries = STAT_ORDER
+      .filter((k) => currentStats[k] !== undefined && Number(currentStats[k]) !== 0)
+      .map((k) => [k, currentStats[k]]);
+
+    if (!entries.length) return "";
+    return '<div class="da-insp-stats-grid">' +
+      entries.map(([k, v]) => {
+        const changed = isUpgradedMode && (baseStats[k] === undefined || Number(baseStats[k]) !== Number(v));
+        const label = STAT_LABELS[k] || k;
+        return '<div class="da-stat-cell">' +
+          '<span class="da-stat-label">' + label + '</span>' +
+          '<span class="da-stat-val' + (changed ? ' upgraded-highlight' : '') + '">' + formatStatValue(k, v) + '</span>' +
+        '</div>';
+      }).join("") +
+    '</div>';
+  }
+
+
+    // Клик по способности
   document.querySelectorAll(".da-node").forEach((nodeEl) => {
     nodeEl.addEventListener("click", (e) => {
       if (hasDragged) return;
@@ -264,82 +333,67 @@
       const data = JSON.parse(nodeEl.dataset.node);
       balanceResultBox.innerHTML = "";
 
-            const reqParts = [];
-      if (data.prereq_level > 0) reqParts.push("Уровень: <strong>" + data.prereq_level + "</strong>");
-      if (data.prereq_investment > 0) reqParts.push("Вложено в ветку: <strong>" + data.prereq_investment + "</strong>");
-      const reqHtml = reqParts.length
-        ? '<div class="small text-gold mb-2">' + reqParts.join(" &bull; ") + "</div>"
-        : "";
+      const baseStats = buildBaseStats(data);
+      const upStats = data.upgraded_stats || {};
 
-      const hasUpgrades = Boolean(data.upgraded_stats && Object.keys(data.upgraded_stats).length > 0);
+      const reqItems = [];
+      if (data.prereq_level > 0) {
+        reqItems.push('<span class="da-req-pill">Уровень: <strong>' + data.prereq_level + '</strong></span>');
+      }
+      if (data.prereq_investment > 0) {
+        reqItems.push('<span class="da-req-pill">Вложено очков: <strong>' + data.prereq_investment + '</strong></span>');
+      }
+      const reqHtml = reqItems.length ? '<div class="da-insp-reqs">' + reqItems.join("") + '</div>' : "";
+
+      const hasUpgrades = Boolean(data.has_upgrades || (upStats && Object.keys(upStats).length > 0));
       const upgradeToggleHtml = hasUpgrades
-        ? '<label class="d-flex align-items-center gap-2 small text-gold mb-2" style="cursor: pointer; user-select: none;">' +
-            '<input type="checkbox" id="withUpgradesCheck" style="accent-color: #d4af63; width: 15px; height: 15px;">' +
+        ? '<label class="da-upgrade-toggle">' +
+            '<input type="checkbox" id="withUpgradesCheck">' +
             '<span>С учётом улучшений</span>' +
           '</label>'
         : "";
 
       const descHtml = data.description
-        ? '<div id="abilityDescBox" class="small mb-3 p-2" style="background: rgba(10, 8, 7, 0.55); border-left: 2px solid #d4af63; white-space: pre-line; line-height: 1.45;">' + data.description + "</div>"
+        ? '<div id="abilityDescBox" class="da-insp-desc">' + data.description + '</div>'
         : "";
 
       inspectorContent.innerHTML =
-        '<div class="d-flex align-items-center gap-3 mb-2">' +
-          '<img src="/static/img/' + data.icon + '.png" onerror="this.src=\'/static/img/ico_attack.png\'" style="width: 54px; height: 54px; border: 1px solid #d4af63;">' +
+        '<div class="da-insp-header">' +
+          '<div class="da-insp-icon-wrap shape-' + data.shape + '">' +
+            '<img src="/static/img/' + data.icon + '.png" onerror="this.src=\'/static/img/ico_attack.png\'" alt="">' +
+          '</div>' +
           '<div>' +
-            '<div class="text-gold fw-bold text-uppercase">' + data.name + '</div>' +
-            '<div class="small text-da-muted"><code>' + data.label + '</code></div>' +
+            '<div class="da-insp-title">' + data.name + '</div>' +
+            '<div class="da-insp-code">' + data.label + '</div>' +
           '</div>' +
         '</div>' +
         reqHtml +
         upgradeToggleHtml +
         descHtml +
-        '<ul class="list-unstyled small mb-3">' +
-          '<li class="mb-1">Стоимость (Cost): <strong>' + data.cost + '</strong> &bull; Перезарядка: <strong>' + data.cooldown + ' с</strong></li>' +
-          '<li class="mb-1"><code>float_1</code> (Урон): <strong id="inspFloat1">' + data.float_1 + '</strong> &bull; <code>float_2</code> (Сила): <strong id="inspFloat2">' + data.float_2 + '</strong></li>' +
-        '</ul>' +
+        '<div id="inspStatsContainer">' + renderStatsHtml(baseStats, baseStats, false) + '</div>' +
         '<button type="button" id="evalNodeBalanceBtn" class="da-nav-btn w-100">Оценить баланс (ML)</button>';
 
       const upCheck = document.getElementById("withUpgradesCheck");
-            if (upCheck) {
+      if (upCheck) {
         upCheck.addEventListener("change", () => {
           const descBox = document.getElementById("abilityDescBox");
-          const costEl = document.getElementById("inspCost");
-          const cdEl = document.getElementById("inspCooldown");
-          const f1El = document.getElementById("inspFloat1");
-          const f2El = document.getElementById("inspFloat2");
-          const extraBox = document.getElementById("inspExtraStats");
-          const up = data.upgraded_stats || {};
-
+          const statsBox = document.getElementById("inspStatsContainer");
           if (upCheck.checked) {
-            if (descBox) descBox.textContent = data.upgraded_description;
-            if (costEl && up.cost !== undefined) { costEl.textContent = up.cost; costEl.classList.toggle("upgraded-highlight", up.cost !== data.cost); }
-            if (cdEl && up.cooldown !== undefined) { cdEl.textContent = up.cooldown + " с"; cdEl.classList.toggle("upgraded-highlight", up.cooldown !== data.cooldown); }
-            if (f1El && up.float_1 !== undefined) { f1El.textContent = up.float_1 + "x"; f1El.classList.toggle("upgraded-highlight", up.float_1 !== data.float_1); }
-            if (f2El && up.float_2 !== undefined) { f2El.textContent = up.float_2 + "x"; f2El.classList.toggle("upgraded-highlight", up.float_2 !== data.float_2); }
-
-            if (extraBox) {
-              const extras = Object.entries(up)
-                .filter(([k]) => !["cost", "cooldown", "float_1", "float_2"].includes(k))
-                .map(([k, v]) => '<div class="da-stat-cell"><span class="da-stat-label">' + k + '</span><span class="da-stat-val upgraded-highlight">' + v + '</span></div>')
-                .join("");
-              extraBox.innerHTML = extras;
-            }
+            if (descBox) descBox.textContent = data.upgraded_description || data.description;
+            if (statsBox) statsBox.innerHTML = renderStatsHtml(upStats, baseStats, true);
           } else {
             if (descBox) descBox.textContent = data.description;
-            if (costEl) { costEl.textContent = data.cost; costEl.classList.remove("upgraded-highlight"); }
-            if (cdEl) { cdEl.textContent = data.cooldown + " с"; cdEl.classList.remove("upgraded-highlight"); }
-            if (f1El) { f1El.textContent = data.float_1 + "x"; f1El.classList.remove("upgraded-highlight"); }
-            if (f2El) { f2El.textContent = data.float_2 + "x"; f2El.classList.remove("upgraded-highlight"); }
-            if (extraBox) extraBox.innerHTML = "";
+            if (statsBox) statsBox.innerHTML = renderStatsHtml(baseStats, baseStats, false);
           }
         });
       }
 
-
-
-
       document.getElementById("evalNodeBalanceBtn").addEventListener("click", async () => {
+        const activeStats = (upCheck && upCheck.checked) ? upStats : baseStats;
+        const statsSummary = Object.entries(activeStats)
+          .map(([k, v]) => k + " " + v)
+          .join(", ");
+
         balanceResultBox.innerHTML = '<span class="text-da-muted">Запрос к локальной модели...</span>';
         const resp = await fetch("{{ url_for('chat_page') }}", {
           method: "POST",
@@ -348,7 +402,7 @@
             "X-CSRFToken": csrfToken
           },
           body: JSON.stringify({
-            message: data.label + ": cost " + data.cost + ", cooldown " + data.cooldown + ", damage " + data.float_1 + "x, force " + data.float_2
+            message: data.label + ": " + statsSummary
           })
         });
         const res = await resp.json();
@@ -366,4 +420,5 @@
   });
 </script>
 {% endblock %}
+
 

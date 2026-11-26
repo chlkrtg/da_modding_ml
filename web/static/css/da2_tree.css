@@ -275,12 +275,12 @@
 /* === Правая готическая рамка инспектора === */
 .da-tree-inspector {
   position: relative;
-  width: 440px;
+  width: 580px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 4.1rem 3.3rem 4.8rem;
+  padding: 4.1rem 4.3rem 4.8rem;
   background: url("../img/PurchaseConfirm_I58.png") no-repeat center center / 100% 100%;
   filter: drop-shadow(0 20px 44px rgba(0, 0, 0, 0.95));
   animation: daGothicReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -304,4 +304,217 @@
 @media (max-width: 1000px) {
   .da-tree-workspace { flex-direction: column; overflow-y: auto; }
   .da-tree-inspector { width: 100%; padding: 3.8rem 11% 4.5rem; }
+}
+
+/* === Детализированное оформление карточки инспектора DA2 === */
+.da-insp-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid rgba(212, 175, 99, 0.25);
+  margin-bottom: 0.65rem;
+}
+
+/* Миниатюра иконки в инспекторе повторяет геометрическую форму узла */
+.da-insp-icon-wrap {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #14100e;
+  border: 2px solid var(--da-gold);
+  box-shadow: 0 0 14px rgba(212, 175, 99, 0.35);
+  overflow: hidden;
+}
+
+.da-insp-icon-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.da-insp-icon-wrap.shape-active {
+  width: 42px;
+  height: 42px;
+  margin: 5px;
+  transform: rotate(45deg);
+}
+
+.da-insp-icon-wrap.shape-active img {
+  transform: rotate(-45deg) scale(1.38);
+}
+
+.da-insp-icon-wrap.shape-passive {
+  border-radius: 50%;
+}
+
+.da-insp-icon-wrap.shape-modal {
+  border: none;
+  background: var(--da-gold);
+  padding: 2px;
+  clip-path: polygon(50% 2%, 96% 26%, 96% 74%, 50% 98%, 4% 74%, 4% 26%);
+}
+
+.da-insp-icon-wrap.shape-modal img {
+  clip-path: polygon(50% 2%, 96% 26%, 96% 74%, 50% 98%, 4% 74%, 4% 26%);
+}
+
+.da-insp-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--da-gold-bright);
+  line-height: 1.2;
+}
+
+.da-insp-code {
+  font-size: 0.72rem;
+  color: #9e917d;
+  word-break: break-all;
+}
+
+/* Плашки требований (Уровень / Вложено очков) */
+.da-insp-reqs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+}
+
+.da-req-pill {
+  font-size: 0.76rem;
+  padding: 0.18rem 0.6rem;
+  background: rgba(24, 17, 13, 0.85);
+  border: 1px solid rgba(212, 175, 99, 0.38);
+  color: #e6d7bd;
+  letter-spacing: 0.04em;
+}
+
+/* Кастомный готический чекбокс "С учётом улучшений" */
+.da-upgrade-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.65rem;
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--da-gold-bright);
+}
+
+.da-upgrade-toggle input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 17px;
+  height: 17px;
+  background: rgba(12, 9, 8, 0.9);
+  border: 1.5px solid var(--da-gold);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  transition: box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.da-upgrade-toggle input::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: var(--da-gold-bright);
+  transform: scale(0) rotate(45deg);
+  transition: transform 0.16s ease;
+}
+
+.da-upgrade-toggle input:checked {
+  background: rgba(68, 42, 18, 0.85);
+  box-shadow: 0 0 10px rgba(242, 207, 133, 0.55);
+}
+
+.da-upgrade-toggle input:checked::before {
+  transform: scale(1) rotate(45deg);
+}
+
+/* Свиток описания умения */
+.da-insp-desc {
+  font-size: 0.84rem;
+  line-height: 1.48;
+  color: #ede4d3;
+  white-space: pre-line;
+  padding: 0.65rem 0.75rem;
+  margin-bottom: 0.75rem;
+  background: linear-gradient(180deg, rgba(14, 10, 9, 0.75) 0%, rgba(9, 7, 6, 0.85) 100%);
+  border-left: 2px solid var(--da-gold);
+  border-top: 1px solid rgba(212, 175, 99, 0.15);
+  border-bottom: 1px solid rgba(212, 175, 99, 0.15);
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.7);
+}
+
+/* Сетка параметров 2x2 */
+.da-insp-stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+  margin-bottom: 0.85rem;
+}
+
+.da-stat-cell {
+  padding: 0.38rem 0.6rem;
+  background: rgba(16, 12, 10, 0.78);
+  border: 1px solid rgba(110, 85, 41, 0.38);
+  display: flex;
+  flex-direction: column;
+}
+
+.da-stat-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #9e917d;
+}
+
+.da-stat-val {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #f3e7d0;
+}
+
+.da-stat-val.upgraded-highlight {
+  color: #ffdf8e;
+  text-shadow: 0 0 8px rgba(242, 207, 133, 0.5);
+}
+
+/* Внутренняя прокрутка содержимого инспектора строго внутри готической рамки */
+#nodeInspectorContent {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.45rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 175, 99, 0.55) rgba(12, 9, 8, 0.4);
+}
+
+#nodeInspectorContent::-webkit-scrollbar {
+  width: 5px;
+}
+
+#nodeInspectorContent::-webkit-scrollbar-track {
+  background: rgba(12, 9, 8, 0.4);
+}
+
+#nodeInspectorContent::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 99, 0.55);
+  border-radius: 2px;
+}
+
+#nodeInspectorContent::-webkit-scrollbar-thumb:hover {
+  background: var(--da-gold-bright);
+}
+
+.da-tree-inspector.is-hidden {
+  display: none !important;
 }
