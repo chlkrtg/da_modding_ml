@@ -33,7 +33,7 @@
 
   <!-- Рабочая зона: слева панорамное полотно, справа инспектор и локальная оценка баланса -->
   <div class="da-tree-workspace">
-    <div class="da-schools-viewport" id="schoolsViewport">
+    <div class="da-schools-viewport" id="schoolsViewport" data-nodes="{{ nodes_map | tojson | forceescape }}">
       <div class="da-schools-grid" id="schoolsGrid">
         {% for school in trees %}
           <div class="da-school-card" data-school="{{ school.school_prefix }}">
@@ -57,8 +57,9 @@
                 <div class="da-node shape-{{ node.shape }} {{ 'is-upgrade' if node.is_upgrade else '' }}"
                      data-left="{{ left_pct }}"
                      data-top="{{ top_pct }}"
-                     title="{{ node.name }} ({{ node.label }})"
-                     data-node='{{ node | tojson | safe }}'>
+                     data-node-id="{{ node.id }}"
+                     title="{{ node.name }} ({{ node.label }})">
+
                   <img src="{{ url_for('static', filename='img/' + node.icon + '.png') }}"
                        data-fallback="{{ url_for('static', filename='img/ico_attack.png') }}"
                        alt="{{ node.name }}">
@@ -111,6 +112,8 @@
   const inspectorContent = document.getElementById("nodeInspectorContent");
   const balanceResultBox = document.getElementById("balanceResultBox");
   const treeInspector = document.getElementById("treeInspector");
+
+  const NODES_BY_ID = JSON.parse(viewport.dataset.nodes || "{}");
 
   document.querySelectorAll(".da-node").forEach((el) => {
     el.style.left = el.dataset.left + "%";
@@ -332,7 +335,9 @@
       document.querySelectorAll(".da-node").forEach((n) => n.classList.remove("selected"));
       nodeEl.classList.add("selected");
 
-      const data = JSON.parse(nodeEl.dataset.node);
+      const data = NODES_BY_ID[nodeEl.dataset.nodeId];
+      if (!data) return;
+
       balanceResultBox.innerHTML = "";
 
       const baseStats = buildBaseStats(data);

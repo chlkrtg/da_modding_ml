@@ -46,7 +46,6 @@ from web.forms import AbilityForm, AuthForm
 
 Base.metadata.create_all(bind=engine)
 
-
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -114,7 +113,7 @@ def register() -> str | WerkzeugResponse:
                 )
                 login_user(user)
             flash(f"Добро пожаловать в Киркволл, {user.username}!", "success")
-            return redirect(url_for("chat_page"))
+            return redirect(url_for("index"))
         except AuthError as exc:
             flash(str(exc), "danger")
 
@@ -137,7 +136,7 @@ def login() -> str | WerkzeugResponse:
                 )
                 login_user(user)
             flash(f"С возвращением, {user.username}!", "success")
-            return redirect(url_for("chat_page"))
+            return redirect(url_for("index"))
         except AuthError as exc:
             flash(str(exc), "danger")
 
@@ -240,6 +239,7 @@ def tree_page(class_key: str = "mage") -> str:
         class_key=class_key,
         class_meta=CLASS_META,
         trees=trees,
+        nodes_map={str(n["id"]): n for s in trees for n in s["nodes"]},
     )
 
 

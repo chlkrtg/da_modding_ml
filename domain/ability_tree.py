@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import threading
-from functools import lru_cache
 from typing import Any
 
 import pandas as pd
@@ -333,10 +332,21 @@ def build_class_trees(
     return trees
 
 
-@lru_cache(maxsize=1)
+_CACHE_LOCK = threading.Lock()
+_CACHED_TEMPLATES: dict[str, list[dict[str, Any]]] | None = None
+
+
 def _get_cached_base_templates() -> dict[str, list[dict[str, Any]]]:
-    """Один раз парсит abi_base + .xml и держит готовые деревья всех 3 классов в памяти."""
-    return {class_key: build_class_trees(class_key) for class_key in CLASS_META}
+    """Потокобезопасно парсит abi_base + .xml один раз и держит в памяти."""
+    global _CACHED_TEMPLATES
+    if _CACHED_TEMPLATES is not None:
+        return _CACHED_TEMPLATES
+    with _CACHE_LOCK:
+        if _CACHED_TEMPLATES is None:
+            _CACHED_TEMPLATES = {
+                class_key: build_class_trees(class_key) for class_key in CLASS_META
+            }
+    return _CACHED_TEMPLATES
 
 
 def _seed_user_abilities_worker(user_id: int) -> None:
@@ -380,7 +390,7 @@ def _seed_user_abilities_worker(user_id: int) -> None:
                             "float_2": float(node["float_2"]),
                             "upgraded_description": str(node.get("upgraded_description", "")),
                             "upgraded_stats": dict(node.get("upgraded_stats") or {}),
-                            "base_stats": dict(node.get("gase_stats") or {}),
+                            "base_stats": dict(node.get("base_stats") or {}),
                             "is_custom": bool(node.get("is_custom", False)),
                         }
                     )
@@ -462,3 +472,9 @@ def build_user_class_trees(user_id: int, class_key: str) -> list[dict[str, Any]]
         )
 
     return trees
+
+
+def warmup_tree_cache() -> None:
+    """Асинхронно прогревает кэш Excel/XML в RAM один раз."""
+    if _CACHED_TEMPLATES is None:
+        threading.Thread(target=_get_cached_base_templates, daemon=True).start()
