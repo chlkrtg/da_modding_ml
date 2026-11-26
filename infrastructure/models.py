@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, func
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import JSON
@@ -76,6 +76,9 @@ class UserAbilityModel(Base):
     school_prefix: Mapped[str] = mapped_column(String(64), nullable=False)
     label: Mapped[str] = mapped_column(String(128), nullable=False)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    prereq_level: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    prereq_investment: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     shape: Mapped[str] = mapped_column(String(24), nullable=False)
     is_upgrade: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     type_use: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
@@ -89,6 +92,8 @@ class UserAbilityModel(Base):
     float_1: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     float_2: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     is_custom: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    upgraded_description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    upgraded_stats: Mapped[dict[str, Any]] = mapped_column(JsonType, default=dict, nullable=False)
 
     def to_node_dict(self) -> dict[str, Any]:
         return {
@@ -96,6 +101,9 @@ class UserAbilityModel(Base):
             "db_id": self.id,
             "label": self.label,
             "name": self.name,
+            "description": self.description,
+            "prereq_level": self.prereq_level,
+            "prereq_investment": self.prereq_investment,
             "shape": self.shape,
             "is_upgrade": self.is_upgrade,
             "type_use": self.type_use,
@@ -108,5 +116,7 @@ class UserAbilityModel(Base):
             "cooldown": self.cooldown,
             "float_1": self.float_1,
             "float_2": self.float_2,
+            "upgraded_description": self.upgraded_description,
+            "upgraded_stats": self.upgraded_stats or {},
             "is_custom": self.is_custom,
         }

@@ -264,23 +264,80 @@
       const data = JSON.parse(nodeEl.dataset.node);
       balanceResultBox.innerHTML = "";
 
+            const reqParts = [];
+      if (data.prereq_level > 0) reqParts.push("Уровень: <strong>" + data.prereq_level + "</strong>");
+      if (data.prereq_investment > 0) reqParts.push("Вложено в ветку: <strong>" + data.prereq_investment + "</strong>");
+      const reqHtml = reqParts.length
+        ? '<div class="small text-gold mb-2">' + reqParts.join(" &bull; ") + "</div>"
+        : "";
+
+      const hasUpgrades = Boolean(data.upgraded_stats && Object.keys(data.upgraded_stats).length > 0);
+      const upgradeToggleHtml = hasUpgrades
+        ? '<label class="d-flex align-items-center gap-2 small text-gold mb-2" style="cursor: pointer; user-select: none;">' +
+            '<input type="checkbox" id="withUpgradesCheck" style="accent-color: #d4af63; width: 15px; height: 15px;">' +
+            '<span>С учётом улучшений</span>' +
+          '</label>'
+        : "";
+
+      const descHtml = data.description
+        ? '<div id="abilityDescBox" class="small mb-3 p-2" style="background: rgba(10, 8, 7, 0.55); border-left: 2px solid #d4af63; white-space: pre-line; line-height: 1.45;">' + data.description + "</div>"
+        : "";
+
       inspectorContent.innerHTML =
-        '<div class="d-flex align-items-center gap-3 mb-3">' +
+        '<div class="d-flex align-items-center gap-3 mb-2">' +
           '<img src="/static/img/' + data.icon + '.png" onerror="this.src=\'/static/img/ico_attack.png\'" style="width: 54px; height: 54px; border: 1px solid #d4af63;">' +
           '<div>' +
             '<div class="text-gold fw-bold text-uppercase">' + data.name + '</div>' +
             '<div class="small text-da-muted"><code>' + data.label + '</code></div>' +
           '</div>' +
         '</div>' +
+        reqHtml +
+        upgradeToggleHtml +
+        descHtml +
         '<ul class="list-unstyled small mb-3">' +
-          '<li class="mb-1">ID в <code>abi_base</code>: <strong>' + data.id + '</strong></li>' +
-          '<li class="mb-1">Тип узла: <strong class="text-uppercase">' + data.shape + '</strong> (<code>type_use=' + data.type_use + '</code>)</li>' +
-          '<li class="mb-1">Стоимость (Cost): <strong>' + data.cost + '</strong></li>' +
-          '<li class="mb-1">Перезарядка (Cooldown): <strong>' + data.cooldown + ' с</strong></li>' +
-          '<li class="mb-1"><code>float_1</code> (Урон / Эффект): <strong>' + data.float_1 + '</strong></li>' +
-          '<li class="mb-1"><code>float_2</code> (Сила / Force): <strong>' + data.float_2 + '</strong></li>' +
+          '<li class="mb-1">Стоимость (Cost): <strong>' + data.cost + '</strong> &bull; Перезарядка: <strong>' + data.cooldown + ' с</strong></li>' +
+          '<li class="mb-1"><code>float_1</code> (Урон): <strong id="inspFloat1">' + data.float_1 + '</strong> &bull; <code>float_2</code> (Сила): <strong id="inspFloat2">' + data.float_2 + '</strong></li>' +
         '</ul>' +
         '<button type="button" id="evalNodeBalanceBtn" class="da-nav-btn w-100">Оценить баланс (ML)</button>';
+
+      const upCheck = document.getElementById("withUpgradesCheck");
+            if (upCheck) {
+        upCheck.addEventListener("change", () => {
+          const descBox = document.getElementById("abilityDescBox");
+          const costEl = document.getElementById("inspCost");
+          const cdEl = document.getElementById("inspCooldown");
+          const f1El = document.getElementById("inspFloat1");
+          const f2El = document.getElementById("inspFloat2");
+          const extraBox = document.getElementById("inspExtraStats");
+          const up = data.upgraded_stats || {};
+
+          if (upCheck.checked) {
+            if (descBox) descBox.textContent = data.upgraded_description;
+            if (costEl && up.cost !== undefined) { costEl.textContent = up.cost; costEl.classList.toggle("upgraded-highlight", up.cost !== data.cost); }
+            if (cdEl && up.cooldown !== undefined) { cdEl.textContent = up.cooldown + " с"; cdEl.classList.toggle("upgraded-highlight", up.cooldown !== data.cooldown); }
+            if (f1El && up.float_1 !== undefined) { f1El.textContent = up.float_1 + "x"; f1El.classList.toggle("upgraded-highlight", up.float_1 !== data.float_1); }
+            if (f2El && up.float_2 !== undefined) { f2El.textContent = up.float_2 + "x"; f2El.classList.toggle("upgraded-highlight", up.float_2 !== data.float_2); }
+
+            if (extraBox) {
+              const extras = Object.entries(up)
+                .filter(([k]) => !["cost", "cooldown", "float_1", "float_2"].includes(k))
+                .map(([k, v]) => '<div class="da-stat-cell"><span class="da-stat-label">' + k + '</span><span class="da-stat-val upgraded-highlight">' + v + '</span></div>')
+                .join("");
+              extraBox.innerHTML = extras;
+            }
+          } else {
+            if (descBox) descBox.textContent = data.description;
+            if (costEl) { costEl.textContent = data.cost; costEl.classList.remove("upgraded-highlight"); }
+            if (cdEl) { cdEl.textContent = data.cooldown + " с"; cdEl.classList.remove("upgraded-highlight"); }
+            if (f1El) { f1El.textContent = data.float_1 + "x"; f1El.classList.remove("upgraded-highlight"); }
+            if (f2El) { f2El.textContent = data.float_2 + "x"; f2El.classList.remove("upgraded-highlight"); }
+            if (extraBox) extraBox.innerHTML = "";
+          }
+        });
+      }
+
+
+
 
       document.getElementById("evalNodeBalanceBtn").addEventListener("click", async () => {
         balanceResultBox.innerHTML = '<span class="text-da-muted">Запрос к локальной модели...</span>';

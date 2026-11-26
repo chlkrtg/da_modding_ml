@@ -33,7 +33,8 @@ from werkzeug.wrappers import Response as WerkzeugResponse
 
 from domain.ability_tree import CLASS_META, build_user_class_trees
 from domain.user import User
-from infrastructure.db import SessionLocal
+from infrastructure import models  # noqa: F401
+from infrastructure.db import Base, SessionLocal, engine
 from infrastructure.ml_client import HttpMLClient
 from infrastructure.repositories import (
     SqlAlchemyPredictionRepository,
@@ -42,6 +43,9 @@ from infrastructure.repositories import (
 from infrastructure.xls_generator import generate_xls
 from services.app_service import AppService, AuthError
 from web.forms import AbilityForm, AuthForm
+
+Base.metadata.create_all(bind=engine)
+
 
 logging.basicConfig(
     level=logging.INFO,

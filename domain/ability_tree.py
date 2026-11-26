@@ -2,60 +2,25 @@ from __future__ import annotations
 
 import threading
 from functools import lru_cache
-from pathlib import Path
 from typing import Any
 
 import pandas as pd
 from sqlalchemy import insert, select
-from sqlalchemy.orm import Session
 
 from infrastructure.db import Base, SessionLocal, engine
+from infrastructure.gda_parser import load_abi_base_df
 from infrastructure.models import UserAbilityModel
+from infrastructure.tlk_parser import (
+    format_da2_description,
+    load_tlk_strings,
+    resolve_ability_passives,
+)
 
 CLASS_META: dict[str, dict[str, Any]] = {
     "mage": {"title": "Маг", "prefix": "MAGE_", "id_min": 300000, "id_max": 399999},
     "warrior": {"title": "Воин", "prefix": "WARRIOR_", "id_min": 100000, "id_max": 199999},
     "rogue": {"title": "Разбойник", "prefix": "ROGUE_", "id_min": 200000, "id_max": 299999},
 }
-
-
-@lru_cache(maxsize=1)
-def _get_cached_base_templates() -> dict[str, list[dict[str, Any]]]:
-    """Один раз парсит abi_base и держит готовые деревья всех 3 классов в оперативной памяти."""
-    return {class_key: build_class_trees(class_key) for class_key in CLASS_META}
-
-
-def _find_abi_table() -> Path | None:
-    base_dir = Path(__file__).resolve().parent.parent
-    candidates = [
-        base_dir / "data" / "abi_base.csv",
-        base_dir / "data" / "abi_base.xlsx",
-        base_dir / "data" / "abi_base.xls",
-        base_dir / "abi_base.csv",
-        base_dir / "abi_base.xlsx",
-        base_dir / "data" / "raw" / "abi_base.csv",
-        base_dir / "data" / "raw" / "abi_base.xlsx",
-    ]
-    for p in candidates:
-        if p.exists():
-            return p
-    for p in base_dir.rglob("abi_base.*"):
-        if p.suffix.lower() in {".csv", ".xlsx", ".xls"}:
-            return p
-    return None
-
-
-def _load_raw_df() -> pd.DataFrame:
-    path = _find_abi_table()
-    if path is None:
-        return pd.DataFrame()
-    if path.suffix.lower() == ".csv":
-        df = pd.read_csv(path, low_memory=False)
-    else:
-        df = pd.read_excel(path)
-    if len(df) > 0 and str(df.iloc[0].get("ID", "")).strip().lower() == "int":
-        df = df.iloc[1:].reset_index(drop=True)
-    return df
 
 
 def _node_shape(label: str, type_use: int) -> str:
@@ -74,15 +39,17 @@ def build_class_trees(
     class_key: str,
     custom_abilities: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Собирает все школы (деревья) для выбранного класса из abi_base + пользовательские умения."""
+    """Собирает все школы (деревья) для выбранного класса из abi_base + .xml локализации."""
     meta = CLASS_META.get(class_key, CLASS_META["mage"])
     class_prefix = str(meta["prefix"])
     id_min = int(meta["id_min"])
     id_max = int(meta["id_max"])
 
-    df = _load_raw_df()
+    df = load_abi_base_df()
     if df.empty:
         return []
+
+    tlk_strings = load_tlk_strings()
 
     df["ID"] = pd.to_numeric(df["ID"], errors="coerce").fillna(-1).astype(int)
     df["type_use"] = pd.to_numeric(df.get("type_use", 3), errors="coerce").fillna(3).astype(int)
@@ -92,8 +59,29 @@ def build_class_trees(
     df["req_2"] = pd.to_numeric(df.get("$99F338A8", 0), errors="coerce").fillna(0).astype(int)
     df["Cost"] = pd.to_numeric(df.get("Cost", 0), errors="coerce").fillna(0).astype(float)
     df["cooldown"] = pd.to_numeric(df.get("cooldown", 0), errors="coerce").fillna(0).astype(float)
-    df["float_1"] = pd.to_numeric(df.get("float_1", 0), errors="coerce").fillna(0).astype(float)
-    df["float_2"] = pd.to_numeric(df.get("float_2", 0), errors="coerce").fillna(0).astype(float)
+    df["string_name"] = (
+        pd.to_numeric(df.get("string_name", 0), errors="coerce").fillna(0).astype(int)
+    )
+    df["string_description"] = (
+        pd.to_numeric(df.get("string_description", 0), errors="coerce").fillna(0).astype(int)
+    )
+    df["prereq_level"] = (
+        pd.to_numeric(df.get("prereq_level", 0), errors="coerce").fillna(0).astype(int)
+    )
+    df["prereq_investment"] = (
+        pd.to_numeric(df.get("prereq_investment", 0), errors="coerce").fillna(0).astype(int)
+    )
+
+    for fi in range(1, 13):
+        col = f"float_{fi}"
+        df[col] = pd.to_numeric(df.get(col, 0), errors="coerce").fillna(0).astype(float)
+    for ii in range(1, 4):
+        col = f"int_{ii}"
+        df[col] = pd.to_numeric(df.get(col, 0), errors="coerce").fillna(0).astype(int)
+    for pi in range(1, 11):
+        df[f"passive_{pi}"] = (
+            pd.to_numeric(df.get(f"passive_{pi}", 0), errors="coerce").fillna(0).astype(int)
+        )
 
     class_df = df[(df["ID"] >= id_min) & (df["ID"] <= id_max)].copy()
     class_df = class_df[~class_df["Label"].str.endswith("_PREREQ", na=False)]
@@ -121,6 +109,7 @@ def build_class_trees(
             nx = float(r["x"])
             ny = float(r["y"])
             id_to_coords[nid] = (nx, ny)
+
             pretty_name = (
                 lbl.replace(school_prefix, "").replace("_ROOT", "").replace("_", " ").title()
             )
@@ -129,11 +118,33 @@ def build_class_trees(
                     lbl.replace(class_prefix, "").replace("_ROOT", "").replace("_", " ").title()
                 )
 
+            str_name_id = int(r["string_name"])
+            str_desc_id = int(r["string_description"])
+            localized_name = tlk_strings.get(str_name_id, "").strip()
+            raw_desc = tlk_strings.get(str_desc_id, "").strip()
+
+            stats_ctx: dict[str, Any] = {
+                **{f"float_{fi}": float(r[f"float_{fi}"]) for fi in range(1, 13)},
+                **{f"int_{ii}": int(r[f"int_{ii}"]) for ii in range(1, 4)},
+                **{f"passive_{pi}": int(r[f"passive_{pi}"]) for pi in range(1, 11)},
+            }
+
+            formatted_desc = format_da2_description(raw_desc, stats_ctx)
+
+            if "<passive" not in raw_desc.lower():
+                passive_lines = resolve_ability_passives(stats_ctx)
+                if passive_lines:
+                    formatted_desc = f"{formatted_desc}\n\n" + "\n".join(passive_lines)
+                    formatted_desc = formatted_desc.strip()
+
             nodes.append(
                 {
                     "id": nid,
                     "label": lbl,
-                    "name": pretty_name,
+                    "name": localized_name if localized_name else pretty_name,
+                    "description": formatted_desc,
+                    "prereq_level": int(r["prereq_level"]),
+                    "prereq_investment": int(r["prereq_investment"]),
                     "shape": _node_shape(lbl, t_use),
                     "type_use": t_use,
                     "icon": str(r["icon"]).strip(),
@@ -161,6 +172,9 @@ def build_class_trees(
                             "id": cid,
                             "label": str(ca.get("label", "CUSTOM_ABILITY")),
                             "name": str(ca.get("name", "Новая способность")),
+                            "description": str(ca.get("description", "")),
+                            "prereq_level": int(ca.get("prereq_level", 1)),
+                            "prereq_investment": int(ca.get("prereq_investment", 0)),
                             "shape": str(ca.get("shape", "active")),
                             "type_use": 1,
                             "icon": str(ca.get("icon", "mage_Fireball")),
@@ -177,6 +191,65 @@ def build_class_trees(
                     )
 
         id_to_node: dict[int, dict[str, Any]] = {int(n["id"]): n for n in nodes}
+
+        # Собираем raw_desc и все числовые статы (включая Cost и cooldown)
+        raw_desc_by_id: dict[int, str] = {}
+        full_stats_by_id: dict[int, dict[str, Any]] = {}
+        for _, r in school_rows.iterrows():
+            nid = int(r["ID"])
+            raw_desc_by_id[nid] = tlk_strings.get(int(r["string_description"]), "").strip()
+            full_stats_by_id[nid] = {
+                "cost": float(r["Cost"]),
+                "cooldown": float(r["cooldown"]),
+                **{f"float_{fi}": float(r[f"float_{fi}"]) for fi in range(1, 13)},
+                **{f"int_{ii}": int(r[f"int_{ii}"]) for ii in range(1, 4)},
+                **{f"passive_{pi}": int(r[f"passive_{pi}"]) for pi in range(1, 11)},
+            }
+
+        upgrades_by_parent: dict[int, list[int]] = {}
+        for n in nodes:
+            if int(n["type_use"]) == 4 and int(n["req_1"]) > 0:
+                upgrades_by_parent.setdefault(int(n["req_1"]), []).append(int(n["id"]))
+
+        for n in nodes:
+            nid = int(n["id"])
+            child_ids = upgrades_by_parent.get(nid, [])
+            if child_ids and nid in full_stats_by_id:
+                merged_stats = dict(full_stats_by_id[nid])
+                for cid in child_ids:
+                    c_stats = full_stats_by_id.get(cid, {})
+                    merged_stats["cost"] = max(
+                        0.0, float(merged_stats["cost"]) + float(c_stats.get("cost", 0))
+                    )
+                    merged_stats["cooldown"] = max(
+                        0.0, float(merged_stats["cooldown"]) + float(c_stats.get("cooldown", 0))
+                    )
+                    for fi in range(1, 13):
+                        merged_stats[f"float_{fi}"] = float(
+                            merged_stats.get(f"float_{fi}", 0)
+                        ) + float(c_stats.get(f"float_{fi}", 0))
+                    for ii in range(1, 4):
+                        merged_stats[f"int_{ii}"] = int(merged_stats.get(f"int_{ii}", 0)) + int(
+                            c_stats.get(f"int_{ii}", 0)
+                        )
+
+                up_desc = format_da2_description(raw_desc_by_id.get(nid, ""), merged_stats)
+                non_zero_extras = {
+                    k: round(float(v), 2) if isinstance(v, float) else int(v)
+                    for k, v in merged_stats.items()
+                    if (k.startswith("float_") or k.startswith("int_")) and abs(float(v)) > 1e-9
+                }
+                n["has_upgrades"] = True
+                n["upgraded_description"] = up_desc
+                n["upgraded_stats"] = {
+                    "cost": round(float(merged_stats["cost"]), 1),
+                    "cooldown": round(float(merged_stats["cooldown"]), 1),
+                    **non_zero_extras,
+                }
+            else:
+                n["has_upgrades"] = False
+                n["upgraded_description"] = str(n.get("description", ""))
+                n["upgraded_stats"] = {}
 
         # Ставим улучшения строго вдоль граней родителя
         for n in nodes:
@@ -224,14 +297,17 @@ def build_class_trees(
                         }
                     )
 
-        school_title = (
+        root_str_id = int(root_row["string_name"])
+        root_loc_name = tlk_strings.get(root_str_id, "").strip()
+        fallback_title = (
             str(root_row["Label"]).replace(class_prefix, "").replace("_ROOT", "").replace("_", " ")
         )
+
         trees.append(
             {
                 "root_id": root_id,
                 "school_prefix": school_prefix,
-                "title": school_title,
+                "title": root_loc_name if root_loc_name else fallback_title,
                 "root_icon": str(root_row["icon"]).strip(),
                 "nodes": nodes,
                 "edges": edges,
@@ -241,8 +317,14 @@ def build_class_trees(
     return trees
 
 
+@lru_cache(maxsize=1)
+def _get_cached_base_templates() -> dict[str, list[dict[str, Any]]]:
+    """Один раз парсит abi_base + .xml и держит готовые деревья всех 3 классов в памяти."""
+    return {class_key: build_class_trees(class_key) for class_key in CLASS_META}
+
+
 def _seed_user_abilities_worker(user_id: int) -> None:
-    """Фоновая задача: быстро записывает базовые способности пользователя пакетным INSERT."""
+    """Фоновая задача: записывает базовые способности пользователя пакетным INSERT."""
     Base.metadata.create_all(bind=engine)
     with SessionLocal() as session:
         exists_stmt = (
@@ -265,6 +347,9 @@ def _seed_user_abilities_worker(user_id: int) -> None:
                             "school_prefix": school_prefix,
                             "label": str(node["label"]),
                             "name": str(node["name"]),
+                            "description": str(node.get("description", "")),
+                            "prereq_level": int(node.get("prereq_level", 0)),
+                            "prereq_investment": int(node.get("prereq_investment", 0)),
                             "shape": str(node["shape"]),
                             "is_upgrade": bool(node.get("is_upgrade", False)),
                             "type_use": int(node["type_use"]),
@@ -277,6 +362,8 @@ def _seed_user_abilities_worker(user_id: int) -> None:
                             "cooldown": float(node["cooldown"]),
                             "float_1": float(node["float_1"]),
                             "float_2": float(node["float_2"]),
+                            "upgraded_description": str(node.get("upgraded_description", "")),
+                            "upgraded_stats": dict(node.get("upgraded_stats") or {}),
                             "is_custom": bool(node.get("is_custom", False)),
                         }
                     )
@@ -287,8 +374,7 @@ def _seed_user_abilities_worker(user_id: int) -> None:
 
 
 def schedule_user_abilities_seed(user_id: int) -> None:
-    """Запускает наполнение БД пользователя
-    в отдельном фоновом потоке без блокировки сайта."""
+    """Запускает наполнение БД пользователя в отдельном фоновом потоке."""
     thread = threading.Thread(
         target=_seed_user_abilities_worker,
         args=(user_id,),
@@ -297,51 +383,8 @@ def schedule_user_abilities_seed(user_id: int) -> None:
     thread.start()
 
 
-def ensure_user_abilities_seeded(session: Session, user_id: int) -> None:
-    """Если у пользователя ещё нет записей в user_abilities,
-    один раз загружает все 3 класса из abi_base."""
-    Base.metadata.create_all(bind=engine)
-    exists_stmt = select(UserAbilityModel.id).where(UserAbilityModel.user_id == user_id).limit(1)
-    if session.execute(exists_stmt).first() is not None:
-        return
-
-    records: list[UserAbilityModel] = []
-    for class_key in CLASS_META:
-        trees = build_class_trees(class_key)
-        for school in trees:
-            school_prefix = str(school["school_prefix"])
-            for node in school["nodes"]:
-                records.append(
-                    UserAbilityModel(
-                        user_id=user_id,
-                        ability_id=int(node["id"]),
-                        class_key=class_key,
-                        school_prefix=school_prefix,
-                        label=str(node["label"]),
-                        name=str(node["name"]),
-                        shape=str(node["shape"]),
-                        is_upgrade=bool(node.get("is_upgrade", False)),
-                        type_use=int(node["type_use"]),
-                        icon=str(node["icon"]),
-                        x=float(node["x"]),
-                        y=float(node["y"]),
-                        req_1=int(node["req_1"]),
-                        req_2=int(node["req_2"]),
-                        cost=float(node["cost"]),
-                        cooldown=float(node["cooldown"]),
-                        float_1=float(node["float_1"]),
-                        float_2=float(node["float_2"]),
-                        is_custom=bool(node.get("is_custom", False)),
-                    )
-                )
-
-    if records:
-        session.add_all(records)
-        session.commit()
-
-
 def build_user_class_trees(user_id: int, class_key: str) -> list[dict[str, Any]]:
-    """Читает деревья из БД пользователя; если фоновая запись ещё идёт — отдаёт мгновенный кэш."""
+    """Читает деревья из БД пользователя; если фоновая запись ещё идёт — отдаёт кэш из RAM."""
     meta = CLASS_META.get(class_key, CLASS_META["mage"])
     class_prefix = str(meta["prefix"])
 
@@ -357,7 +400,6 @@ def build_user_class_trees(user_id: int, class_key: str) -> list[dict[str, Any]]
         rows = list(session.scalars(stmt).all())
 
     if not rows:
-        # Запускаем фоновый посев (если ещё не запущен) и сразу отдаём кэш из RAM без ожидания
         schedule_user_abilities_seed(user_id)
         return _get_cached_base_templates().get(class_key, [])
 
@@ -387,9 +429,10 @@ def build_user_class_trees(user_id: int, class_key: str) -> list[dict[str, Any]]
                         }
                     )
 
-        school_title = (
+        fallback_title = (
             root_row.label.replace(class_prefix, "").replace("_ROOT", "").replace("_", " ")
         )
+        school_title = root_row.name if root_row.name else fallback_title
         trees.append(
             {
                 "root_id": int(root_row.ability_id),

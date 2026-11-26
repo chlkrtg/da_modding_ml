@@ -1,9 +1,11 @@
 """Парсер abi_*.xls(x) (Excel Dragon Age, 115 столбцов) → список Ability."""
 
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import openpyxl
+import pandas as pd
 
 from domain.ability import Ability
 
@@ -264,3 +266,151 @@ def _default_for(field: str) -> Any:
     if field in _FLOAT_FIELDS:
         return 0.0
     return 0
+
+
+def find_abi_table() -> Path | None:
+    """Ищет таблицу abi_base в корне проекта и в папке data/."""
+    base_dir = Path(__file__).resolve().parent.parent
+    candidates = [
+        base_dir / "data" / "abi_base.csv",
+        base_dir / "data" / "abi_base.xlsx",
+        base_dir / "data" / "abi_base.xls",
+        base_dir / "abi_base.csv",
+        base_dir / "abi_base.xlsx",
+        base_dir / "data" / "raw" / "abi_base.csv",
+        base_dir / "data" / "raw" / "abi_base.xlsx",
+    ]
+    for p in candidates:
+        if p.exists():
+            return p
+    for p in base_dir.rglob("abi_base.*"):
+        if p.suffix.lower() in {".csv", ".xlsx", ".xls"}:
+            return p
+    return None
+
+
+def load_abi_base_df() -> pd.DataFrame:
+    """Загружает таблицу abi_base в DataFrame, пропуская служебную строку типов."""
+    path = find_abi_table()
+    if path is None:
+        return pd.DataFrame()
+    if path.suffix.lower() == ".csv":
+        df = pd.read_csv(path, low_memory=False)
+    else:
+        df = pd.read_excel(path)
+    if len(df) > 0 and str(df.iloc[0].get("ID", "")).strip().lower() == "int":
+        df = df.iloc[1:].reset_index(drop=True)
+    return df
+
+
+def _find_gda_by_keyword(keyword: str) -> Path | None:
+    base_dir = Path(__file__).resolve().parent.parent
+    gda_dir = base_dir / "data" / "gda"
+    search_dirs = [gda_dir, base_dir / "data"]
+    for d in search_dirs:
+        if not d.exists():
+            continue
+        for p in sorted(d.rglob(f"*{keyword}*")):
+            if p.suffix.lower() in {".csv", ".xlsx", ".xls"}:
+                return p
+    return None
+
+
+@lru_cache(maxsize=1)
+def load_passive_abilities_map() -> dict[int, dict[str, Any]]:
+    """Динамически загружает {passive_id: {'property': int, 'modifier': float}}
+    из passive_abilities.*."""
+    target = _find_gda_by_keyword("passive")
+    if target is None:
+        return {}
+
+    df = (
+        pd.read_csv(target, low_memory=False)
+        if target.suffix.lower() == ".csv"
+        else pd.read_excel(target)
+    )
+    if len(df) > 0 and str(df.iloc[0].get("ID", "")).strip().lower() == "int":
+        df = df.iloc[1:].reset_index(drop=True)
+
+    df["ID"] = pd.to_numeric(df.get("ID", -1), errors="coerce").fillna(-1).astype(int)
+    df["property"] = pd.to_numeric(df.get("property", 0), errors="coerce").fillna(0).astype(int)
+    df["modifier"] = (
+        pd.to_numeric(df.get("modifier", 0.0), errors="coerce").fillna(0.0).astype(float)
+    )
+
+    result: dict[int, dict[str, Any]] = {}
+    for _, r in df.iterrows():
+        pid = int(r["ID"])
+        if pid > 0:
+            result[pid] = {"property": int(r["property"]), "modifier": float(r["modifier"])}
+    return result
+
+
+@lru_cache(maxsize=1)
+def load_effects_map() -> dict[int, dict[str, Any]]:
+    """Динамически загружает {effect_id: {'label': str, 'name_strref': int, 'desc_strref': int}}
+    из effects_base.*."""
+    target = _find_gda_by_keyword("effect")
+    if target is None:
+        return {}
+
+    df = (
+        pd.read_csv(target, low_memory=False)
+        if target.suffix.lower() == ".csv"
+        else pd.read_excel(target)
+    )
+    if len(df) > 0 and str(df.iloc[0].get("ID", "")).strip().lower() == "int":
+        df = df.iloc[1:].reset_index(drop=True)
+
+    df["ID"] = pd.to_numeric(df.get("ID", -1), errors="coerce").fillna(-1).astype(int)
+    df["string_name"] = (
+        pd.to_numeric(df.get("string_name", 0), errors="coerce").fillna(0).astype(int)
+    )
+    df["$1ABD6665"] = pd.to_numeric(df.get("$1ABD6665", 0), errors="coerce").fillna(0).astype(int)
+
+    result: dict[int, dict[str, Any]] = {}
+    for _, r in df.iterrows():
+        eid = int(r["ID"])
+        if eid > 0:
+            result[eid] = {
+                "label": str(r.get("Label", "")).strip(),
+                "name_strref": int(r["string_name"]),
+                "desc_strref": int(r["$1ABD6665"]),
+            }
+    return result
+
+
+@lru_cache(maxsize=1)
+def load_properties_map() -> dict[int, dict[str, Any]]:
+    """Динамически загружает {property_id: {'stat': str, 'name_strref': int}}
+    из properties.* (DA2)."""
+    target = _find_gda_by_keyword("propert")
+    if target is None:
+        return {}
+
+    df = (
+        pd.read_csv(target, low_memory=False)
+        if target.suffix.lower() == ".csv"
+        else pd.read_excel(target)
+    )
+    if len(df) > 0 and str(df.iloc[0].get("ID", "")).strip().lower() == "int":
+        df = df.iloc[1:].reset_index(drop=True)
+
+    df["ID"] = pd.to_numeric(df["ID"], errors="coerce").fillna(-1).astype(int)
+    str_col = "string_name" if "string_name" in df.columns else "NameStrId"
+    label_col = "Label" if "Label" in df.columns else "Stat"
+    df[str_col] = (
+        pd.to_numeric(df[str_col], errors="coerce").fillna(0).astype(int)
+        if str_col in df.columns
+        else 0
+    )
+
+    result: dict[int, dict[str, Any]] = {}
+    for _, r in df.iterrows():
+        pid = int(r["ID"])
+        if pid > 0:
+            result[pid] = {
+                "stat": str(r.get(label_col, "")).strip(),
+                "name_strref": int(r[str_col]),
+            }
+    return result
