@@ -57,16 +57,87 @@ _TRANSLIT_MAP: dict[str, str] = {
     "я": "ya",
 }
 
+_DA2_STEM_TRANSLATIONS: list[tuple[str, str]] = [
+    ("ал", "CRIMSON"),
+    ("багров", "CRIMSON"),
+    ("кровав", "BLOOD"),
+    ("кров", "BLOOD"),
+    ("пульс", "PULSE"),
+    ("взрыв", "BLAST"),
+    ("вспышк", "FLASH"),
+    ("волн", "WAVE"),
+    ("огн", "FIRE"),
+    ("плам", "FLAME"),
+    ("пыла", "BLAZING"),
+    ("метеор", "METEOR"),
+    ("лед", "ICE"),
+    ("лёд", "ICE"),
+    ("мороз", "FROST"),
+    ("холод", "COLD"),
+    ("молн", "LIGHTNING"),
+    ("гроз", "STORM"),
+    ("шок", "SHOCK"),
+    ("буря", "TEMPEST"),
+    ("тен", "SHADOW"),
+    ("тьм", "DARK"),
+    ("мрак", "GLOOM"),
+    ("дух", "SPIRIT"),
+    ("смерт", "DEATH"),
+    ("некро", "NECRO"),
+    ("порч", "BLIGHT"),
+    ("чум", "PLAGUE"),
+    ("свет", "LIGHT"),
+    ("исцел", "HEAL"),
+    ("леч", "HEAL"),
+    ("щит", "SHIELD"),
+    ("барьер", "BARRIER"),
+    ("аур", "AURA"),
+    ("стойк", "STANCE"),
+    ("печать", "GLYPH"),
+    ("удар", "STRIKE"),
+    ("выпад", "LUNGE"),
+    ("рассеч", "CLEAVE"),
+    ("вихр", "WHIRLWIND"),
+    ("выстрел", "SHOT"),
+    ("стрел", "ARROW"),
+    ("град", "HAIL"),
+    ("кинжал", "DAGGER"),
+    ("яд", "POISON"),
+    ("кислот", "ACID"),
+    ("телепорт", "BLINK"),
+    ("шаг", "STEP"),
+    ("рывок", "RUSH"),
+    ("прыжок", "LEAP"),
+    ("оглуш", "STUN"),
+    ("гнев", "WRATH"),
+    ("яр", "FURY"),
+    ("страх", "HORROR"),
+    ("ужас", "TERROR"),
+    ("обет", "VOW"),
+    ("суд", "JUDGMENT"),
+    ("адск", "INFERNAL"),
+    ("сфер", "ORB"),
+]
+
+
+def _translate_ru_word(word: str) -> str:
+    w = word.lower()
+    for stem, eng in _DA2_STEM_TRANSLATIONS:
+        if w.startswith(stem):
+            return eng
+    return "".join(_TRANSLIT_MAP.get(ch, "") for ch in w).upper()
+
 
 def _slugify_prompt(message: str) -> str:
-    latin_words = re.findall(r"[a-zA-Z0-9]+", message)
+    title_part = message.split(":", 1).pop(0).strip() if ":" in message else message
+    latin_words = [w for w in re.findall(r"[a-zA-Z]+", title_part) if len(w) >= 3]
     if latin_words:
-        return "_".join(latin_words[:4]).upper()
-    ru_words = re.findall(r"[а-яА-ЯёЁ]+", message.lower())[:3]
+        return "_".join(latin_words[:3]).upper()
+    ru_words = [w for w in re.findall(r"[а-яА-ЯёЁ]+", title_part.lower()) if len(w) >= 3][:3]
     if not ru_words:
         return "CHAT_GENERATED_SKILL"
-    translit = ["".join(_TRANSLIT_MAP.get(ch, "") for ch in w) for w in ru_words]
-    slug = "_".join(w.upper() for w in translit if w)
+    translated = [_translate_ru_word(w) for w in ru_words]
+    slug = "_".join(w for w in translated if w)
     return slug or "CHAT_GENERATED_SKILL"
 
 
@@ -131,59 +202,171 @@ class AppService:
         return self._predictions.list_by_user(user_id=user_id, limit=limit)
 
     def parse_chat_prompt(self, message: str) -> dict[str, Any]:
-        """Преобразует описание способности на естественном языке в признаки для ML API."""
-        text = message.lower()
+        """Преобразует описание способности на естественном языке в полные поля движка DA2."""
+        raw_msg = message.strip()
+        if ":" in raw_msg:
+            raw_title, clean_description = [part.strip() for part in raw_msg.split(":", 1)]
+            ability_name = re.sub(
+                r"^(?:пассивн\w+\s+эффект|пассивн\w+|активн\w+)\s*[-—:]\s*",
+                "",
+                raw_title,
+                flags=re.IGNORECASE,
+            ).strip()
+        else:
+            ability_name = ""
+            clean_description = raw_msg
+
+        text = clean_description.lower()
+        full_lower = raw_msg.lower()
+        used_spans: list[tuple[int, int]] = []
+
+        def _is_used(start: int, end: int) -> bool:
+            return any(not (end <= s or start >= e) for s, e in used_spans)
 
         # Определение класса (1=Воин, 2=Маг, 3=Разбойник)
         type_category = 2
-        if any(w in text for w in _WARRIOR_KEYWORDS):
+        if any(w in full_lower for w in _WARRIOR_KEYWORDS):
             type_category = 1
-        elif any(w in text for w in _ROGUE_KEYWORDS):
+        elif any(w in full_lower for w in _ROGUE_KEYWORDS):
             type_category = 3
 
         # Определение стихии (0=физ, 2=огонь, 3=холод, 4=молния, 5=природа, 8=дух)
         element_type = 0 if type_category in (1, 3) else 8
-        if any(w in text for w in ("огон", "огнен", "плам", "метеор", "взрыв", "fire")):
+        if any(
+            w in full_lower for w in ("огон", "огнен", "плам", "метеор", "взрыв", "адск", "fire")
+        ):
             element_type = 2
-        elif any(w in text for w in ("лёд", "лед", "мороз", "холод", "замороз", "cold", "frost")):
+        elif any(
+            w in full_lower for w in ("лёд", "лед", "мороз", "холод", "замороз", "cold", "frost")
+        ):
             element_type = 3
-        elif any(w in text for w in ("молн", "гроз", "электр", "шок", "lightning")):
+        elif any(w in full_lower for w in ("молн", "гроз", "электр", "шок", "lightning")):
             element_type = 4
-        elif any(w in text for w in ("яд", "природ", "кислот", "nature", "poison")):
+        elif any(w in full_lower for w in ("яд", "природ", "кислот", "nature", "poison")):
             element_type = 5
 
         # Определение типа активации (1=актив, 2=переключаемая, 3=пассивка)
         type_use = 1
-        if any(w in text for w in ("аура", "стойк", "режим", "переключаем", "modal")):
+        if any(w in full_lower for w in ("аура", "стойк", "режим", "переключаем", "modal")):
             type_use = 2
-        elif any(w in text for w in ("пассив", "постоян", "passive")):
+        elif any(w in full_lower for w in ("пассив", "постоян", "passive")):
             type_use = 3
 
         # Таргетинг (1=себя, 4=враг, 12=AoE)
         is_aoe = any(w in text for w in ("площад", "вокруг", "массов", "всех", "aoe", "област"))
         target_type = 12 if is_aoe else 4
 
-        # Извлечение чисел (урон, мана/выносливость, перезарядка)
-        cost = 25.0 if type_use in (1, 2) else 0.0
-        cost_match = re.search(r"(\d+)\s*(?:ман|вынослив|стоимост|cost)", text)
-        if cost_match:
-            cost = float(cost_match.group(1))
+        # float_3: Длительность ("на 5 секунд", "длительностью 5 сек")
+        duration = 10.0 if type_use == 2 else 0.0
+        dur_match = re.search(
+            r"(?:на|длительность[ю]?|в течение)\s*(\d+(?:[.,]\d+)?)\s*сек\w*",
+            text,
+        )
+        if dur_match:
+            duration = float(dur_match.group(1).replace(",", "."))
+            used_spans.append(dur_match.span())
 
+        # float_4: Интервал ("каждые 2 сек", "раз в 1.5 сек")
+        interval = 0.0
+        int_match = re.search(
+            r"(?:кажды[йех]|раз в|интервал\w*)\s*(\d+(?:[.,]\d+)?)\s*сек\w*",
+            text,
+        )
+        if int_match and not _is_used(*int_match.span()):
+            interval = float(int_match.group(1).replace(",", "."))
+            used_spans.append(int_match.span())
+
+        # Перезарядка ("откат 18 сек", "перезарядка 18", "18 сек отката")
         cooldown = 20.0 if type_use == 1 else (5.0 if type_use == 2 else 0.0)
-        cd_match = re.search(r"(\d+)\s*(?:сек|откат|перезаряд|cd)", text)
-        if cd_match:
-            cooldown = float(cd_match.group(1))
+        cd_match = re.search(
+            r"(?:(?:откат|перезарядк[аиу]?|кулдаун|cd|cooldown)\s*[:=]?\s*(\d+(?:[.,]\d+)?)(?:\s*сек\w*)?|"
+            r"(\d+(?:[.,]\d+)?)\s*сек\w*\s*(?:откат|перезаряд|кулдаун|cd))",
+            text,
+        )
+        if cd_match and not _is_used(*cd_match.span()):
+            raw_cd = cd_match.group(1) or cd_match.group(2)
+            cooldown = float(raw_cd.replace(",", "."))
+            used_spans.append(cd_match.span())
 
-        damage_mult = 2.0 if type_use == 1 else 0.0
-        dmg_match = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:x|х|урон|множител)", text)
-        if dmg_match:
-            damage_mult = float(dmg_match.group(1).replace(",", "."))
+        # Стоимость ("35 маны", "35 выносливости", "cost 35")
+        cost = 25.0 if type_use in (1, 2) else 0.0
+        cost_match = re.search(
+            r"(?:(\d+(?:[.,]\d+)?)\s*(?:ман[аыу]|выносливост[иь]|энерги[ия])|"
+            r"(?:cost|стоимост[ьи])\s*[:=]?\s*(\d+(?:[.,]\d+)?))",
+            text,
+        )
+        if cost_match and not _is_used(*cost_match.span()):
+            raw_cost = cost_match.group(1) or cost_match.group(2)
+            cost = float(raw_cost.replace(",", "."))
+            used_spans.append(cost_match.span())
 
-        label = _slugify_prompt(message)
+        # float_1: Множитель урона ("2.5x", "урон 2.5")
+        damage_mult = 0.0
+        dmg_match = re.search(
+            r"(?:(\d+(?:[.,]\d+)?)\s*(?:x|х)(?![а-яa-z])|"
+            r"(?:урон|множител[ья]?)\s*[:=]?\s*(\d+(?:[.,]\d+)?)(?!\s*%))",
+            text,
+        )
+        if dmg_match and not _is_used(*dmg_match.span()):
+            raw_dmg = dmg_match.group(1) or dmg_match.group(2)
+            damage_mult = float(raw_dmg.replace(",", "."))
+            used_spans.append(dmg_match.span())
 
-        return {
+        # float_2: Сила / пробивание ("сила 1.5x", "силой 2.0")
+        force_mult = 0.0
+        force_match = re.search(
+            r"(?:сил[аыойу]|мощ[ьи])\s*[:=]?\s*(\d+(?:[.,]\d+)?)(?:\s*(?:x|х))?(?!\s*%)",
+            text,
+        )
+        if force_match and not _is_used(*force_match.span()):
+            force_mult = float(force_match.group(1).replace(",", "."))
+            used_spans.append(force_match.span())
+
+        # float_5: Первый процентный модификатор ("25%" -> 0.25 в долях единицы!)
+        modifier_pct = 0.0
+        pct_match = re.search(r"(\d+(?:[.,]\d+)?)\s*%", text)
+        if pct_match and not _is_used(*pct_match.span()):
+            modifier_pct = round(float(pct_match.group(1).replace(",", ".")) / 100.0, 4)
+            used_spans.append(pct_match.span())
+
+        # Свободные слоты float_6..float_12 и int_2..int_3 для всех остальных чисел
+        free_floats: dict[str, Any] = {}
+        free_ints: dict[str, int] = {}
+        next_float_idx = 6
+        next_int_idx = 2
+
+        count_suffix_re = re.compile(
+            r"^\s*(?:раз[а]?|срабатыван\w*|удар\w*|цел\w*|враг\w*|противник\w*|скачк\w*|заряд\w*|стрел\w*|волн\w*|копи[йя]|ти[кк]\w*)"
+        )
+
+        for num_match in re.finditer(r"(\d+(?:[.,]\d+)?)\s*(%?)", text):
+            if _is_used(*num_match.span()):
+                continue
+            raw_num = num_match.group(1).replace(",", ".")
+            is_pct = bool(num_match.group(2))
+            val = float(raw_num)
+            after_text = text[num_match.end() : num_match.end() + 24]
+
+            if (
+                "." not in raw_num
+                and not is_pct
+                and count_suffix_re.match(after_text)
+                and next_int_idx <= 3
+            ):
+                free_ints[f"int_{next_int_idx}"] = int(val)
+                next_int_idx += 1
+            elif next_float_idx <= 12:
+                free_floats[f"float_{next_float_idx}"] = round(val / 100.0, 4) if is_pct else val
+                if is_pct:
+                    free_floats[f"_float_{next_float_idx}_is_pct"] = True
+                next_float_idx += 1
+
+        label = _slugify_prompt(ability_name or raw_msg)
+
+        result: dict[str, Any] = {
+            "ability_name": ability_name,
             "label": label,
-            "description": message.strip(),
+            "description": clean_description,
             "type_category": type_category,
             "type_use": type_use,
             "cost": cost,
@@ -192,13 +375,18 @@ class AppService:
             "target_range": 5 if type_category in (2, 3) else 1,
             "aoe_primary": 301030 if is_aoe else 0,
             "damage_mult": damage_mult,
-            "hit_count": 1.0 if damage_mult > 0 else 0.0,
-            "duration": 10.0 if type_use == 2 else 0.0,
-            "modifier_pct": 0.0,
+            "hit_count": force_mult,
+            "duration": duration,
+            "float_4": interval,
+            "modifier_pct": modifier_pct,
             "element_type": element_type,
             "active_effects": 1,
             "active_passives": 1 if type_use == 3 else 0,
         }
+        result.update(free_floats)
+        result.update(free_ints)
+        result["tlk_template"] = self.build_tlk_template(clean_description, result)
+        return result
 
     @staticmethod
     def build_ability_from_prediction(
@@ -242,3 +430,116 @@ class AppService:
             lore_score=float(prediction.get("lore_score", 0.0)),
             balance_verdict=str(prediction.get("balance_verdict", "unknown")),
         )
+
+    @staticmethod
+    def format_chat_reply(
+        mode: str,
+        features: dict[str, Any],
+        prediction: dict[str, Any],
+    ) -> str:
+        """Формирует ответ Архивариуса Круга в зависимости от выбранного режима кодекса."""
+        protos = prediction.get("prototypes") or []
+        top_proto = protos[0] if isinstance(protos, list) and len(protos) > 0 else {}
+        proto_title = (
+            f"{top_proto['name']} ({top_proto['label']})"
+            if top_proto.get("name")
+            else str(top_proto.get("label", "не найден"))
+        )
+        lore_pct = round(float(prediction.get("lore_score", 0.0)) * 100, 1)
+        balance = str(prediction.get("balance_verdict", "balanced"))
+        conf_pct = round(float(prediction.get("balance_confidence", 0.0)) * 100, 1)
+
+        if mode == "lore":
+            verdict_ru = (
+                "соответствует канону Тедаса"
+                if prediction.get("is_lore_friendly")
+                else "содержит отклонения от канона Круга"
+            )
+            analog_names = ", ".join(
+                str(p.get("name") or p.get("label")) for p in protos[:3] if isinstance(p, dict)
+            )
+            return (
+                f"[Кодекс и Лор] Способность «{prediction.get('suggested_label')}» {verdict_ru} "
+                f"(индекс лорности: {lore_pct}%). Ближайшие каноничные аналоги: {analog_names or proto_title}."
+            )
+
+        if mode == "balance":
+            advice = (
+                "Рекомендую увеличить перезарядку или стоимость ресурса."
+                if balance == "overpowered"
+                else (
+                    "Можно усилить множитель урона (float_1) или снизить откат."
+                    if balance == "underpowered"
+                    else "Параметры сбалансированы относительно стоимости и перезарядки."
+                )
+            )
+            return (
+                f"[Аудит баланса] Вердикт: {balance.upper()} (уверенность: {conf_pct}%). "
+                f"Стоимость: {features.get('cost')}, откат: {features.get('cooldown')} с, "
+                f"урон float_1: {features.get('damage_mult')}x. {advice}"
+            )
+
+        extra_parts: list[str] = []
+        if features.get("damage_mult"):
+            extra_parts.append(f"float_1={features['damage_mult']}x")
+        if features.get("hit_count"):
+            extra_parts.append(f"float_2={features['hit_count']}x")
+        if features.get("duration"):
+            extra_parts.append(f"float_3={features['duration']}с")
+        if features.get("float_4"):
+            extra_parts.append(f"float_4={features['float_4']}с")
+        if features.get("modifier_pct"):
+            extra_parts.append(f"float_5={features['modifier_pct']}%")
+        for fi in range(6, 13):
+            if features.get(f"float_{fi}"):
+                extra_parts.append(f"float_{fi}={features[f'float_{fi}']}")
+        for ii in range(2, 4):
+            if features.get(f"int_{ii}"):
+                extra_parts.append(f"int_{ii}={features[f'int_{ii}']}")
+
+        stats_line = ", ".join(extra_parts) if extra_parts else "базовые параметры"
+
+        return (
+            f"[Рефакторинг в поля] Label: {prediction.get('suggested_label')} | "
+            f"class={features.get('type_category')}, use={features.get('type_use')}, "
+            f"elem={features.get('element_type')}, target={features.get('target_type')} | "
+            f"cost={features.get('cost')}, cooldown={features.get('cooldown')}с, {stats_line} | "
+            f"Аналог: {proto_title} (лорность: {lore_pct}%, баланс: {balance})."
+        )
+
+    @staticmethod
+    def build_tlk_template(clean_description: str, features: dict[str, Any]) -> str:
+        """Заменяет числа в описании на теги DA2 TLK (<float3/>, <float5x100/> и др.)."""
+        template = clean_description.strip()
+
+        def _replace_num(val: Any, tag: str, is_fraction_pct: bool = False) -> None:
+            nonlocal template
+            if not val:
+                return
+            num = float(val) * 100.0 if is_fraction_pct else float(val)
+            num_str = (
+                str(int(round(num)))
+                if abs(num - round(num)) < 1e-6
+                else str(round(num, 4)).replace(".", "[.,]")
+            )
+            template = re.sub(
+                rf"(?<![\d<>]){num_str}(?![\d<>])",
+                tag,
+                template,
+                count=1,
+            )
+
+        _replace_num(features.get("duration"), "<float3/>")
+        _replace_num(features.get("float_4"), "<float4/>")
+        _replace_num(features.get("modifier_pct"), "<float5x100/>", is_fraction_pct=True)
+        for fi in range(6, 13):
+            fval = features.get(f"float_{fi}")
+            if fval:
+                is_pct = bool(features.get(f"_float_{fi}_is_pct"))
+                tag = f"<float{fi}x100/>" if is_pct else f"<float{fi}/>"
+                _replace_num(fval, tag, is_fraction_pct=is_pct)
+        for ii in range(2, 4):
+            _replace_num(features.get(f"int_{ii}"), f"<int{ii}/>")
+        _replace_num(features.get("damage_mult"), "<float1/>")
+        _replace_num(features.get("hit_count"), "<float2/>")
+        return template

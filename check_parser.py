@@ -13,9 +13,9 @@ def check_file(filepath: str) -> list[Ability]:
     from concurrent.futures import ThreadPoolExecutor
     from concurrent.futures import TimeoutError as FutureTimeout
 
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"Файл: {Path(filepath).name}")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
 
     start = time.time()
 
@@ -53,7 +53,7 @@ def check_file(filepath: str) -> list[Ability]:
 
     dm = [a.damage_mult for a in abilities if a.damage_mult != 0]
     if dm:
-        print(f"   damage_mult: min={min(dm):.3f} max={max(dm):.3f} avg={sum(dm)/len(dm):.3f}")
+        print(f"   damage_mult: min={min(dm):.3f} max={max(dm):.3f} avg={sum(dm) / len(dm):.3f}")
 
     costs = [a.cost for a in abilities if a.cost != 0]
     cds = [a.cooldown for a in abilities if a.cooldown != 0]

@@ -12,6 +12,12 @@ class AbilityPredictRequest(BaseModel):
 
     label: str = Field(default="CUSTOM_ABILITY", description="Техническое имя способности")
     description: str = Field(default="", description="Описание способности")
+    mode: str = Field(
+        default="refactor", description="Режим работы диалога (refactor, lore, balance)"
+    )
+    history: list[dict[str, str]] = Field(
+        default_factory=list, description="История последних реплик чата"
+    )
     type_category: int = Field(default=2, ge=0, le=15)
     type_use: int = Field(default=1, ge=0, le=5)
     cost: float = Field(default=20.0, ge=0.0, le=500.0)
@@ -46,15 +52,18 @@ class PrototypeItem(BaseModel):
 
 
 class AbilityPredictResponse(BaseModel):
-    """Результат работы 4 ML-моделей."""
+    """Результат гибридного анализа: ответ LLM + аудит классических ML-моделей."""
 
-    prototypes: list[PrototypeItem]
-    suggested_prefix: str
     suggested_label: str
+    tlk_prefix: str
     lore_score: float
     is_lore_friendly: bool
     balance_verdict: str
     balance_confidence: float
+    prototypes: list[PrototypeItem]
+    llm_reply: str = ""
+    llm_fields: dict[str, Any] = Field(default_factory=dict)
+    is_ability_analysis: bool = True
 
 
 class HealthResponse(BaseModel):

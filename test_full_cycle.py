@@ -39,9 +39,9 @@ def test_cycle() -> None:
     # Шаг 3: Парсим сгенерированный (круговой тест)
     print("\n3. Обратный парсинг (roundtrip)...")
     roundtrip = parse_xls(tmp_xlsx)
-    assert len(roundtrip) == len(
-        abilities
-    ), f"Количество не совпадает: {len(roundtrip)} != {len(abilities)}"
+    assert len(roundtrip) == len(abilities), (
+        f"Количество не совпадает: {len(roundtrip)} != {len(abilities)}"
+    )
     print(f"   ✅ {len(roundtrip)} способностей — совпадает")
 
     # Шаг 4: Сравниваем ключевые поля

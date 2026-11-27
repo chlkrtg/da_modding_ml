@@ -203,21 +203,39 @@ def history_page() -> str:
 @app.route("/chat", methods=["GET", "POST"])
 @login_required
 def chat_page() -> str | tuple[Response, int] | Response:
-    """Чат «Диалог» для генерации способности по текстовому описанию."""
+    """Страница диалога с ML-моделью (перевод описания в поля способности и оценка)."""
     if request.method == "POST":
-        data = request.get_json(silent=True) or {}
-        message = str(data.get("message", "")).strip()
+        payload = request.get_json(silent=True) or {}
+        message = str(payload.get("message", "")).strip()
+        mode = str(payload.get("mode", "refactor")).strip()
+        history = payload.get("history") if isinstance(payload.get("history"), list) else []
+
         if not message:
-            return jsonify({"error": "Пустое сообщение"}), 400
+            return jsonify({"error": "Введите описание способности"}), 400
+
         try:
             with get_app_service() as service:
                 features = service.parse_chat_prompt(message)
-                saved = service.evaluate_and_save(user_id=current_user.id, features=features)
+                features["mode"] = mode
+                features["history"] = history
+                prediction_record = service.evaluate_and_save(
+                    user_id=current_user.id,
+                    features=features,
+                )
+                pred = prediction_record.prediction
+                clean_features = {k: v for k, v in features.items() if k != "history"}
+                merged_features = {**clean_features, **(pred.get("llm_fields") or {})}
+                reply_text = str(pred.get("llm_reply") or "").strip() or service.format_chat_reply(
+                    mode=mode,
+                    features=merged_features,
+                    prediction=pred,
+                )
             return jsonify(
                 {
-                    "id": saved.id,
-                    "parsed_features": features,
-                    "prediction": saved.prediction,
+                    "mode": mode,
+                    "reply": reply_text,
+                    "features": merged_features,
+                    "prediction": pred,
                 }
             )
         except Exception as exc:

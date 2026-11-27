@@ -50,28 +50,14 @@
             </div>
 
             <div>
-                <button type="button" class="da-mode-btn active"
-                        data-mode="refactor"
-                        data-badge="Рефакторинг"
-                        data-placeholder="Опишите способность (например: Огненный взрыв мага по площади, урон 2.5x, 35 маны, откат 18 сек)...">
-                    <span>◆</span>
-                    <span>Рефакторинг в поля (float_1 / float_2)</span>
+                <button type="button" class="da-mode-btn active" data-mode="refactor">
+                    ◆ Рефакторинг в поля (float_1 / float_2)
                 </button>
-
-                <button type="button" class="da-mode-btn"
-                        data-mode="lore"
-                        data-badge="Лор и аналог"
-                        data-placeholder="Спросите о стихиях, школах магии или аналогах умений в Dragon Age II...">
-                    <span>◆</span>
-                    <span>Кодекс и Лор Dragon Age II</span>
+                <button type="button" class="da-mode-btn" data-mode="lore">
+                    ◆ Кодекс и Лор Dragon Age II
                 </button>
-
-                <button type="button" class="da-mode-btn"
-                        data-mode="concept"
-                        data-badge="Концепт"
-                        data-placeholder="Задайте идею (например: Ледяной контроль для мага или кровотечение для разбойника)...">
-                    <span>◆</span>
-                    <span>Синтез концепта и баланс</span>
+                <button type="button" class="da-mode-btn" data-mode="balance">
+                    ◆ Синтез концепта и баланс
                 </button>
             </div>
 
@@ -93,82 +79,197 @@
     const chatBox = document.getElementById("chatBox");
     const chatInput = document.getElementById("chatInput");
     const sendBtn = document.getElementById("sendBtn");
-    const modeBadge = document.getElementById("activeModeBadge");
     const inspectorBox = document.getElementById("inspectorBox");
-    const modeBtns = document.querySelectorAll(".da-mode-btn");
+    const activeModeBadge = document.getElementById("activeModeBadge");
+
     let currentMode = "refactor";
+    const chatHistory = [];
 
-    modeBtns.forEach((btn) => {
-        btn.addEventListener("click", () => {
-            modeBtns.forEach((b) => b.classList.remove("active"));
-            btn.classList.add("active");
-            currentMode = btn.dataset.mode;
-            modeBadge.textContent = btn.dataset.badge;
-            chatInput.placeholder = btn.dataset.placeholder;
-        });
-    });
+    const modeMeta = {
+        refactor: {
+            badge: "Рефакторинг",
+            hint: "Опишите заклинание или боевой приём (например: Огненный суд: персонаж на 5 секунд призывает сферу, 35 маны, откат 18 сек)..."
+        },
+        lore: {
+            badge: "Кодекс и Лор",
+            hint: "Обсудите идею способности, её лор или синергию с предыдущими умениями..."
+        },
+        balance: {
+            badge: "Синтез и баланс",
+            hint: "Запросите аудит баланса или идею улучшения (UPGRADE) для способности..."
+        }
+    };
 
-    function appendMsg(author, html, isUser) {
-        const div = document.createElement("div");
-        div.className = "da-gothic-msg " + (isUser ? "user" : "bot");
-        div.innerHTML = `<div class="small text-gold fw-bold mb-1">${author}</div><div>${html}</div>`;
-        chatBox.appendChild(div);
+    function escapeHtml(raw) {
+        return String(raw || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+    }
+
+    function formatTlkWithTags(raw) {
+        return escapeHtml(raw).replace(
+            /&lt;((?:float|int)\d+(?:x\d+)?\/)&gt;/gi,
+            '<span class="da-tlk-tag">&lt;$1&gt;</span>'
+        );
+    }
+
+    function appendMsg(author, text, isUser = false) {
+        const msgEl = document.createElement("div");
+        msgEl.className = "da-gothic-msg " + (isUser ? "user" : "bot");
+
+        const titleEl = document.createElement("div");
+        titleEl.className = "small text-gold fw-bold mb-1";
+        titleEl.textContent = author;
+
+        const textEl = document.createElement("div");
+        textEl.textContent = text;
+
+        msgEl.appendChild(titleEl);
+        msgEl.appendChild(textEl);
+        chatBox.appendChild(msgEl);
         chatBox.scrollTop = chatBox.scrollHeight;
     }
 
-    async function sendMessage() {
+    const modeButtons = document.querySelectorAll(".da-mode-btn");
+    modeButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            modeButtons.forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            currentMode = btn.dataset.mode || "refactor";
+            const meta = modeMeta[currentMode] || modeMeta.refactor;
+            if (activeModeBadge) activeModeBadge.textContent = meta.badge;
+            if (chatInput) chatInput.placeholder = meta.hint;
+        });
+    });
+
+    async function sendPrompt() {
         const text = chatInput.value.trim();
         if (!text) return;
+
         appendMsg("Хоук (Вы)", text, true);
         chatInput.value = "";
+        sendBtn.disabled = true;
 
-        const resp = await fetch("{{ url_for('chat_page') }}", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "X-CSRFToken": csrfToken
-            },
-            body: JSON.stringify({message: text, mode: currentMode})
-        });
-        const data = await resp.json();
-        if (!resp.ok) {
-            appendMsg("Ошибка", data.error || "Ошибка связи с ML API", false);
-            return;
+        try {
+            const resp = await fetch("{{ url_for('chat_page') }}", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": csrfToken
+                },
+                body: JSON.stringify({
+                    message: text,
+                    mode: currentMode,
+                    history: chatHistory.slice(-6)
+                })
+            });
+
+            const res = await resp.json();
+            if (!resp.ok) {
+                appendMsg("Архивариус Круга", res.error || "Ошибка при обращении к ML-сервису.");
+                return;
+            }
+
+            const p = res.prediction || {};
+            const f = res.features || {};
+            const isAbility = p.is_ability_analysis !== false;
+            const mainReplyText = p.llm_reply || res.reply || "";
+
+            chatHistory.push({ role: "user", content: text });
+            if (mainReplyText) {
+                chatHistory.push({ role: "assistant", content: mainReplyText });
+            }
+
+            const topProto = Array.isArray(p.prototypes) ? p.prototypes.at(0) : null;
+            const protoTitle = topProto
+                ? (topProto.name ? `${topProto.name} (${topProto.label})` : topProto.label)
+                : "не найден";
+
+            const llmMainHtml = mainReplyText
+                ? '<div class="mb-2" style="white-space: pre-line; line-height: 1.5; color: #f3e7d0;">' +
+                    escapeHtml(mainReplyText) +
+                  '</div>'
+                : "";
+
+            let techDetailsHtml = "";
+            if (isAbility) {
+                const chips = [];
+                if (f.ability_name) chips.push(`Название: <strong>${escapeHtml(f.ability_name)}</strong>`);
+                chips.push(`Label: <strong>${escapeHtml(p.suggested_label || "—")}</strong>`);
+                chips.push(`Cost: <strong>${f.cost ?? 0}</strong>`);
+                chips.push(`CD: <strong>${f.cooldown ?? 0}с</strong>`);
+                if (f.damage_mult) chips.push(`float_1: <strong>${f.damage_mult}x</strong>`);
+                if (f.hit_count) chips.push(`float_2: <strong>${f.hit_count}x</strong>`);
+                if (f.duration) chips.push(`float_3: <strong>${f.duration}с</strong>`);
+                if (f.float_4) chips.push(`float_4: <strong>${f.float_4}с</strong>`);
+                if (f.modifier_pct) chips.push(`float_5: <strong>${f.modifier_pct}</strong>`);
+                for (let fi = 6; fi <= 12; fi++) {
+                    if (f["float_" + fi]) chips.push(`float_${fi}: <strong>${f["float_" + fi]}</strong>`);
+                }
+                for (let ii = 2; ii <= 3; ii++) {
+                    if (f["int_" + ii]) chips.push(`int_${ii}: <strong>${f["int_" + ii]}</strong>`);
+                }
+
+                const tlkHtml = f.tlk_template
+                    ? '<div class="da-tlk-template-box mb-2">' +
+                        '<div class="small text-gold text-uppercase fw-bold mb-1">Шаблон описания для .xml (TLK):</div>' +
+                        '<div>' + formatTlkWithTags(f.tlk_template) + '</div>' +
+                      '</div>'
+                    : "";
+
+                techDetailsHtml =
+                    tlkHtml +
+                    '<div class="da-reply-chips">' +
+                      chips.map((c) => '<span class="da-reply-chip">' + c + '</span>').join("") +
+                    '</div>' +
+                    '<div class="small">' +
+                      '<span class="text-da-muted">Аудит ML — Аналог:</span> <strong>' + escapeHtml(protoTitle) + '</strong> · ' +
+                      '<span class="text-da-muted">Лорность:</span> <strong class="text-gold">' + (Number(p.lore_score || 0) * 100).toFixed(1) + '%</strong> · ' +
+                      '<span class="text-da-muted">Баланс:</span> <strong class="text-gold text-uppercase">' + escapeHtml(p.balance_verdict || "—") + '</strong>' +
+                    '</div>';
+
+                if (inspectorBox) {
+                    inspectorBox.innerHTML =
+                        '<div class="text-gold text-uppercase small fw-bold mb-2">Последний разбор</div>' +
+                        '<div class="small mb-1"><span class="text-da-muted">Label:</span> <strong class="text-gold">' + escapeHtml(p.suggested_label || "—") + '</strong></div>' +
+                        '<div class="small mb-1"><span class="text-da-muted">Аналог:</span> <strong>' + escapeHtml(protoTitle) + '</strong></div>' +
+                        '<div class="small mb-1"><span class="text-da-muted">Поля:</span> ' + chips.slice(1).join(", ") + '</div>' +
+                        '<div class="small"><span class="text-da-muted">Вердикт:</span> <strong class="text-gold text-uppercase">' + escapeHtml(p.balance_verdict || "—") + '</strong> (лорность ' + (Number(p.lore_score || 0) * 100).toFixed(1) + '%)</div>';
+                }
+            }
+
+            const badgeTitle = (modeMeta[currentMode] && modeMeta[currentMode].badge) || "Рефакторинг";
+            const msgEl = document.createElement("div");
+            msgEl.className = "da-gothic-msg bot";
+            msgEl.innerHTML =
+                '<div class="da-reply-header">' +
+                  '<span class="small text-gold fw-bold">Архивариус Круга</span>' +
+                  '<span class="da-reply-badge">' + escapeHtml(badgeTitle) + '</span>' +
+                '</div>' +
+                llmMainHtml +
+                techDetailsHtml;
+
+            chatBox.appendChild(msgEl);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        } catch (err) {
+            appendMsg("Архивариус Круга", "Сетевая ошибка соединения с сервером.");
+        } finally {
+            sendBtn.disabled = false;
+            chatInput.focus();
         }
-        const p = data.prediction;
-        const f = data.parsed_features;
-        const topProto = Array.isArray(p.prototypes) ? p.prototypes.at(0) : null;
-        const protoTitle = topProto
-            ? (topProto.name ? `${topProto.name} (${topProto.label})` : topProto.label)
-            : "не найден";
-
-        appendMsg(
-            "Архивариус Круга",
-            `Распознано как ${p.suggested_label}. Ближайший игровой аналог: ${protoTitle}. Лорность: ${(p.lore_score * 100).toFixed(1)}%, баланс: ${p.balance_verdict}.`
-        );
-
-
-        inspectorBox.innerHTML = `
-      <div class="text-gold text-uppercase small fw-bold mb-2">Карточка способности</div>
-      <div class="mb-2"><strong>Label:</strong> <code>${p.suggested_label}</code></div>
-      <ul class="list-unstyled small mb-2">
-        <li><code>float_1</code> (Урон): <strong>${f.damage_mult}x</strong></li>
-        <li><code>float_2</code> (Сила / Force): <strong>${f.hit_count}</strong></li>
-        <li><code>cost</code> (Мана/Вынос.): <strong>${f.cost}</strong></li>
-        <li><code>cooldown</code> (Откат): <strong>${f.cooldown} с</strong></li>
-        <li><code>int_1</code> (Стихия): <strong>${f.element_type}</strong></li>
-      </ul>
-      <div class="small border-top border-secondary pt-2">
-        <div>Прототип: <code>${topProto}</code></div>
-        <div>Лорность: <strong>${(p.lore_score * 100).toFixed(1)}%</strong></div>
-        <div>Вердикт: <span class="text-gold text-uppercase fw-bold">${p.balance_verdict}</span></div>
-      </div>
-    `;
     }
 
-    sendBtn.addEventListener("click", sendMessage);
+    sendBtn.addEventListener("click", sendPrompt);
     chatInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") sendMessage();
+        if (e.key === "Enter") {
+            e.preventDefault();
+            sendPrompt();
+        }
     });
 </script>
 {% endblock %}
+
+
+
+

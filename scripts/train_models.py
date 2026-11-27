@@ -197,8 +197,12 @@ def train_all(models_dir: Path = MODELS_DIR) -> dict[str, Any]:
     # 1. Поиск прототипов (TF-IDF + NearestNeighbors)
     searchable = [
         a
-        for a in abilities
-        if a.label and not a.label.startswith("ABILITY_INVALID") and not a.label.endswith("_PREREQ")
+        for a in player_abilities
+        if a.label
+        and a.label.startswith(("MAGE_", "WARRIOR_", "ROGUE_", "ABILITY_"))
+        and not a.label.startswith("ABILITY_INVALID")
+        and not a.label.endswith("_PREREQ")
+        and a.name_strref > 0
     ]
     texts = [id_to_text[a.id] for a in searchable]
     tfidf_proto = TfidfVectorizer(

@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
+from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException
 
 from domain.ports import AbilityPredictorProtocol
@@ -19,6 +20,8 @@ from ml_api.schemas import (
     ModelInfoResponse,
 )
 from services.ml_service import MLService
+
+load_dotenv()
 
 logging.basicConfig(
     level=logging.INFO,
