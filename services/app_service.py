@@ -21,6 +21,53 @@ logger = logging.getLogger(__name__)
 
 _WARRIOR_KEYWORDS = ("воин", "меч", "щит", "удар", "берсерк", "храмовник", "warrior")
 _ROGUE_KEYWORDS = ("разбойник", "кинжал", "лук", "тень", "скрыт", "убийц", "rogue")
+_TRANSLIT_MAP: dict[str, str] = {
+    "а": "a",
+    "б": "b",
+    "в": "v",
+    "г": "g",
+    "д": "d",
+    "е": "e",
+    "ё": "yo",
+    "ж": "zh",
+    "з": "z",
+    "и": "i",
+    "й": "y",
+    "к": "k",
+    "л": "l",
+    "м": "m",
+    "н": "n",
+    "о": "o",
+    "п": "p",
+    "р": "r",
+    "с": "s",
+    "т": "t",
+    "у": "u",
+    "ф": "f",
+    "х": "kh",
+    "ц": "ts",
+    "ч": "ch",
+    "ш": "sh",
+    "щ": "shch",
+    "ъ": "",
+    "ы": "y",
+    "ь": "",
+    "э": "e",
+    "ю": "yu",
+    "я": "ya",
+}
+
+
+def _slugify_prompt(message: str) -> str:
+    latin_words = re.findall(r"[a-zA-Z0-9]+", message)
+    if latin_words:
+        return "_".join(latin_words[:4]).upper()
+    ru_words = re.findall(r"[а-яА-ЯёЁ]+", message.lower())[:3]
+    if not ru_words:
+        return "CHAT_GENERATED_SKILL"
+    translit = ["".join(_TRANSLIT_MAP.get(ch, "") for ch in w) for w in ru_words]
+    slug = "_".join(w.upper() for w in translit if w)
+    return slug or "CHAT_GENERATED_SKILL"
 
 
 class AuthError(Exception):
@@ -132,8 +179,7 @@ class AppService:
         if dmg_match:
             damage_mult = float(dmg_match.group(1).replace(",", "."))
 
-        latin_words = re.findall(r"[a-zA-Z0-9]+", message)
-        label = "_".join(latin_words[:4]).upper() if latin_words else "CHAT_GENERATED_SKILL"
+        label = _slugify_prompt(message)
 
         return {
             "label": label,

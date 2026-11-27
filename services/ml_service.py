@@ -53,16 +53,18 @@ class MLService:
             raise RuntimeError("ML-модели не загружены")
 
         metadata: list[dict[str, Any]] = self._proto_bundle["metadata"]
+        metrics: dict[str, Any] = dict(self._proto_bundle.get("metrics", {}))
         return {
             "service": "Dragon Age Modding ML Suite",
             "version": "1.0.0",
             "models": {
                 "prototype_finder": "TfidfVectorizer + NearestNeighbors (cosine)",
                 "tlk_prefix_generator": "TfidfVectorizer + LogisticRegression",
-                "lore_anomaly_detector": "IsolationForest (n_estimators=150)",
+                "lore_anomaly_detector": "IsolationForest (n_estimators=200)",
                 "balance_evaluator": "HistGradientBoostingClassifier",
             },
             "dataset_size": len(metadata),
+            "metrics": metrics,
         }
 
     def predict(self, features: dict[str, Any]) -> dict[str, Any]:

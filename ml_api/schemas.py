@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 
@@ -31,6 +33,7 @@ class PrototypeItem(BaseModel):
 
     id: int
     label: str
+    name: str = ""
     icon: str
     type_category: int
     type_use: int
@@ -68,3 +71,4 @@ class ModelInfoResponse(BaseModel):
     version: str
     models: dict[str, str]
     dataset_size: int
+    metrics: dict[str, Any] = Field(default_factory=dict)
