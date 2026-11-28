@@ -24,7 +24,8 @@ def train_lora(
         raise RuntimeError("CUDA GPU не обнаружена! Запустите скрипт на ПК с NVIDIA RTX 4060.")
 
     print(
-        f"GPU: {torch.cuda.get_device_name(0)} | VRAM: {torch.cuda.get_device_properties(0).total_memory / 1e9:.1f} ГБ"
+        f"GPU: {torch.cuda.get_device_name(0)} | "
+        f"VRAM: {torch.cuda.get_device_properties(0).total_memory / 1e9:.1f} ГБ"
     )
 
     bnb_config = BitsAndBytesConfig(

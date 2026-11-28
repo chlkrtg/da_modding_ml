@@ -67,10 +67,12 @@ class AbilityPredictResponse(BaseModel):
 
 
 class HealthResponse(BaseModel):
-    """Статус работоспособности сервиса."""
+    """Статус работоспособности сервиса и подключённой LLM."""
 
     status: str
     models_loaded: bool
+    llm_online: bool = False
+    llm_model: str = ""
 
 
 class ModelInfoResponse(BaseModel):

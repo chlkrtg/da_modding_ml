@@ -460,7 +460,8 @@ class AppService:
             )
             return (
                 f"[Кодекс и Лор] Способность «{prediction.get('suggested_label')}» {verdict_ru} "
-                f"(индекс лорности: {lore_pct}%). Ближайшие каноничные аналоги: {analog_names or proto_title}."
+                f"(индекс лорности: {lore_pct}%). Ближайшие "
+                f"каноничные аналоги: {analog_names or proto_title}."
             )
 
         if mode == "balance":
@@ -509,37 +510,67 @@ class AppService:
 
     @staticmethod
     def build_tlk_template(clean_description: str, features: dict[str, Any]) -> str:
-        """Заменяет числа в описании на теги DA2 TLK (<float3/>, <float5x100/> и др.)."""
-        template = clean_description.strip()
+        """Формирует каноническое описание DA2:
+        очищенный художественный текст + блок статов снизу."""
+        lore_text = clean_description.strip()
 
-        def _replace_num(val: Any, tag: str, is_fraction_pct: bool = False) -> None:
-            nonlocal template
-            if not val:
-                return
-            num = float(val) * 100.0 if is_fraction_pct else float(val)
-            num_str = (
-                str(int(round(num)))
-                if abs(num - round(num)) < 1e-6
-                else str(round(num, 4)).replace(".", "[.,]")
-            )
-            template = re.sub(
-                rf"(?<![\d<>]){num_str}(?![\d<>])",
-                tag,
-                template,
-                count=1,
-            )
+        # Убираем технические цифры стоимости, отката и сухие статы из художественного абзаца
+        cleanup_patterns = [
+            r"[,;.]?\s*(?:стоимост[ьи]|затрат[аы]?|расход)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:ман[аыу]|выносливост[иь]|энерги[ия])?",
+            r"[,;.]?\s*\d+(?:[.,]\d+)?\s*(?:ман[аыу]|выносливост[иь]|энерги[ия])",
+            r"[,;.]?\s*(?:откат|перезарядк[аиу]?|кулдаун|cd|cooldown)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:сек\w*)?",
+            r"[,;.]?\s*\d+(?:[.,]\d+)?\s*сек\w*\s*(?:откат\w*|перезаряд\w*|кулдаун\w*)",
+            r"[,;.]?\s*(?:множител[ья]?|урон)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:x|х)?",
+            r"[,;.]?\s*\d+(?:[.,]\d+)?\s*(?:x|х)\s*(?:урон\w*)?",
+            r"[,;.]?\s*(?:на|длительность[ю]?|в течение)\s*\d+(?:[.,]\d+)?\s*сек\w*",
+            r"[,;.]?\s*(?:кажды[йех]|раз в|интервал\w*)\s*\d+(?:[.,]\d+)?\s*сек\w*",
+            r"[,;.]?\s*\d+(?:[.,]\d+)?\s*%",
+        ]
+        for pat in cleanup_patterns:
+            lore_text = re.sub(pat, "", lore_text, flags=re.IGNORECASE)
 
-        _replace_num(features.get("duration"), "<float3/>")
-        _replace_num(features.get("float_4"), "<float4/>")
-        _replace_num(features.get("modifier_pct"), "<float5x100/>", is_fraction_pct=True)
+        lore_text = re.sub(r"\s{2,}", " ", lore_text)
+        lore_text = re.sub(r"\s+([,.;!?])", r"\1", lore_text)
+        lore_text = re.sub(r"[,;:]+\s*([.!?]|$)", r"\1", lore_text).strip(" ,;-")
+        if lore_text and lore_text[-1] not in ".!?":
+            lore_text += "."
+
+        element_labels = {
+            0: "Физический урон",
+            2: "Урон от огня",
+            3: "Урон от холода",
+            4: "Урон от электричества",
+            5: "Урон от сил природы",
+            8: "Духовный урон",
+        }
+        elem_code = int(features.get("element_type", 0))
+        dmg_title = element_labels.get(elem_code, "Урон")
+
+        stat_lines: list[str] = []
+        if features.get("damage_mult"):
+            stat_lines.append(f"{dmg_title}: <damage/>")
+        if features.get("hit_count"):
+            stat_lines.append("Сила: <force/>x")
+        if features.get("duration"):
+            stat_lines.append("Длительность: <duration/> сек.")
+        if features.get("float_4"):
+            stat_lines.append("Интервал: <interval/> сек.")
+        if features.get("modifier_pct"):
+            stat_lines.append("Модификатор / шанс: <float5x100/>%")
+
         for fi in range(6, 13):
             fval = features.get(f"float_{fi}")
             if fval:
-                is_pct = bool(features.get(f"_float_{fi}_is_pct"))
-                tag = f"<float{fi}x100/>" if is_pct else f"<float{fi}/>"
-                _replace_num(fval, tag, is_fraction_pct=is_pct)
+                if features.get(f"_float_{fi}_is_pct"):
+                    stat_lines.append(f"Доп. эффект ({fi}): <float{fi}x100/>%")
+                else:
+                    stat_lines.append(f"Доп. параметр ({fi}): <float{fi}/>")
+
         for ii in range(2, 4):
-            _replace_num(features.get(f"int_{ii}"), f"<int{ii}/>")
-        _replace_num(features.get("damage_mult"), "<float1/>")
-        _replace_num(features.get("hit_count"), "<float2/>")
-        return template
+            if features.get(f"int_{ii}"):
+                stat_lines.append(f"Количество целей / зарядов ({ii}): <int{ii}/>")
+
+        if not stat_lines:
+            return lore_text or clean_description.strip()
+
+        return f"{lore_text}\n\n" + "\n".join(stat_lines)

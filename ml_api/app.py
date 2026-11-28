@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import urllib.request
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -60,8 +61,23 @@ app = FastAPI(
 
 @app.get("/health", response_model=HealthResponse)
 def health_check(service: MLServiceDep) -> HealthResponse:
-    """Проверка работоспособности сервиса."""
-    return HealthResponse(status="ok", models_loaded=service.is_loaded)
+    """Проверка работоспособности локального ML и LLM-сервера."""
+    llm_url = os.getenv("LLM_API_URL", "").strip().rstrip("/")
+    llm_model = os.getenv("LLM_MODEL_NAME", "archivist-da2").strip()
+    llm_online = False
+    if llm_url:
+        try:
+            with urllib.request.urlopen(f"{llm_url}/api/tags", timeout=1.2) as resp:
+                llm_online = resp.status == 200
+        except Exception:
+            llm_online = False
+
+    return HealthResponse(
+        status="ok",
+        models_loaded=service.is_loaded,
+        llm_online=llm_online,
+        llm_model=llm_model if llm_online else "",
+    )
 
 
 @app.get("/model-info", response_model=ModelInfoResponse)

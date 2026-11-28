@@ -24,7 +24,8 @@ SYSTEM_PROMPT = (
     "Ты — Архивариус Киркволла, эксперт по игровой механике, таблицам .gda и локализации .xml "
     "игры Dragon Age II. Ты помогаешь моддерам переводить описания способностей в строгий JSON "
     "полей движка (cost, cooldown, float_1..12, int_1..3), формировать шаблоны описаний с тегами "
-    "<float1/>, <float3/>, <float5x100/>%, проверять соответствие лору Тедаса и придумывать улучшения."
+    "<float1/>, <float3/>, <float5x100/>%, "
+    "проверять соответствие лору Тедаса и придумывать улучшения."
 )
 
 CLASS_NAMES = {1: "Воин", 2: "Маг", 3: "Разбойник"}
@@ -143,7 +144,9 @@ def build_dataset(output_path: Path = OUTPUT_DATASET_PATH) -> int:
         user_prompt_1 = (
             f"[Режим: Рефакторинг в поля]\n"
             f"{name}: {human_desc} "
-            f"(класс: {CLASS_NAMES.get(a.type_category, 'Маг')}, стоимость: {int(a.cost)}, откат: {int(a.cooldown)} сек)."
+            f"(класс: {CLASS_NAMES.get(a.type_category, 'Маг')},"
+            f" стоимость: {int(a.cost)},"
+            f" откат: {int(a.cooldown)} сек)."
         )
         assistant_reply_1 = (
             f"Способность «{name}» успешно разложена в структуру движка Dragon Age II:\n"
@@ -162,9 +165,13 @@ def build_dataset(output_path: Path = OUTPUT_DATASET_PATH) -> int:
         # 2. Задача: Лор-экспертиза и анализ способности
         cls_ru = CLASS_NAMES.get(a.type_category, "Герой")
         use_ru = USE_NAMES.get(a.type_use, "Активная")
-        user_prompt_2 = f"[Режим: Кодекс и Лор]\nРасскажи о механике и каноничности способности «{name}» ({a.label})."
+        user_prompt_2 = (
+            f"[Режим: Кодекс и Лор]\nРасскажи о механике "
+            f"и каноничности способности «{name}» ({a.label})."
+        )
         assistant_reply_2 = (
-            f"Способность «{name}» (`{a.label}`) относится к архетипу «{cls_ru}» ({use_ru.lower()} способность). "
+            f"Способность «{name}» (`{a.label}`) относится к "
+            f"архетипу «{cls_ru}» ({use_ru.lower()} способность). "
             f"В хрониках Киркволла её эффект описывается так: {human_desc} "
             f"Параметры полностью соответствуют канону и балансу Dragon Age II "
             f"(затраты ресурса: {int(a.cost)}, перезарядка: {int(a.cooldown)} с)."

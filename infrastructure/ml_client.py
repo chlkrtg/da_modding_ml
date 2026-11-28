@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 class HttpMLClient:
     """Клиент для отправки HTTP-запросов к ML-сервису."""
 
-    def __init__(self, base_url: str, timeout: float = 10.0) -> None:
+    def __init__(self, base_url: str, timeout: float = 25.0) -> None:
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout
         self._session = requests.Session()

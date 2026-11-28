@@ -9,6 +9,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -17,10 +19,6 @@ logger = logging.getLogger(__name__)
 
 OUTPUT_WIKI_PATH = Path("data/da2_wiki_lore.json")
 USER_AGENT = "DragonAgeModdingMLSuite/1.0 (Educational Local RAG Builder)"
-
-
-import httpx
-
 BROWSER_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
