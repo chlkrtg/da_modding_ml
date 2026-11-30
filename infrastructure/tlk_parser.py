@@ -45,6 +45,9 @@ def format_da2_description(raw_text: str, stats: dict[str, Any]) -> str:
 
     text = raw_text
 
+    text = re.sub(r"(?m)^\s*(?:10|13)\s*$", "", text)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+
     def _fmt_num(val: Any) -> str:
         try:
             f = float(val)
@@ -120,17 +123,27 @@ def format_da2_description(raw_text: str, stats: dict[str, Any]) -> str:
             prop_info.get("stat", "")
         )
 
-        sign = "+" if mod_val > 0 else ""
-        display_num = _fmt_pct(mod_val) if 0 < abs(mod_val) < 1.0 else _fmt_num(mod_val)
-        full_passive = f"{prop_name}: {sign}{display_num}" if prop_name else f"{sign}{display_num}"
+        if prop_name:
+            sign = "+" if mod_val > 0 else ""
+            display_num = _fmt_pct(mod_val) if 0 < abs(mod_val) < 1.0 else _fmt_num(mod_val)
+            full_passive = f"{prop_name}: {sign}{display_num}"
+            text = re.sub(
+                rf"(?m)^(?:<[^>]+>|\s)*<passive{i}\s*/?>\s*$",
+                full_passive,
+                text,
+                flags=re.IGNORECASE,
+            )
+            replacements[rf"<passive{i}\s*/?>"] = full_passive
+        else:
+            # У служебных пассивных триггеров без имени характеристики убираем строку целиком
+            text = re.sub(
+                rf"(?m)^(?:<[^>]+>|\s)*<passive{i}\s*/?>\s*$\n?",
+                "",
+                text,
+                flags=re.IGNORECASE,
+            )
+            replacements[rf"<passive{i}\s*/?>"] = ""
 
-        text = re.sub(
-            rf"(?m)^(?:<[^>]+>|\s)*<passive{i}\s*/?>",
-            full_passive,
-            text,
-            flags=re.IGNORECASE,
-        )
-        replacements[rf"<passive{i}\s*/?>"] = display_num
         replacements[rf"<passive{i}x100\s*/?>"] = _fmt_pct(mod_val)
 
     for pattern, repl in replacements.items():
@@ -148,6 +161,7 @@ def format_da2_description(raw_text: str, stats: dict[str, Any]) -> str:
         text = re.sub(pattern, repl, text, flags=re.IGNORECASE)
 
     text = re.sub(r"<[^>]+>", "", text)
+    text = re.sub(r"(?m)^\s*(?:10|13)\s*$\n?", "", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
 
@@ -175,6 +189,9 @@ def resolve_ability_passives(stats: dict[str, Any]) -> list[str]:
         prop_name = tlk.get(name_strref, "").strip() or str(
             prop_info.get("stat", f"Stat #{prop_id}")
         )
+
+        if not prop_name:
+            continue
 
         sign = "+" if mod_val > 0 else ""
         if 0 < abs(mod_val) < 1.0:

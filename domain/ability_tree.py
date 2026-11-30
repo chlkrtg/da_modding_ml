@@ -151,6 +151,10 @@ def build_class_trees(
                 ival = int(r[f"int_{ii}"])
                 if ival != 0:
                     base_non_zero[f"int_{ii}"] = ival
+            for pi in range(1, 11):
+                pval = int(r[f"passive_{pi}"])
+                if pval != 0:
+                    base_non_zero[f"passive_{pi}"] = pval
 
             raw_abi_row: dict[str, Any] = {}
             for col_name in r.index:

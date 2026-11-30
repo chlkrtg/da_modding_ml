@@ -399,14 +399,18 @@ def tree_page(class_key: str = "mage") -> str:
 @app.route("/api/modules", methods=["POST"])
 @login_required
 def api_save_module() -> Response | tuple[Response, int]:
-    """Создаёт или обновляет модуль пользователя (метаданные manifest.xml)."""
-    from sqlalchemy import select
+    """Создаёт новый модуль или редактирует паспорт существующего модуля пользователя."""
+    from sqlalchemy import select, update
 
-    from infrastructure.models import ModModuleModel
+    from domain.ability_tree import invalidate_user_trees_cache
+    from infrastructure.models import ModModuleModel, UserAbilityModel
 
     payload = request.get_json(silent=True) or {}
+    mode = str(payload.get("mode") or "create").strip()
+    original_uid = str(payload.get("original_uid") or "").strip()
     uid = str(payload.get("uid") or "").strip()
     title = str(payload.get("title") or "").strip()
+
     if not uid or uid.lower() == "campaign":
         return jsonify({"error": "Укажите уникальный UID модуля (не campaign)"}), 400
     if not title:
@@ -418,13 +422,51 @@ def api_save_module() -> Response | tuple[Response, int]:
     release_date = str(payload.get("release_date") or "").strip()
 
     with SessionLocal() as session:
-        existing = session.scalars(
-            select(ModModuleModel).where(
-                ModModuleModel.user_id == current_user.id,
-                ModModuleModel.uid == uid,
-            )
-        ).first()
-        if existing is None:
+        if mode == "edit" and original_uid and original_uid.lower() != "campaign":
+            mod = session.scalars(
+                select(ModModuleModel).where(
+                    ModModuleModel.user_id == current_user.id,
+                    ModModuleModel.uid == original_uid,
+                )
+            ).first()
+            if mod is None:
+                return jsonify({"error": "Редактируемый модуль не найден"}), 404
+
+            if uid != original_uid:
+                conflict = session.scalars(
+                    select(ModModuleModel.id).where(
+                        ModModuleModel.user_id == current_user.id,
+                        ModModuleModel.uid == uid,
+                    )
+                ).first()
+                if conflict is not None:
+                    return jsonify({"error": f"Модуль с UID '{uid}' уже существует"}), 400
+
+                session.execute(
+                    update(UserAbilityModel)
+                    .where(
+                        UserAbilityModel.user_id == current_user.id,
+                        UserAbilityModel.module_uid == original_uid,
+                    )
+                    .values(module_uid=uid)
+                )
+                mod.uid = uid
+
+            mod.title = title
+            mod.description = description
+            mod.version = version
+            mod.image = image
+            mod.release_date = release_date
+        else:
+            existing = session.scalars(
+                select(ModModuleModel.id).where(
+                    ModModuleModel.user_id == current_user.id,
+                    ModModuleModel.uid == uid,
+                )
+            ).first()
+            if existing is not None:
+                return jsonify({"error": f"Модуль с UID '{uid}' уже существует"}), 400
+
             mod = ModModuleModel(
                 user_id=current_user.id,
                 uid=uid,
@@ -435,18 +477,36 @@ def api_save_module() -> Response | tuple[Response, int]:
                 release_date=release_date,
             )
             session.add(mod)
-        else:
-            existing.title = title
-            existing.description = description
-            existing.version = version
-            existing.image = image
-            existing.release_date = release_date
-            mod = existing
+
         session.commit()
         session.refresh(mod)
         result = mod.to_dict()
 
+    invalidate_user_trees_cache(current_user.id)
     return jsonify({"module": result})
+
+
+@app.route("/api/modules/campaign/reset", methods=["POST"])
+@login_required
+def api_reset_campaign() -> Response:
+    """Сбрасывает все локальные правки модуля campaign до исходного состояния игры."""
+    from sqlalchemy import delete
+
+    from domain.ability_tree import _seed_user_abilities_worker, invalidate_user_trees_cache
+    from infrastructure.models import UserAbilityModel
+
+    with SessionLocal() as session:
+        session.execute(
+            delete(UserAbilityModel).where(
+                UserAbilityModel.user_id == current_user.id,
+                UserAbilityModel.module_uid == "campaign",
+            )
+        )
+        session.commit()
+
+    invalidate_user_trees_cache(current_user.id)
+    _seed_user_abilities_worker(current_user.id)
+    return jsonify({"reset": True})
 
 
 @app.route("/api/modules/<uid>/manifest.xml", methods=["GET"])

@@ -93,37 +93,50 @@
                 <span class="text-gold small fw-bold text-uppercase" style="letter-spacing: 0.08em;">Модуль:</span>
                 <select id="moduleSelect" class="da-gothic-select da-gothic-select-inline">
                     {% for mod in modules %}
-                    <option value="{{ mod.uid }}" {% if mod.uid == active_module.uid %}selected{% endif %}>
+                    <option value="{{ mod.uid }}" {% if mod.uid== active_module.uid %}selected{% endif %}>
                         {{ mod.title }} [{{ mod.uid }}]
                     </option>
                     {% endfor %}
                 </select>
 
+                {% if active_module.is_builtin %}
+                <button type="button" id="resetCampaignBtn" class="da-nav-btn py-1 px-2"
+                        style="font-size: 0.78rem; color: #f7d98c;">
+                    Восстановить campaign
+                </button>
+                {% else %}
                 <button type="button" id="toggleManifestDrawerBtn" class="da-nav-btn py-1 px-2"
-                        style="font-size: 0.8rem;">
+                        style="font-size: 0.78rem;">
                     Паспорт модуля
                 </button>
-                <button type="button" id="newModuleBtn" class="da-nav-btn py-1 px-2" style="font-size: 0.8rem;">
-                    + Новый модуль
-                </button>
-                {% if not active_module.is_builtin %}
                 <button type="button" id="downloadManifestBtn"
                         data-url="{{ url_for('api_download_manifest', uid=active_module.uid) }}"
-                        class="da-nav-btn py-1 px-2" style="font-size: 0.8rem;">
+                        class="da-nav-btn py-1 px-2" style="font-size: 0.78rem;">
                     manifest.xml
                 </button>
                 <button type="button" id="deleteModuleBtn"
                         data-uid="{{ active_module.uid }}"
-                        class="da-nav-btn py-1 px-2" style="font-size: 0.8rem; color: #f28b82;">
+                        class="da-nav-btn py-1 px-2" style="font-size: 0.78rem; color: #f28b82;">
                     Удалить модуль
                 </button>
                 {% endif %}
+
+                <button type="button" id="newModuleBtn" class="da-nav-btn py-1 px-2" style="font-size: 0.78rem;">
+                    + Новый модуль
+                </button>
                 <button type="button" id="addSchoolBtn" class="da-nav-btn py-1 px-2" style="font-size: 0.8rem;">
                     + Древо специализации
                 </button>
             </div>
 
-            <div id="manifestDrawer" class="da-gothic-popover">
+            <div id="manifestDrawer" class="da-gothic-popover"
+                 data-orig-uid="{{ '' if active_module.is_builtin else active_module.uid }}"
+                 data-orig-title="{{ '' if active_module.is_builtin else active_module.title }}"
+                 data-orig-desc="{{ '' if active_module.is_builtin else active_module.description }}"
+                 data-orig-version="{{ active_module.version or '1.0' }}"
+                 data-orig-image="{{ active_module.image or '' }}"
+                 data-orig-date="{{ active_module.release_date or '' }}">
+
                 <div class="da-gothic-popover-header" style="position: relative; justify-content: center;">
                     <span class="text-gold text-uppercase fw-bold small"
                           style="letter-spacing: 0.08em; font-size: 1.25rem; text-align: center;">
@@ -136,35 +149,35 @@
                 </div>
                 <div class="da-editor-form">
                     <div>
-                        <label class="da-gothic-label" style = "font-size: 0.9rem;">UID модуля (напр. <code>warrior_usurper_spec</code>)</label>
+                        <label class="da-gothic-label" style="font-size: 0.9rem;">UID модуля (напр. <code>warrior_usurper_spec</code>)</label>
                         <input type="text" id="modUidInput" class="da-gothic-input"
                                value="{{ '' if active_module.is_builtin else active_module.uid }}"
                                placeholder="warrior_usurper_spec">
                     </div>
                     <div>
-                        <label class="da-gothic-label" style = "font-size: 0.9rem;">Название модуля (Title)</label>
+                        <label class="da-gothic-label" style="font-size: 0.9rem;">Название модуля (Title)</label>
                         <input type="text" id="modTitleInput" class="da-gothic-input"
                                value="{{ '' if active_module.is_builtin else active_module.title }}"
                                placeholder="Специализация: Узурпатор">
                     </div>
                     <div>
-                        <label class="da-gothic-label" style = "font-size: 0.9rem;">Описание (Description)</label>
+                        <label class="da-gothic-label" style="font-size: 0.9rem;">Описание (Description)</label>
                         <textarea id="modDescInput" rows="2" class="da-gothic-textarea"
                                   placeholder="Добавляет новое древо специализации...">{{ '' if active_module.is_builtin else active_module.description }}</textarea>
                     </div>
                     <div class="da-editor-grid-3">
                         <div>
-                            <label class="da-gothic-label" style = "font-size: 0.9rem;">Версия</label>
+                            <label class="da-gothic-label" style="font-size: 0.9rem;">Версия</label>
                             <input type="text" id="modVersionInput" class="da-gothic-input"
                                    value="{{ active_module.version or '1.0' }}">
                         </div>
                         <div>
-                            <label class="da-gothic-label" style = "font-size: 0.9rem;">Иконка</label>
+                            <label class="da-gothic-label" style="font-size: 0.9rem;">Иконка</label>
                             <input type="text" id="modImageInput" class="da-gothic-input"
                                    value="{{ active_module.image or '' }}" placeholder="spec_icon">
                         </div>
                         <div>
-                            <label class="da-gothic-label" style = "font-size: 0.9rem;">Дата релиза</label>
+                            <label class="da-gothic-label" style="font-size: 0.9rem;">Дата релиза</label>
                             <input type="text" id="modDateInput" class="da-gothic-input"
                                    value="{{ active_module.release_date or '' }}" placeholder="2026-11-30">
                         </div>

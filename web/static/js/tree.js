@@ -167,6 +167,27 @@ const manifestStatusMsg = document.getElementById("manifestStatusMsg");
 const downloadManifestBtn = document.getElementById("downloadManifestBtn");
 const deleteModuleBtn = document.getElementById("deleteModuleBtn");
 const addSchoolBtn = document.getElementById("addSchoolBtn");
+let manifestMode = "edit";
+const manifestHeaderTitle = manifestDrawer ? manifestDrawer.querySelector("span") : null;
+const resetCampaignBtn = document.getElementById("resetCampaignBtn");
+
+if (resetCampaignBtn) {
+    resetCampaignBtn.addEventListener("click", async () => {
+        const ok = await openGothicDialog({
+            title: "Восстановление кампании",
+            message: "Сбросить все локальные изменения способностей в основной кампании (campaign) до исходных значений игры?",
+            okText: "Восстановить",
+            danger: true
+        });
+        if (!ok) return;
+
+        const resp = await fetch("/api/modules/campaign/reset", {
+            method: "POST",
+            headers: {"X-CSRFToken": csrfToken}
+        });
+        if (resp.ok) window.location.reload();
+    });
+}
 
 function closeManifestDrawer() {
     if (manifestDrawer) manifestDrawer.style.display = "none";
@@ -174,7 +195,23 @@ function closeManifestDrawer() {
 
 if (toggleManifestDrawerBtn && manifestDrawer) {
     toggleManifestDrawerBtn.addEventListener("click", () => {
-        manifestDrawer.style.display = (manifestDrawer.style.display === "block") ? "none" : "block";
+        if (manifestDrawer.style.display === "block" && manifestMode === "edit") {
+            manifestDrawer.style.display = "none";
+            return;
+        }
+        manifestMode = "edit";
+        if (manifestHeaderTitle) manifestHeaderTitle.textContent = "Паспорт модуля (manifest.xml)";
+        saveModuleBtn.textContent = "Сохранить изменения";
+
+        document.getElementById("modUidInput").value = manifestDrawer.dataset.origUid || "";
+        document.getElementById("modTitleInput").value = manifestDrawer.dataset.origTitle || "";
+        document.getElementById("modDescInput").value = manifestDrawer.dataset.origDesc || "";
+        document.getElementById("modVersionInput").value = manifestDrawer.dataset.origVersion || "1.0";
+        document.getElementById("modImageInput").value = manifestDrawer.dataset.origImage || "";
+        document.getElementById("modDateInput").value = manifestDrawer.dataset.origDate || "";
+
+        manifestStatusMsg.innerHTML = "";
+        manifestDrawer.style.display = "block";
     });
 }
 if (closeManifestDrawerBtn) {
@@ -182,13 +219,20 @@ if (closeManifestDrawerBtn) {
 }
 if (newModuleBtn && manifestDrawer) {
     newModuleBtn.addEventListener("click", () => {
+        if (manifestDrawer.style.display === "block" && manifestMode === "create") {
+            manifestDrawer.style.display = "none";
+            return;
+        }
+        manifestMode = "create";
+        if (manifestHeaderTitle) manifestHeaderTitle.textContent = "Создание нового модуля";
+        saveModuleBtn.textContent = "Создать модуль";
         document.getElementById("modUidInput").value = "";
         document.getElementById("modTitleInput").value = "";
         document.getElementById("modDescInput").value = "";
         document.getElementById("modVersionInput").value = "1.0";
         document.getElementById("modImageInput").value = "";
         document.getElementById("modDateInput").value = "";
-        // manifestStatusMsg.innerHTML = '<span style="color:#8ecae6;">Заполните поля нового модуля и нажмите «Сохранить модуль».</span>';
+        manifestStatusMsg.innerHTML = '<span style="color:#8ecae6;">Укажите уникальный UID и название нового модуля.</span>';
         manifestDrawer.style.display = "block";
     });
 }
@@ -239,6 +283,8 @@ if (deleteModuleBtn) {
 if (saveModuleBtn) {
     saveModuleBtn.addEventListener("click", async () => {
         const payload = {
+            mode: manifestMode,
+            original_uid: ACTIVE_MODULE_UID,
             uid: document.getElementById("modUidInput").value.trim(),
             title: document.getElementById("modTitleInput").value.trim(),
             description: document.getElementById("modDescInput").value.trim(),
@@ -494,6 +540,9 @@ const STAT_LABELS = {
     int_2: "Параметр int_2",
     int_3: "Параметр int_3"
 };
+for (let idx = 1; idx <= 12; idx++) {
+    STAT_LABELS["passive_" + idx] = "Пассивный эффект passive_" + idx;
+}
 const STAT_ORDER = Object.keys(STAT_LABELS);
 
 function formatStatValue(key, val) {
@@ -641,7 +690,6 @@ function openAbilityInspector(data) {
 function openAbilityEditor(data, pendingX, pendingY) {
     selectedAbilityData = data;
     if (inspectorToolbar) inspectorToolbar.style.display = "flex";
-
     if (treeInspector) treeInspector.classList.remove("is-hidden");
     if (inspectorHeaderTitle) inspectorHeaderTitle.textContent = "Редактор (abi_base)";
     balanceResultBox.innerHTML = "";
@@ -655,16 +703,39 @@ function openAbilityEditor(data, pendingX, pendingY) {
     const raw = data.raw_fields || {};
     const pickStat = (k) => (base[k] !== undefined ? base[k] : (raw[k] !== undefined ? raw[k] : 0));
 
-    const f3 = pickStat("float_3");
-    const f4 = pickStat("float_4");
-    const f5 = pickStat("float_5");
-    const f6 = pickStat("float_6");
-    const i1 = pickStat("int_1");
-    const i2 = pickStat("int_2");
-    const i3 = pickStat("int_3");
-    const p1 = pickStat("passive_1");
-    const p2 = pickStat("passive_2");
-    const p3 = pickStat("passive_3");
+    // Динамически собираем сетку всех float_1..12 (по 3 в ряд)
+    const floatGridHtml = ['<div class="da-editor-grid-3">'];
+    for (let idx = 1; idx <= 12; idx++) {
+        const key = "float_" + idx;
+        const val = idx <= 2 ? (data[key] ?? pickStat(key)) : pickStat(key);
+        floatGridHtml.push(
+            '<div><label class="da-gothic-label">' + key + '</label>' +
+            '<input type="number" step="0.1" id="edFloat' + idx + '" class="da-gothic-input" value="' + val + '"></div>'
+        );
+    }
+    floatGridHtml.push('</div>');
+
+    // Сетка всех int_1..3
+    const intGridHtml = ['<div class="da-editor-grid-3">'];
+    for (let idx = 1; idx <= 3; idx++) {
+        const key = "int_" + idx;
+        intGridHtml.push(
+            '<div><label class="da-gothic-label">' + key + '</label>' +
+            '<input type="number" step="1" id="edInt' + idx + '" class="da-gothic-input" value="' + pickStat(key) + '"></div>'
+        );
+    }
+    intGridHtml.push('</div>');
+
+    // Сетка всех passive_1..12 (по 3 в ряд)
+    const passiveGridHtml = ['<div class="da-editor-grid-3">'];
+    for (let idx = 1; idx <= 12; idx++) {
+        const key = "passive_" + idx;
+        passiveGridHtml.push(
+            '<div><label class="da-gothic-label">' + key + '</label>' +
+            '<input type="number" step="1" id="edPassive' + idx + '" class="da-gothic-input" value="' + pickStat(key) + '"></div>'
+        );
+    }
+    passiveGridHtml.push('</div>');
 
     inspectorContent.innerHTML = [
         '<div class="da-editor-form">',
@@ -714,41 +785,9 @@ function openAbilityEditor(data, pendingX, pendingY) {
         '<input type="number" step="0.1" id="edCd" class="da-gothic-input" value="' + pickStat("cooldown") + '"></div>',
         '</div>',
 
-        '<div class="da-editor-grid-3">',
-        '<div><label class="da-gothic-label">float_1</label>',
-        '<input type="number" step="0.1" id="edF1" class="da-gothic-input" value="' + pickStat("float_1") + '"></div>',
-        '<div><label class="da-gothic-label">float_2</label>',
-        '<input type="number" step="0.1" id="edF2" class="da-gothic-input" value="' + pickStat("float_2") + '"></div>',
-        '<div><label class="da-gothic-label">float_3</label>',
-        '<input type="number" step="0.1" id="edF3" class="da-gothic-input" value="' + f3 + '"></div>',
-        '</div>',
-
-        '<div class="da-editor-grid-3">',
-        '<div><label class="da-gothic-label">float_4</label>',
-        '<input type="number" step="0.1" id="edF4" class="da-gothic-input" value="' + f4 + '"></div>',
-        '<div><label class="da-gothic-label">float_5</label>',
-        '<input type="number" step="0.1" id="edF5" class="da-gothic-input" value="' + f5 + '"></div>',
-        '<div><label class="da-gothic-label">float_6</label>',
-        '<input type="number" step="0.1" id="edF6" class="da-gothic-input" value="' + f6 + '"></div>',
-        '</div>',
-
-        '<div class="da-editor-grid-3">',
-        '<div><label class="da-gothic-label">int_1</label>',
-        '<input type="number" id="edI1" class="da-gothic-input" value="' + i1 + '"></div>',
-        '<div><label class="da-gothic-label">int_2</label>',
-        '<input type="number" id="edI2" class="da-gothic-input" value="' + i2 + '"></div>',
-        '<div><label class="da-gothic-label">int_3</label>',
-        '<input type="number" id="edI3" class="da-gothic-input" value="' + i3 + '"></div>',
-        '</div>',
-
-        '<div class="da-editor-grid-3">',
-        '<div><label class="da-gothic-label">passive_1</label>',
-        '<input type="number" id="edP1" class="da-gothic-input" value="' + p1 + '"></div>',
-        '<div><label class="da-gothic-label">passive_2</label>',
-        '<input type="number" id="edP2" class="da-gothic-input" value="' + p2 + '"></div>',
-        '<div><label class="da-gothic-label">passive_3</label>',
-        '<input type="number" id="edP3" class="da-gothic-input" value="' + p3 + '"></div>',
-        '</div>',
+        floatGridHtml.join(""),
+        intGridHtml.join(""),
+        passiveGridHtml.join("",),
 
         '<div><label class="da-gothic-label">Описание (string_description)</label>',
         '<textarea id="edDesc" rows="3" class="da-gothic-textarea">' + escAttr(data.description) + '</textarea></div>',
@@ -813,6 +852,18 @@ function openAbilityEditor(data, pendingX, pendingY) {
     document.getElementById("saveAbilityBtn").addEventListener("click", async () => {
         const shapeVal = document.getElementById("edShape").value;
         const typeUseMap = {active: 1, modal: 2, passive: 3, upgrade: 4, root: 3};
+
+        const extraRaw = {};
+        for (let idx = 1; idx <= 10; idx++) {
+            extraRaw["passive_" + idx] = parseFloat(document.getElementById("edPassive" + idx).value) || 0;
+        }
+        for (let idx = 1; idx <= 12; idx++) {
+            extraRaw["float_" + idx] = parseFloat(document.getElementById("edFloat" + idx).value) || 0;
+        }
+        for (let idx = 1; idx <= 3; idx++) {
+            extraRaw["int_" + idx] = parseInt(document.getElementById("edInt" + idx).value, 10) || 0;
+        }
+
         const body = {
             module_uid: ACTIVE_MODULE_UID,
             name: document.getElementById("edName").value.trim(),
@@ -830,18 +881,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
             prereq_level: parseInt(document.getElementById("edLvl").value, 10) || 0,
             prereq_investment: parseInt(document.getElementById("edInv").value, 10) || 0,
             description: document.getElementById("edDesc").value,
-            raw_fields: {
-                float_3: parseFloat(document.getElementById("edF3").value) || 0,
-                float_4: parseFloat(document.getElementById("edF4").value) || 0,
-                float_5: parseFloat(document.getElementById("edF5").value) || 0,
-                float_6: parseFloat(document.getElementById("edF6").value) || 0,
-                int_1: parseInt(document.getElementById("edI1").value, 10) || 0,
-                int_2: parseInt(document.getElementById("edI2").value, 10) || 0,
-                int_3: parseInt(document.getElementById("edI3").value, 10) || 0,
-                passive_1: parseInt(document.getElementById("edP1").value, 10) || 0,
-                passive_2: parseInt(document.getElementById("edP2").value, 10) || 0,
-                passive_3: parseInt(document.getElementById("edP3").value, 10) || 0
-            }
+            raw_fields: extraRaw
         };
         balanceResultBox.innerHTML = '<span class="text-da-muted">Сохранение в БД...</span>';
         const resp = await fetch("/api/tree/ability/" + data.id, {
