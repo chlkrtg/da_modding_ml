@@ -152,6 +152,20 @@ def build_class_trees(
                 if ival != 0:
                     base_non_zero[f"int_{ii}"] = ival
 
+            raw_abi_row: dict[str, Any] = {}
+            for col_name in r.index:
+                val_raw = r[col_name]
+                if pd.notna(val_raw) and str(val_raw).strip() != "":
+                    if isinstance(val_raw, int | float):
+                        if abs(float(val_raw)) > 1e-9:
+                            raw_abi_row[str(col_name)] = (
+                                int(val_raw)
+                                if float(val_raw).is_integer()
+                                else round(float(val_raw), 4)
+                            )
+                    else:
+                        raw_abi_row[str(col_name)] = str(val_raw)
+
             nodes.append(
                 {
                     "id": nid,
@@ -172,6 +186,7 @@ def build_class_trees(
                     "float_1": round(float(r["float_1"]), 2),
                     "float_2": round(float(r["float_2"]), 2),
                     "base_stats": base_non_zero,
+                    "raw_fields": raw_abi_row,
                     "is_custom": False,
                 }
             )
@@ -389,11 +404,16 @@ def invalidate_user_trees_cache(user_id: int) -> None:
 
 
 def _seed_user_abilities_worker(user_id: int) -> None:
-    """Фоновая задача: записывает базовые способности пользователя пакетным INSERT."""
+    """Фоновая задача: записывает базовые способности пользователя в модуль campaign."""
     Base.metadata.create_all(bind=engine)
     with SessionLocal() as session:
         exists_stmt = (
-            select(UserAbilityModel.id).where(UserAbilityModel.user_id == user_id).limit(1)
+            select(UserAbilityModel.id)
+            .where(
+                UserAbilityModel.user_id == user_id,
+                UserAbilityModel.module_uid == "campaign",
+            )
+            .limit(1)
         )
         if session.execute(exists_stmt).first() is not None:
             return
@@ -407,6 +427,7 @@ def _seed_user_abilities_worker(user_id: int) -> None:
                     rows_to_insert.append(
                         {
                             "user_id": user_id,
+                            "module_uid": "campaign",
                             "ability_id": int(node["id"]),
                             "class_key": class_key,
                             "school_prefix": school_prefix,
@@ -430,7 +451,9 @@ def _seed_user_abilities_worker(user_id: int) -> None:
                             "upgraded_description": str(node.get("upgraded_description", "")),
                             "upgraded_stats": dict(node.get("upgraded_stats") or {}),
                             "base_stats": dict(node.get("base_stats") or {}),
+                            "raw_fields": dict(node.get("raw_fields") or {}),
                             "is_custom": bool(node.get("is_custom", False)),
+                            "is_deleted": False,
                         }
                     )
 
@@ -450,9 +473,14 @@ def schedule_user_abilities_seed(user_id: int) -> None:
     thread.start()
 
 
-def build_user_class_trees(user_id: int, class_key: str) -> list[dict[str, Any]]:
-    """Мгновенно возвращает деревья из RAM-кэша или БД пользователя."""
-    cache_key = (user_id, class_key)
+def build_user_class_trees(
+    user_id: int,
+    class_key: str,
+    module_uid: str = "campaign",
+) -> list[dict[str, Any]]:
+    """Возвращает деревья класса для выбранного модуля (с локальными правками пользователя)."""
+    safe_module = (module_uid or "campaign").strip() or "campaign"
+    cache_key = (user_id, f"{class_key}:{safe_module}")
     if cache_key in _USER_TREES_CACHE:
         return _USER_TREES_CACHE[cache_key]
 
@@ -460,22 +488,44 @@ def build_user_class_trees(user_id: int, class_key: str) -> list[dict[str, Any]]
     class_prefix = str(meta["prefix"])
 
     with SessionLocal() as session:
-        stmt = (
+        base_stmt = (
             select(UserAbilityModel)
             .where(
                 UserAbilityModel.user_id == user_id,
                 UserAbilityModel.class_key == class_key,
+                UserAbilityModel.module_uid == "campaign",
             )
             .order_by(UserAbilityModel.ability_id.asc())
         )
-        rows = list(session.scalars(stmt).all())
+        base_rows = list(session.scalars(base_stmt).all())
 
-    if not rows:
+        mod_rows: list[UserAbilityModel] = []
+        if safe_module != "campaign":
+            mod_stmt = (
+                select(UserAbilityModel)
+                .where(
+                    UserAbilityModel.user_id == user_id,
+                    UserAbilityModel.class_key == class_key,
+                    UserAbilityModel.module_uid == safe_module,
+                )
+                .order_by(UserAbilityModel.ability_id.asc())
+            )
+            mod_rows = list(session.scalars(mod_stmt).all())
+
+    if not base_rows and not mod_rows:
         schedule_user_abilities_seed(user_id)
         return _get_cached_base_templates().get(class_key, [])
 
+    # Объединяем базовую кампанию с локальными оверрайдами выбранного модуля
+    merged_by_id: dict[int, UserAbilityModel] = {int(r.ability_id): r for r in base_rows}
+    for mr in mod_rows:
+        merged_by_id[int(mr.ability_id)] = mr
+
+    active_rows = [r for r in merged_by_id.values() if not r.is_deleted]
+    active_rows.sort(key=lambda r: int(r.ability_id))
+
     by_school: dict[str, list[UserAbilityModel]] = {}
-    for row in rows:
+    for row in active_rows:
         by_school.setdefault(row.school_prefix, []).append(row)
 
     trees: list[dict[str, Any]] = []

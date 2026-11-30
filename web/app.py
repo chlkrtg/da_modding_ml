@@ -350,14 +350,474 @@ def chat_clear() -> Response | tuple[Response, int]:
 def tree_page(class_key: str = "mage") -> str:
     if class_key not in CLASS_META:
         class_key = "mage"
-    trees = build_user_class_trees(current_user.id, class_key)
+    module_uid = str(request.args.get("module") or "campaign").strip() or "campaign"
+
+    from sqlalchemy import select
+
+    from infrastructure.models import ModModuleModel
+
+    with SessionLocal() as session:
+        user_mods = list(
+            session.scalars(
+                select(ModModuleModel)
+                .where(ModModuleModel.user_id == current_user.id)
+                .order_by(ModModuleModel.id.asc())
+            ).all()
+        )
+
+    modules_list: list[dict[str, Any]] = [
+        {
+            "uid": "campaign",
+            "title": "Основная кампания (campaign)",
+            "description": "Стандартное древо способностей Dragon Age II"
+            " (изменения сохраняются локально).",
+            "version": "1.0",
+            "image": "",
+            "release_date": "",
+            "is_builtin": True,
+        },
+        *[m.to_dict() for m in user_mods],
+    ]
+    active_module = next(
+        (m for m in modules_list if m["uid"] == module_uid),
+        next(iter(modules_list)),
+    )
+    module_uid = str(active_module["uid"])
+
+    trees = build_user_class_trees(current_user.id, class_key, module_uid=module_uid)
     return render_template(
         "tree.html",
         class_key=class_key,
         class_meta=CLASS_META,
         trees=trees,
         nodes_map={str(n["id"]): n for s in trees for n in s["nodes"]},
+        modules=modules_list,
+        active_module=active_module,
     )
+
+
+@app.route("/api/modules", methods=["POST"])
+@login_required
+def api_save_module() -> Response | tuple[Response, int]:
+    """Создаёт или обновляет модуль пользователя (метаданные manifest.xml)."""
+    from sqlalchemy import select
+
+    from infrastructure.models import ModModuleModel
+
+    payload = request.get_json(silent=True) or {}
+    uid = str(payload.get("uid") or "").strip()
+    title = str(payload.get("title") or "").strip()
+    if not uid or uid.lower() == "campaign":
+        return jsonify({"error": "Укажите уникальный UID модуля (не campaign)"}), 400
+    if not title:
+        return jsonify({"error": "Укажите название модуля"}), 400
+
+    description = str(payload.get("description") or "").strip()
+    version = str(payload.get("version") or "1.0").strip() or "1.0"
+    image = str(payload.get("image") or "").strip()
+    release_date = str(payload.get("release_date") or "").strip()
+
+    with SessionLocal() as session:
+        existing = session.scalars(
+            select(ModModuleModel).where(
+                ModModuleModel.user_id == current_user.id,
+                ModModuleModel.uid == uid,
+            )
+        ).first()
+        if existing is None:
+            mod = ModModuleModel(
+                user_id=current_user.id,
+                uid=uid,
+                title=title,
+                description=description,
+                version=version,
+                image=image,
+                release_date=release_date,
+            )
+            session.add(mod)
+        else:
+            existing.title = title
+            existing.description = description
+            existing.version = version
+            existing.image = image
+            existing.release_date = release_date
+            mod = existing
+        session.commit()
+        session.refresh(mod)
+        result = mod.to_dict()
+
+    return jsonify({"module": result})
+
+
+@app.route("/api/modules/<uid>/manifest.xml", methods=["GET"])
+@login_required
+def api_download_manifest(uid: str) -> Response | tuple[Response, int]:
+    """Генерирует и отдаёт файл manifest.xml для выбранного модуля пользователя."""
+    from xml.sax.saxutils import escape
+
+    from sqlalchemy import select
+
+    from infrastructure.models import ModModuleModel
+
+    with SessionLocal() as session:
+        mod = session.scalars(
+            select(ModModuleModel).where(
+                ModModuleModel.user_id == current_user.id,
+                ModModuleModel.uid == uid,
+            )
+        ).first()
+
+    if mod is None:
+        return jsonify({"error": "Модуль не найден"}), 404
+
+    xml_text = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+        "<Manifest>\n"
+        "\t<AddInsList>\n"
+        f'\t\t<AddInItem UID="{escape(mod.uid)}" Name="{escape(mod.title)}" '
+        'ExtendedModuleUID="dragonage_v1" Priority="100" Enabled="1" State="2" Format="1">\n'
+        "\t\t\t<Title>\n"
+        f"\t\t\t\t<en-us>{escape(mod.title)}</en-us>\n"
+        "\t\t\t</Title>\n"
+        "\t\t\t<Description>\n"
+        f"\t\t\t\t<en-us>{escape(mod.description)}</en-us>\n"
+        "\t\t\t</Description>\n"
+        f"\t\t\t<Image>{escape(mod.image)}</Image>\n"
+        f"\t\t\t<Version>{escape(mod.version)}</Version>\n"
+        "\t\t\t<GameVersion>1.0</GameVersion>\n"
+        "\t\t\t<Type>0</Type>\n"
+        f"\t\t\t<ReleaseDate>{escape(mod.release_date)}</ReleaseDate>\n"
+        "\t\t\t<URL></URL>\n"
+        "\t\t\t<Publisher>\n"
+        f"\t\t\t\t<en-us>{escape(current_user.username)}</en-us>\n"
+        "\t\t\t</Publisher>\n"
+        "\t\t\t<PrereqList>\n"
+        '\t\t\t\t<PrereqItem Name="dragonage_v1" Type="1"/>\n'
+        "\t\t\t</PrereqList>\n"
+        "\t\t</AddInItem>\n"
+        "\t</AddInsList>\n"
+        "</Manifest>\n"
+    )
+    return Response(
+        xml_text,
+        mimetype="application/xml",
+        headers={"Content-Disposition": 'attachment; filename="manifest.xml"'},
+    )
+
+
+@app.route("/api/tree/school", methods=["POST"])
+@login_required
+def api_add_tree_school() -> Response | tuple[Response, int]:
+    """Добавляет новую ветку (древо специализации/школы) в выбранный модуль пользователя."""
+    from sqlalchemy import func, select
+
+    from domain.ability_tree import invalidate_user_trees_cache
+    from infrastructure.models import UserAbilityModel
+
+    payload = request.get_json(silent=True) or {}
+    module_uid = str(payload.get("module_uid") or "campaign").strip() or "campaign"
+    class_key = str(payload.get("class_key") or "mage").strip()
+    if class_key not in CLASS_META:
+        class_key = "mage"
+
+    title = str(payload.get("title") or "").strip()
+    raw_code = str(payload.get("code") or "").strip().upper()
+    icon = str(payload.get("icon") or "ico_attack").strip() or "ico_attack"
+    description = str(payload.get("description") or "").strip()
+
+    if not title:
+        return jsonify({"error": "Укажите название ветки специализации"}), 400
+
+    class_prefix = str(CLASS_META[class_key]["prefix"])
+    clean_code = "".join(c if c.isalnum() or c == "_" else "_" for c in (raw_code or "CUSTOM_SPEC"))
+    clean_code = clean_code.strip("_") or "CUSTOM_SPEC"
+    if not clean_code.startswith(class_prefix):
+        clean_code = f"{class_prefix}{clean_code}"
+    if clean_code.endswith("_ROOT"):
+        clean_code = clean_code[:-5]
+
+    school_prefix = f"{clean_code}_"
+    root_label = f"{clean_code}_ROOT"
+
+    with SessionLocal() as session:
+        max_id = session.scalar(
+            select(func.max(UserAbilityModel.ability_id)).where(
+                UserAbilityModel.user_id == current_user.id
+            )
+        )
+        new_id = max(int(max_id or 900000) + 10, 900010)
+        root_ability = UserAbilityModel(
+            user_id=current_user.id,
+            module_uid=module_uid,
+            ability_id=new_id,
+            class_key=class_key,
+            school_prefix=school_prefix,
+            label=root_label,
+            name=title,
+            description=description,
+            prereq_level=1,
+            prereq_investment=0,
+            shape="root",
+            is_upgrade=False,
+            type_use=3,
+            icon=icon,
+            x=200.0,
+            y=65.0,
+            req_1=0,
+            req_2=0,
+            cost=0.0,
+            cooldown=0.0,
+            float_1=0.0,
+            float_2=0.0,
+            is_custom=True,
+            is_deleted=False,
+            raw_fields={"ID": new_id, "Label": root_label, "icon": icon, "type_use": 3},
+        )
+        session.add(root_ability)
+        session.commit()
+        session.refresh(root_ability)
+        node_dict = root_ability.to_node_dict()
+
+    invalidate_user_trees_cache(current_user.id)
+    return jsonify({"node": node_dict})
+
+
+@app.route("/api/tree/ability", methods=["POST"])
+@login_required
+def api_add_tree_ability() -> Response | tuple[Response, int]:
+    """Добавляет новую способность в выбранную школу и модуль пользователя."""
+    from sqlalchemy import func, select
+
+    from domain.ability_tree import invalidate_user_trees_cache
+    from infrastructure.models import UserAbilityModel
+
+    payload = request.get_json(silent=True) or {}
+    module_uid = str(payload.get("module_uid") or "campaign").strip() or "campaign"
+    class_key = str(payload.get("class_key") or "mage").strip()
+    if class_key not in CLASS_META:
+        class_key = "mage"
+    school_prefix = str(payload.get("school_prefix") or "").strip()
+    if not school_prefix:
+        return jsonify({"error": "Не указана ветка (school_prefix)"}), 400
+
+    name = str(payload.get("name") or "Новая способность").strip()
+    label = str(payload.get("label") or f"{school_prefix}NEW_ABILITY").strip().upper()
+    description = str(payload.get("description") or "").strip()
+    shape = str(payload.get("shape") or "active").strip()
+    if shape not in ("active", "passive", "modal", "upgrade", "root"):
+        shape = "active"
+    type_use_map = {"active": 1, "modal": 2, "passive": 3, "upgrade": 4, "root": 3}
+    type_use = type_use_map.get(shape, 1)
+
+    icon = str(payload.get("icon") or "ico_attack").strip() or "ico_attack"
+    x = float(payload.get("x", 200.0))
+    y = float(payload.get("y", 200.0))
+    req_1 = int(payload.get("req_1", 0))
+    req_2 = int(payload.get("req_2", 0))
+    cost = float(payload.get("cost", 20.0))
+    cooldown = float(payload.get("cooldown", 15.0))
+    float_1 = float(payload.get("float_1", 1.5))
+    float_2 = float(payload.get("float_2", 1.0))
+
+    raw_fields: dict[str, Any] = dict(payload.get("raw_fields") or {})
+    raw_fields.update(
+        {
+            "Label": label,
+            "icon": icon,
+            "type_use": type_use,
+            "Cost": cost,
+            "cooldown": cooldown,
+            "float_1": float_1,
+            "float_2": float_2,
+            "$AFE104A2": x,
+            "$B6FA35E3": y,
+            "$B2DE6B6B": req_1,
+            "$99F338A8": req_2,
+        }
+    )
+
+    with SessionLocal() as session:
+        max_id = session.scalar(
+            select(func.max(UserAbilityModel.ability_id)).where(
+                UserAbilityModel.user_id == current_user.id
+            )
+        )
+        new_id = max(int(max_id or 900000) + 10, 900010)
+        raw_fields["ID"] = new_id
+
+        ability = UserAbilityModel(
+            user_id=current_user.id,
+            module_uid=module_uid,
+            ability_id=new_id,
+            class_key=class_key,
+            school_prefix=school_prefix,
+            label=label,
+            name=name,
+            description=description,
+            prereq_level=int(payload.get("prereq_level", 1)),
+            prereq_investment=int(payload.get("prereq_investment", 0)),
+            shape=shape,
+            is_upgrade=(shape == "upgrade"),
+            type_use=type_use,
+            icon=icon,
+            x=x,
+            y=y,
+            req_1=req_1,
+            req_2=req_2,
+            cost=cost,
+            cooldown=cooldown,
+            float_1=float_1,
+            float_2=float_2,
+            is_custom=True,
+            is_deleted=False,
+            raw_fields=raw_fields,
+        )
+        session.add(ability)
+        session.commit()
+        session.refresh(ability)
+        node_dict = ability.to_node_dict()
+
+    invalidate_user_trees_cache(current_user.id)
+    return jsonify({"node": node_dict})
+
+
+@app.route("/api/tree/ability/<int:ability_id>", methods=["PUT", "DELETE"])
+@login_required
+def api_mutate_tree_ability(ability_id: int) -> Response | tuple[Response, int]:
+    """Редактирует (в т.ч. x/y и поля abi_base) или
+    удаляет способность локально для пользователя."""
+    from sqlalchemy import select
+
+    from domain.ability_tree import invalidate_user_trees_cache
+    from infrastructure.models import UserAbilityModel
+
+    payload = request.get_json(silent=True) or {}
+    module_uid = str(payload.get("module_uid") or request.args.get("module") or "campaign").strip()
+    if not module_uid:
+        module_uid = "campaign"
+
+    with SessionLocal() as session:
+        target = session.scalars(
+            select(UserAbilityModel).where(
+                UserAbilityModel.user_id == current_user.id,
+                UserAbilityModel.module_uid == module_uid,
+                UserAbilityModel.ability_id == ability_id,
+            )
+        ).first()
+
+        if target is None and module_uid != "campaign":
+            base_row = session.scalars(
+                select(UserAbilityModel).where(
+                    UserAbilityModel.user_id == current_user.id,
+                    UserAbilityModel.module_uid == "campaign",
+                    UserAbilityModel.ability_id == ability_id,
+                )
+            ).first()
+            if base_row is not None:
+                target = UserAbilityModel(
+                    user_id=current_user.id,
+                    module_uid=module_uid,
+                    ability_id=base_row.ability_id,
+                    class_key=base_row.class_key,
+                    school_prefix=base_row.school_prefix,
+                    label=base_row.label,
+                    name=base_row.name,
+                    description=base_row.description,
+                    prereq_level=base_row.prereq_level,
+                    prereq_investment=base_row.prereq_investment,
+                    shape=base_row.shape,
+                    is_upgrade=base_row.is_upgrade,
+                    type_use=base_row.type_use,
+                    icon=base_row.icon,
+                    x=base_row.x,
+                    y=base_row.y,
+                    req_1=base_row.req_1,
+                    req_2=base_row.req_2,
+                    cost=base_row.cost,
+                    cooldown=base_row.cooldown,
+                    float_1=base_row.float_1,
+                    float_2=base_row.float_2,
+                    is_custom=base_row.is_custom,
+                    is_deleted=False,
+                    upgraded_description=base_row.upgraded_description,
+                    upgraded_stats=dict(base_row.upgraded_stats or {}),
+                    base_stats=dict(base_row.base_stats or {}),
+                    raw_fields=dict(base_row.raw_fields or {}),
+                )
+                session.add(target)
+
+        if target is None:
+            return jsonify({"error": "Способность не найдена"}), 404
+
+        if request.method == "DELETE":
+            if target.is_custom and target.module_uid == module_uid:
+                session.delete(target)
+            else:
+                target.is_deleted = True
+            session.commit()
+            invalidate_user_trees_cache(current_user.id)
+            return jsonify({"deleted": True, "ability_id": ability_id})
+
+        for text_field in ("name", "label", "description", "icon", "shape"):
+            if text_field in payload and payload[text_field] is not None:
+                setattr(target, text_field, str(payload[text_field]).strip())
+
+        for int_field in ("prereq_level", "prereq_investment", "req_1", "req_2", "type_use"):
+            if int_field in payload and payload[int_field] is not None:
+                setattr(target, int_field, int(payload[int_field]))
+
+        for float_field in ("x", "y", "cost", "cooldown", "float_1", "float_2"):
+            if float_field in payload and payload[float_field] is not None:
+                setattr(target, float_field, float(payload[float_field]))
+
+        merged_raw = dict(target.raw_fields or {})
+        incoming_raw = payload.get("raw_fields")
+        if isinstance(incoming_raw, dict):
+            for rk, rv in incoming_raw.items():
+                merged_raw[str(rk)] = rv
+
+        merged_raw.update(
+            {
+                "Label": target.label,
+                "icon": target.icon,
+                "Cost": target.cost,
+                "cooldown": target.cooldown,
+                "float_1": target.float_1,
+                "float_2": target.float_2,
+                "$AFE104A2": target.x,
+                "$B6FA35E3": target.y,
+                "$B2DE6B6B": target.req_1,
+                "$99F338A8": target.req_2,
+            }
+        )
+        target.raw_fields = merged_raw
+
+        new_base_stats = dict(target.base_stats or {})
+        for k in ("cost", "cooldown", "float_1", "float_2"):
+            v = float(getattr(target, k))
+            if abs(v) > 1e-9:
+                new_base_stats[k] = round(v, 2)
+            else:
+                new_base_stats.pop(k, None)
+        for rk, rv in merged_raw.items():
+            if (rk.startswith("float_") or rk.startswith("int_")) and rv not in (None, ""):
+                try:
+                    num = float(rv)
+                    if abs(num) > 1e-9:
+                        new_base_stats[rk] = int(num) if rk.startswith("int_") else round(num, 2)
+                    else:
+                        new_base_stats.pop(rk, None)
+                except (TypeError, ValueError):
+                    pass
+        target.base_stats = new_base_stats
+        target.is_deleted = False
+
+        session.commit()
+        session.refresh(target)
+        node_dict = target.to_node_dict()
+
+    invalidate_user_trees_cache(current_user.id)
+    return jsonify({"node": node_dict})
 
 
 @app.route("/export/xls", methods=["POST"])
