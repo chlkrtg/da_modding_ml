@@ -612,6 +612,10 @@ def api_add_tree_school() -> Response | tuple[Response, int]:
 
     payload = request.get_json(silent=True) or {}
     module_uid = str(payload.get("module_uid") or "campaign").strip() or "campaign"
+
+    if module_uid.lower() == "campaign":
+        return jsonify({"error": "Базовую кампанию изменять нельзя — создайте новый модуль"}), 403
+
     class_key = str(payload.get("class_key") or "mage").strip()
     if class_key not in CLASS_META:
         class_key = "mage"
@@ -689,6 +693,10 @@ def api_add_tree_ability() -> Response | tuple[Response, int]:
 
     payload = request.get_json(silent=True) or {}
     module_uid = str(payload.get("module_uid") or "campaign").strip() or "campaign"
+
+    if module_uid.lower() == "campaign":
+        return jsonify({"error": "Базовую кампанию изменять нельзя — создайте новый модуль"}), 403
+
     class_key = str(payload.get("class_key") or "mage").strip()
     if class_key not in CLASS_META:
         class_key = "mage"
@@ -789,8 +797,8 @@ def api_mutate_tree_ability(ability_id: int) -> Response | tuple[Response, int]:
 
     payload = request.get_json(silent=True) or {}
     module_uid = str(payload.get("module_uid") or request.args.get("module") or "campaign").strip()
-    if not module_uid:
-        module_uid = "campaign"
+    if module_uid.lower() == "campaign":
+        return jsonify({"error": "Базовую кампанию изменять нельзя — создайте новый модуль"}), 403
 
     with SessionLocal() as session:
         target = session.scalars(
@@ -896,11 +904,13 @@ def api_mutate_tree_ability(ability_id: int) -> Response | tuple[Response, int]:
             else:
                 new_base_stats.pop(k, None)
         for rk, rv in merged_raw.items():
-            if (rk.startswith("float_") or rk.startswith("int_")) and rv not in (None, ""):
+            if rk.startswith(("float_", "int_", "passive_")) and rv not in (None, ""):
                 try:
                     num = float(rv)
                     if abs(num) > 1e-9:
-                        new_base_stats[rk] = int(num) if rk.startswith("int_") else round(num, 2)
+                        new_base_stats[rk] = (
+                            int(num) if rk.startswith(("int_", "passive_")) else round(num, 2)
+                        )
                     else:
                         new_base_stats.pop(rk, None)
                 except (TypeError, ValueError):

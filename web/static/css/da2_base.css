@@ -1,7 +1,7 @@
 /* Фирменная тема Dragon Age II: Obsidian, Parchment & Transitions */
 @font-face {
     font-family: "DA2Myriad";
-    src: url("../fonts/da2_myriad.ttf") format("truetype");
+    src: url("../fonts/myriadpro-regular.ttf") format("truetype");
     font-weight: normal;
     font-style: normal;
     font-display: swap;
@@ -156,7 +156,7 @@ body {
   color: #f2e8d5;
   padding: 0 2rem;
   font-family: inherit;
-  font-size: 0.95rem;
+  font-size: 1.2rem;
   font-weight: 600;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -210,10 +210,10 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 1.25rem;
+  font-size: 1.5rem;
   flex-wrap: wrap;
   justify-content: flex-end;
-  padding: 10px 22px;
+  padding: 20px 22px;
   background: url("../img/Notifications_I2B.png") center / 100% 100% no-repeat;
   border: none;
   box-shadow: none;
@@ -293,8 +293,10 @@ body {
 
 .da-gothic-select-inline {
   width: auto;
-  min-width: 210px;
-  padding: 4px 10px;
+  min-width: 260px;
+  padding: 6px 12px;
+  font-size: 0.96rem;
+  font-weight: 600;
 }
 
 .da-gothic-check {

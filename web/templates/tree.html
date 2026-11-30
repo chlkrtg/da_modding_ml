@@ -66,7 +66,7 @@
             <div style="display: flex; align-items: center; gap: 8px;">
                 <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt=""
                      style="height: 62px; filter: brightness(0) invert(0.88) sepia(0.3);">
-                <span class="da-title mb-0" style="font-size: 1.8rem; color: #f7d98c; letter-spacing: 0.14em;">
+                <span class="da-title mb-0" style="font-size: 2.2rem; color: #f7d98c; letter-spacing: 0.14em;">
                     Способности
                 </span>
             </div>
@@ -106,26 +106,25 @@
                 </button>
                 {% else %}
                 <button type="button" id="toggleManifestDrawerBtn" class="da-nav-btn py-1 px-2"
-                        style="font-size: 0.78rem;">
+                        style="font-size: 0.9rem;">
                     Паспорт модуля
                 </button>
                 <button type="button" id="downloadManifestBtn"
                         data-url="{{ url_for('api_download_manifest', uid=active_module.uid) }}"
-                        class="da-nav-btn py-1 px-2" style="font-size: 0.78rem;">
+                        class="da-nav-btn py-1 px-2" style="font-size: 0.9rem;">
                     manifest.xml
                 </button>
                 <button type="button" id="deleteModuleBtn"
                         data-uid="{{ active_module.uid }}"
-                        class="da-nav-btn py-1 px-2" style="font-size: 0.78rem; color: #f28b82;">
+                        class="da-nav-btn py-1 px-2" style="font-size: 0.9rem; color: #f28b82;">
                     Удалить модуль
                 </button>
-                {% endif %}
-
-                <button type="button" id="newModuleBtn" class="da-nav-btn py-1 px-2" style="font-size: 0.78rem;">
-                    + Новый модуль
-                </button>
-                <button type="button" id="addSchoolBtn" class="da-nav-btn py-1 px-2" style="font-size: 0.8rem;">
+                <button type="button" id="addSchoolBtn" class="da-nav-btn py-1 px-2" style="font-size: 0.9rem;">
                     + Древо специализации
+                </button>
+                {% endif %}
+                <button type="button" id="newModuleBtn" class="da-nav-btn py-1 px-2" style="font-size: 0.9rem;">
+                    + Новый модуль
                 </button>
             </div>
 
@@ -203,14 +202,16 @@
                      data-root-id="{{ school.root_id }}">
                     <div class="da-school-header d-flex justify-content-between align-items-center px-2">
                         <span class="da-school-title">{{ school.title }}</span>
+                        {% if not active_module.is_builtin %}
                         <button type="button"
                                 class="da-add-ability-btn add-ability-to-school-btn"
+                                style = "font-size: 1rem;"
                                 data-school="{{ school.school_prefix }}"
                                 data-root-id="{{ school.root_id }}"
                                 title="Добавить новую способность в эту ветку">
                             + Способность
                         </button>
-
+                        {% endif %}
                     </div>
 
                     <div class="da-branch-canvas">
@@ -249,24 +250,28 @@
          style="display: none; position: fixed; top: 40px; right: 24px; bottom: 18px; width: 900px; max-width: 52vw; flex-direction: column; align-items: stretch; z-index: 2800; pointer-events: auto;">
         <div id="inspectorToolbar"
              style="display: none; flex-shrink: 0; width: 100%; box-sizing: border-box; margin-bottom: 8px; gap: 6px; flex-wrap: nowrap; align-items: center; justify-content: space-between;">
+            {% if not active_module.is_builtin %}
             <button type="button" id="topEditBtn" class="da-nav-btn py-1 px-2"
-                    style="font-size: 0.76rem; white-space: nowrap;">Редактировать
+                    style="font-size: 0.9rem; white-space: nowrap;">Редактировать
             </button>
             <button type="button" id="topDeleteBtn" class="da-nav-btn py-1 px-2"
-                    style="font-size: 0.76rem; color: #f28b82; white-space: nowrap;">Удалить
+                    style="font-size: 0.9rem; color: #f28b82; white-space: nowrap;">Удалить
             </button>
+            {% endif %}
             <button type="button" id="topBalanceBtn" class="da-nav-btn py-1 px-2"
-                    style="font-size: 0.76rem; white-space: nowrap;">Оценить баланс
+                    style="font-size: 0.9rem; white-space: nowrap;">Оценить баланс
             </button>
-            <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; color: #e8dcc4; cursor: pointer; margin: 0; white-space: nowrap;">
+            {% if not active_module.is_builtin %}
+            <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 1.5rem; color: #e8dcc4; cursor: pointer; margin: 0; white-space: nowrap;">
                 <input type="checkbox" id="inspDragToggle">
                 <span>Перемещение X/Y</span>
             </label>
+            {% endif %}
         </div>
 
         <div class="da-tree-inspector is-hidden" id="treeInspector"
              style="width: 100%; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box; margin: 0;">
-            <div class="da-frame-title" style="flex-shrink: 0;">
+            <div class="da-frame-title" style="flex-shrink: 0; font-size: 1.25rem;">
                 <span id="inspectorHeaderTitle">Инспектор умения</span>
                 <span class="ms-2 small text-muted">{{ class_meta[class_key].title }} · {{ active_module.uid }}</span>
             </div>

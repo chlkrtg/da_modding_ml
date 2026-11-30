@@ -571,7 +571,7 @@ function renderStatsHtml(currentStats, baseStats, isUpgradedMode) {
             const changed = isUpgradedMode && (baseStats[k] === undefined || Number(baseStats[k]) !== Number(v));
             const label = STAT_LABELS[k] || k;
             return '<div class="da-stat-cell">' +
-                '<span class="da-stat-label">' + label + '</span>' +
+                '<span class="da-stat-label" style="font-size: 1.05rem;">' + label + '</span>' +
                 '<span class="da-stat-val' + (changed ? ' upgraded-highlight' : '') + '">' + formatStatValue(k, v) + '</span>' +
                 '</div>';
         }).join("") +
@@ -630,7 +630,7 @@ function openAbilityInspector(data) {
 
     const reqItems = [];
     if (data.prereq_level > 0) {
-        reqItems.push('<span class="da-req-pill" style="font-size: 1.05rem">Уровень: <strong>' + data.prereq_level + '</strong></span>');
+        reqItems.push('<span class="da-req-pill">Уровень: <strong>' + data.prereq_level + '</strong></span>');
     }
     if (data.prereq_investment > 0) {
         reqItems.push('<span class="da-req-pill">Вложено очков: <strong>' + data.prereq_investment + '</strong></span>');
@@ -854,14 +854,17 @@ function openAbilityEditor(data, pendingX, pendingY) {
         const typeUseMap = {active: 1, modal: 2, passive: 3, upgrade: 4, root: 3};
 
         const extraRaw = {};
-        for (let idx = 1; idx <= 10; idx++) {
-            extraRaw["passive_" + idx] = parseFloat(document.getElementById("edPassive" + idx).value) || 0;
-        }
         for (let idx = 1; idx <= 12; idx++) {
-            extraRaw["float_" + idx] = parseFloat(document.getElementById("edFloat" + idx).value) || 0;
+            const el = document.getElementById("edFloat" + idx);
+            extraRaw["float_" + idx] = el ? (parseFloat(el.value) || 0) : 0;
+        }
+        for (let idx = 1; idx <= 10; idx++) {
+            const el = document.getElementById("edPassive" + idx);
+            extraRaw["passive_" + idx] = el ? (parseInt(el.value, 10) || 0) : 0;
         }
         for (let idx = 1; idx <= 3; idx++) {
-            extraRaw["int_" + idx] = parseInt(document.getElementById("edInt" + idx).value, 10) || 0;
+            const el = document.getElementById("edInt" + idx);
+            extraRaw["int_" + idx] = el ? (parseInt(el.value, 10) || 0) : 0;
         }
 
         const body = {
@@ -876,13 +879,14 @@ function openAbilityEditor(data, pendingX, pendingY) {
             req_1: parseInt(document.getElementById("edReq1").value, 10) || 0,
             cost: parseFloat(document.getElementById("edCost").value) || 0,
             cooldown: parseFloat(document.getElementById("edCd").value) || 0,
-            float_1: parseFloat(document.getElementById("edF1").value) || 0,
-            float_2: parseFloat(document.getElementById("edF2").value) || 0,
+            float_1: extraRaw.float_1,
+            float_2: extraRaw.float_2,
             prereq_level: parseInt(document.getElementById("edLvl").value, 10) || 0,
             prereq_investment: parseInt(document.getElementById("edInv").value, 10) || 0,
             description: document.getElementById("edDesc").value,
             raw_fields: extraRaw
         };
+
         balanceResultBox.innerHTML = '<span class="text-da-muted">Сохранение в БД...</span>';
         const resp = await fetch("/api/tree/ability/" + data.id, {
             method: "PUT",
@@ -896,6 +900,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
         }
         window.location.reload();
     });
+
 }
 
 // Drag & Drop узлов
@@ -904,7 +909,7 @@ document.querySelectorAll(".da-node").forEach((nodeEl) => {
     let nodeMoved = false;
 
     nodeEl.addEventListener("mousedown", (e) => {
-        if (e.button !== 0 || !dragNodesToggle || !dragNodesToggle.checked) return;
+        if (e.button !== 0 || !inspDragToggle || !inspDragToggle.checked) return;
         e.stopPropagation();
         nodeDragging = true;
         nodeMoved = false;
@@ -944,7 +949,7 @@ document.querySelectorAll(".da-node").forEach((nodeEl) => {
         nodeEl.classList.add("selected");
         const data = NODES_BY_ID[nodeEl.dataset.nodeId];
         if (!data) return;
-        if (dragNodesToggle && dragNodesToggle.checked) {
+        if (inspDragToggle && inspDragToggle.checked) {
             openAbilityEditor(data);
         } else {
             openAbilityInspector(data);

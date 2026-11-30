@@ -62,7 +62,7 @@
   height: 44px;
   padding: 0 1.4rem;
   text-decoration: none;
-  font-size: 0.92rem;
+  font-size: 1.2rem;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -149,7 +149,7 @@
 
 .da-school-header {
     background: url("../img/conversation_I3D.png") center / 100% 100% no-repeat;
-    padding: 8px 14px;
+    padding: 10px 14px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -158,7 +158,7 @@
 }
 
 .da-school-title {
-  font-size: 1.5rem;
+  font-size: 2.0rem;
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -402,7 +402,7 @@
 }
 
 .da-req-pill {
-  font-size: 0.88rem;
+  font-size: 1.05rem;
   padding: 0.25rem 0.72rem;
   background: rgba(24, 17, 13, 0.85);
   border: 1px solid rgba(212, 175, 99, 0.38);
@@ -419,7 +419,7 @@
   margin-bottom: 0;
   cursor: pointer;
   user-select: none;
-  font-size: 0.9rem;
+  font-size: 1.05rem;
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--da-gold-bright);
@@ -458,7 +458,7 @@
 
 /* Свиток описания умения */
 .da-insp-desc {
-  font-size: 1.1rem;
+  font-size: 1.25rem;
   line-height: 1.56;
   color: #ede4d3;
   white-space: pre-line;
