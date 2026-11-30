@@ -1,4 +1,11 @@
 /* Фирменная тема Dragon Age II: Obsidian, Parchment & Transitions */
+@font-face {
+    font-family: "DA2Myriad";
+    src: url("../fonts/da2_myriad.ttf") format("truetype");
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
 
 :root {
   --da-bg-deep: #090707;
@@ -21,7 +28,7 @@ body {
     radial-gradient(circle at 85% 90%, rgba(110, 85, 41, 0.14) 0%, transparent 45%),
     linear-gradient(180deg, #16110e 0%, var(--da-bg-deep) 100%);
   color: var(--da-text);
-  font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  font-family: "DA2Myriad", "Segoe UI", sans-serif;
   min-height: 100vh;
 }
 
@@ -196,6 +203,243 @@ body {
   width: 200px;
   height: auto;
   filter: drop-shadow(0 0 24px rgba(212, 175, 99, 0.45));
+}
+
+/* === Готические панели модулей, паспорта manifest.xml и редактора способностей DA2 === */
+.da-module-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.75rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding: 10px 22px;
+  background: url("../img/Notifications_I2B.png") center / 100% 100% no-repeat;
+  border: none;
+  box-shadow: none;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.92));
+}
+
+.da-gothic-popover {
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: 500px;
+  max-width: 94vw;
+  margin-top: 6px;
+  padding: 2.8rem 3.4rem 3.1rem;
+  z-index: 3100;
+  pointer-events: auto;
+  background: url("../img/PurchaseConfirm_I58.png") no-repeat center center / 100% 100%;
+  border: none;
+  box-shadow: none;
+  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.96));
+  box-sizing: border-box;
+}
+
+.da-gothic-modal-box {
+  width: 500px;
+  max-width: 94vw;
+  padding: 2.8rem 3.4rem 3.1rem;
+  background: url("../img/PurchaseConfirm_I58.png") no-repeat center center / 100% 100%;
+  border: none;
+  box-shadow: none;
+  filter: drop-shadow(0 22px 48px rgba(0, 0, 0, 0.98));
+  box-sizing: border-box;
+}
+
+
+.da-gothic-popover-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(212, 175, 99, 0.35);
+}
+
+.da-gothic-label {
+  display: block;
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #cbbba3;
+  margin-bottom: 4px;
+}
+
+.da-gothic-input,
+.da-gothic-select,
+.da-gothic-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(10, 8, 6, 0.94);
+  color: #f5ebd6;
+  border: 1px solid rgba(150, 118, 58, 0.55);
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 0.85rem;
+  border-radius: 2px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.da-gothic-input:focus,
+.da-gothic-select:focus,
+.da-gothic-textarea:focus {
+  outline: none;
+  border-color: var(--da-gold-bright);
+  box-shadow: 0 0 10px rgba(242, 207, 133, 0.32);
+}
+
+.da-gothic-select-inline {
+  width: auto;
+  min-width: 210px;
+  padding: 4px 10px;
+}
+
+.da-gothic-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: #e8dcc4;
+  cursor: pointer;
+  margin: 0;
+  user-select: none;
+}
+
+.da-gothic-check input {
+  accent-color: var(--da-gold);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+/* Сетки полей внутри редактора способностей */
+.da-editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.da-editor-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.da-editor-grid-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+
+.da-editor-section-title {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--da-gold);
+  border-bottom: 1px solid rgba(212, 175, 99, 0.22);
+  padding-bottom: 3px;
+  margin-top: 2px;
+}
+
+/* === Стилизация числовых полей (убираем белые стрелочки) и скроллбаров в стиле DA2 === */
+.da-gothic-input[type="number"]::-webkit-inner-spin-button,
+.da-gothic-input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.da-gothic-input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+/* Тёмно-золотые скроллбары для редактора, текстовых полей и модальных окон */
+.da-gothic-textarea::-webkit-scrollbar,
+.da-gothic-popover::-webkit-scrollbar,
+#nodeInspectorContent::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.da-gothic-textarea::-webkit-scrollbar-track,
+.da-gothic-popover::-webkit-scrollbar-track,
+#nodeInspectorContent::-webkit-scrollbar-track {
+    background: rgba(10, 8, 6, 0.9);
+    border-radius: 3px;
+}
+
+.da-gothic-textarea::-webkit-scrollbar-thumb,
+.da-gothic-popover::-webkit-scrollbar-thumb,
+#nodeInspectorContent::-webkit-scrollbar-thumb {
+    background: rgba(201, 162, 77, 0.55);
+    border-radius: 3px;
+}
+
+.da-gothic-textarea::-webkit-scrollbar-thumb:hover,
+.da-gothic-popover::-webkit-scrollbar-thumb:hover,
+#nodeInspectorContent::-webkit-scrollbar-thumb:hover {
+    background: var(--da-gold-bright);
+}
+
+/* === Кастомные тёмно-золотые кнопки +/- для числовых полей === */
+.da-num-wrap {
+    display: flex;
+    align-items: stretch;
+    background: rgba(10, 8, 6, 0.94);
+    border: 1px solid rgba(150, 118, 58, 0.55);
+    border-radius: 2px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.da-num-wrap:focus-within {
+    border-color: var(--da-gold-bright);
+    box-shadow: 0 0 10px rgba(242, 207, 133, 0.32);
+}
+
+.da-num-wrap .da-gothic-input {
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    text-align: center;
+    padding: 5px 4px;
+    min-width: 0;
+}
+
+.da-num-btn {
+    width: 24px;
+    flex-shrink: 0;
+    background: rgba(28, 21, 14, 0.95);
+    border: none;
+    color: var(--da-gold);
+    font-weight: 700;
+    font-size: 0.95rem;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.da-num-btn:hover {
+    background: rgba(65, 48, 24, 0.95);
+    color: var(--da-gold-bright);
+}
+
+.da-num-btn:active {
+    background: rgba(95, 70, 32, 0.95);
+}
+
+.da-num-btn.minus {
+    border-right: 1px solid rgba(150, 118, 58, 0.35);
+}
+
+.da-num-btn.plus {
+    border-left: 1px solid rgba(150, 118, 58, 0.35);
 }
 
 @keyframes daPageFade {

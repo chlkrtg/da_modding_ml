@@ -505,6 +505,42 @@ def api_download_manifest(uid: str) -> Response | tuple[Response, int]:
     )
 
 
+@app.route("/api/modules/<uid>", methods=["DELETE"])
+@login_required
+def api_delete_module(uid: str) -> Response | tuple[Response, int]:
+    """Удаляет пользовательский модуль и все его способности из БД пользователя."""
+    from sqlalchemy import delete, select
+
+    from domain.ability_tree import invalidate_user_trees_cache
+    from infrastructure.models import ModModuleModel, UserAbilityModel
+
+    clean_uid = uid.strip()
+    if not clean_uid or clean_uid.lower() == "campaign":
+        return jsonify({"error": "Базовую кампанию удалить нельзя"}), 400
+
+    with SessionLocal() as session:
+        mod = session.scalars(
+            select(ModModuleModel).where(
+                ModModuleModel.user_id == current_user.id,
+                ModModuleModel.uid == clean_uid,
+            )
+        ).first()
+        if mod is None:
+            return jsonify({"error": "Модуль не найден"}), 404
+
+        session.execute(
+            delete(UserAbilityModel).where(
+                UserAbilityModel.user_id == current_user.id,
+                UserAbilityModel.module_uid == clean_uid,
+            )
+        )
+        session.delete(mod)
+        session.commit()
+
+    invalidate_user_trees_cache(current_user.id)
+    return jsonify({"deleted": True, "uid": clean_uid})
+
+
 @app.route("/api/tree/school", methods=["POST"])
 @login_required
 def api_add_tree_school() -> Response | tuple[Response, int]:

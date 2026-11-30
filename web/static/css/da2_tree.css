@@ -148,14 +148,17 @@
 }
 
 .da-school-header {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 0.35rem;
+    background: url("../img/conversation_I3D.png") center / 100% 100% no-repeat;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-align: center;
 }
 
 .da-school-title {
-  font-size: 1.05rem;
+  font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -280,12 +283,11 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 3.6rem 6.0rem 5.2rem;
+  padding: 4.6rem 6.0rem 5.2rem;
   background: url("../img/PurchaseConfirm_I58.png") no-repeat center center / 100% 100%;
   filter: drop-shadow(0 20px 44px rgba(0, 0, 0, 0.95));
   animation: daGothicReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-
 
 .da-tree-inspector::after {
   content: "";

@@ -1,12 +1,66 @@
 {% extends "base.html" %}
 
 {% block content %}
+<style>
+    #inspectorColumn {
+        z-index: 9999 !important;
+        pointer-events: auto !important;
+    }
+
+    #inspectorColumn * {
+        pointer-events: auto !important;
+    }
+
+    .da-add-ability-btn {
+        background: url("/static/img/Crafting_I33.png") center / 112% 120% no-repeat;
+        border: none;
+        color: #f7d98c;
+        font-family: inherit;
+        font-size: 0.74rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 5px 16px;
+        cursor: pointer;
+        text-shadow: 0 1px 3px #000;
+    }
+
+    .da-add-ability-btn:hover {
+        filter: brightness(1.18);
+    }
+</style>
 <div class="da-tree-stage">
     <div class="da-menu-light-rays"></div>
     <div class="da-blood-smear"></div>
 
+    <!-- Готическое модальное окно подтверждения и ввода (вместо системных confirm/prompt) -->
+    <div id="daGothicModal"
+         style="display: none; position: fixed; inset: 0; z-index: 10000; background: rgba(3, 2, 2, 0.82); align-items: center; justify-content: center; pointer-events: auto;">
+        <div class="da-gothic-modal-box">
+            <div style="position: relative; display: flex; justify-content: center; align-items: center; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(212, 175, 99, 0.35);">
+                <span id="daModalTitle" class="text-gold text-uppercase fw-bold small"
+                      style="letter-spacing: 0.08em; text-align: center;">
+                    Подтверждение
+                </span>
+                <button type="button" id="daModalCloseBtn"
+                        style="position: absolute; right: 0; background: none; border: none; color: #c9a24d; font-size: 1.1rem; cursor: pointer; line-height: 1;">
+                    ✕
+                </button>
+            </div>
+            <div id="daModalMessage"
+                 style="font-size: 0.92rem; color: #ede4d3; line-height: 1.5; margin-bottom: 14px;"></div>
+
+            <div id="daModalInputs"
+                 style="display: none; flex-direction: column; gap: 10px; margin-bottom: 16px;"></div>
+
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button type="button" id="daModalCancelBtn" class="da-nav-btn" style="flex: 1;">Отмена</button>
+                <button type="button" id="daModalOkBtn" class="da-nav-btn" style="flex: 1;">Подтвердить</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Верхняя панель -->
-    <div class="da-tree-topbar" style="z-index: 2500; align-items: flex-start;">
+    <div class="da-tree-topbar" style="z-index: 2500; align-items: flex-start; pointer-events: none;">
         <!-- Левая колонка: 1) Заголовок -> 2) Классы -> 3) Кнопки навигации -->
         <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: auto;">
             <div style="display: flex; align-items: center; gap: 8px;">
@@ -35,92 +89,83 @@
         <!-- Правая колонка: Панель модуля и окно метаданных manifest.xml -->
         <div id="rightModuleWrapper"
              style="margin-left: auto; position: relative; pointer-events: auto; z-index: 3000; display: flex; flex-direction: column; align-items: flex-end;">
-            <div id="moduleToolbarPanel"
-                 style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; padding: 6px 10px; background: rgba(16, 13, 10, 0.95); border: 1px solid rgba(201, 162, 77, 0.55); border-radius: 4px;">
-                <span class="text-gold small fw-bold text-uppercase" style="letter-spacing: 0.06em;">Модуль:</span>
-                <select id="moduleSelect"
-                        style="background: #1a1511; color: #f3e6c8; border: 1px solid #6b5327; padding: 3px 8px; font-size: 0.82rem; border-radius: 3px;">
+            <div id="moduleToolbarPanel" class="da-module-bar">
+                <span class="text-gold small fw-bold text-uppercase" style="letter-spacing: 0.08em;">Модуль:</span>
+                <select id="moduleSelect" class="da-gothic-select da-gothic-select-inline">
                     {% for mod in modules %}
-                    <option value="{{ mod.uid }}" {% if mod.uid== active_module.uid %}selected{% endif %}>
+                    <option value="{{ mod.uid }}" {% if mod.uid == active_module.uid %}selected{% endif %}>
                         {{ mod.title }} [{{ mod.uid }}]
                     </option>
                     {% endfor %}
                 </select>
 
                 <button type="button" id="toggleManifestDrawerBtn" class="da-nav-btn py-1 px-2"
-                        style="font-size: 0.78rem;">
+                        style="font-size: 0.8rem;">
                     Паспорт модуля
                 </button>
-                <button type="button" id="newModuleBtn" class="da-nav-btn py-1 px-2" style="font-size: 0.78rem;">
+                <button type="button" id="newModuleBtn" class="da-nav-btn py-1 px-2" style="font-size: 0.8rem;">
                     + Новый модуль
                 </button>
                 {% if not active_module.is_builtin %}
                 <button type="button" id="downloadManifestBtn"
                         data-url="{{ url_for('api_download_manifest', uid=active_module.uid) }}"
-                        class="da-nav-btn py-1 px-2" style="font-size: 0.78rem;">
+                        class="da-nav-btn py-1 px-2" style="font-size: 0.8rem;">
                     manifest.xml
                 </button>
+                <button type="button" id="deleteModuleBtn"
+                        data-uid="{{ active_module.uid }}"
+                        class="da-nav-btn py-1 px-2" style="font-size: 0.8rem; color: #f28b82;">
+                    Удалить модуль
+                </button>
                 {% endif %}
-                <button type="button" id="addSchoolBtn" class="da-nav-btn py-1 px-2" style="font-size: 0.78rem;">
+                <button type="button" id="addSchoolBtn" class="da-nav-btn py-1 px-2" style="font-size: 0.8rem;">
                     + Древо специализации
                 </button>
-
-                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.82rem; color: #e8dcc4; cursor: pointer; margin: 0;">
-                    <input type="checkbox" id="dragNodesToggle">
-                    <span>Двигать X и Y</span>
-                </label>
             </div>
 
-            <div id="manifestDrawer"
-                 style="display: none; position: absolute; top: 100%; right: 0; width: 420px; max-width: 90vw; margin-top: 6px; padding: 14px; z-index: 3100; pointer-events: auto; background: #14100c; border: 1px solid #c9a24d; box-shadow: 0 14px 36px rgba(0,0,0,0.98); box-sizing: border-box;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid rgba(201,162,77,0.3);">
-                    <span class="text-gold text-uppercase fw-bold small">Метаданные manifest.xml</span>
+            <div id="manifestDrawer" class="da-gothic-popover">
+                <div class="da-gothic-popover-header" style="position: relative; justify-content: center;">
+                    <span class="text-gold text-uppercase fw-bold small"
+                          style="letter-spacing: 0.08em; font-size: 1.25rem; text-align: center;">
+                        Метаданные manifest.xml
+                    </span>
                     <button type="button" id="closeManifestDrawerBtn"
-                            style="background: none; border: none; color: #c9a24d; font-size: 1.1rem; cursor: pointer; line-height: 1;">
+                            style="position: absolute; right: 0; background: none; border: none; color: #c9a24d; font-size: 1.1rem; cursor: pointer; line-height: 1;">
                         ✕
                     </button>
                 </div>
-
-                <div style="display: flex; flex-direction: column; gap: 8px; font-size: 0.82rem; color: #e8dcc4;">
+                <div class="da-editor-form">
                     <div>
-                        <div style="margin-bottom: 3px; color: #b8a88a;">UID модуля (напр.
-                            <code>warrior_usurper_spec</code>)
-                        </div>
-                        <input type="text" id="modUidInput"
-                               style="width: 100%; box-sizing: border-box; background: #0f0c09; color: #f3e6c8; border: 1px solid #5c4722; padding: 5px 8px;"
+                        <label class="da-gothic-label" style = "font-size: 0.9rem;">UID модуля (напр. <code>warrior_usurper_spec</code>)</label>
+                        <input type="text" id="modUidInput" class="da-gothic-input"
                                value="{{ '' if active_module.is_builtin else active_module.uid }}"
                                placeholder="warrior_usurper_spec">
                     </div>
                     <div>
-                        <div style="margin-bottom: 3px; color: #b8a88a;">Название модуля (Title)</div>
-                        <input type="text" id="modTitleInput"
-                               style="width: 100%; box-sizing: border-box; background: #0f0c09; color: #f3e6c8; border: 1px solid #5c4722; padding: 5px 8px;"
+                        <label class="da-gothic-label" style = "font-size: 0.9rem;">Название модуля (Title)</label>
+                        <input type="text" id="modTitleInput" class="da-gothic-input"
                                value="{{ '' if active_module.is_builtin else active_module.title }}"
                                placeholder="Специализация: Узурпатор">
                     </div>
                     <div>
-                        <div style="margin-bottom: 3px; color: #b8a88a;">Описание (Description)</div>
-                        <textarea id="modDescInput" rows="2"
-                                  style="width: 100%; box-sizing: border-box; background: #0f0c09; color: #f3e6c8; border: 1px solid #5c4722; padding: 5px 8px;"
+                        <label class="da-gothic-label" style = "font-size: 0.9rem;">Описание (Description)</label>
+                        <textarea id="modDescInput" rows="2" class="da-gothic-textarea"
                                   placeholder="Добавляет новое древо специализации...">{{ '' if active_module.is_builtin else active_module.description }}</textarea>
                     </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+                    <div class="da-editor-grid-3">
                         <div>
-                            <div style="margin-bottom: 3px; color: #b8a88a;">Версия</div>
-                            <input type="text" id="modVersionInput"
-                                   style="width: 100%; box-sizing: border-box; background: #0f0c09; color: #f3e6c8; border: 1px solid #5c4722; padding: 5px 8px;"
+                            <label class="da-gothic-label" style = "font-size: 0.9rem;">Версия</label>
+                            <input type="text" id="modVersionInput" class="da-gothic-input"
                                    value="{{ active_module.version or '1.0' }}">
                         </div>
                         <div>
-                            <div style="margin-bottom: 3px; color: #b8a88a;">Иконка</div>
-                            <input type="text" id="modImageInput"
-                                   style="width: 100%; box-sizing: border-box; background: #0f0c09; color: #f3e6c8; border: 1px solid #5c4722; padding: 5px 8px;"
+                            <label class="da-gothic-label" style = "font-size: 0.9rem;">Иконка</label>
+                            <input type="text" id="modImageInput" class="da-gothic-input"
                                    value="{{ active_module.image or '' }}" placeholder="spec_icon">
                         </div>
                         <div>
-                            <div style="margin-bottom: 3px; color: #b8a88a;">Дата релиза</div>
-                            <input type="text" id="modDateInput"
-                                   style="width: 100%; box-sizing: border-box; background: #0f0c09; color: #f3e6c8; border: 1px solid #5c4722; padding: 5px 8px;"
+                            <label class="da-gothic-label" style = "font-size: 0.9rem;">Дата релиза</label>
+                            <input type="text" id="modDateInput" class="da-gothic-input"
                                    value="{{ active_module.release_date or '' }}" placeholder="2026-11-30">
                         </div>
                     </div>
@@ -134,6 +179,8 @@
     <!-- Рабочая область дерева -->
     <div class="da-tree-workspace">
         <div class="da-schools-viewport" id="schoolsViewport"
+             data-csrf="{{ csrf_token() }}"
+             data-chat-url="{{ url_for('chat_page') }}"
              data-nodes="{{ nodes_map | tojson | forceescape }}"
              data-class-key="{{ class_key }}"
              data-module-uid="{{ active_module.uid }}">
@@ -143,12 +190,14 @@
                      data-root-id="{{ school.root_id }}">
                     <div class="da-school-header d-flex justify-content-between align-items-center px-2">
                         <span class="da-school-title">{{ school.title }}</span>
-                        <button type="button" class="da-nav-btn py-0 px-2 add-ability-to-school-btn"
+                        <button type="button"
+                                class="da-add-ability-btn add-ability-to-school-btn"
                                 data-school="{{ school.school_prefix }}"
                                 data-root-id="{{ school.root_id }}"
-                                style="font-size: 0.72rem;" title="Добавить новую способность в эту ветку">
+                                title="Добавить новую способность в эту ветку">
                             + Способность
                         </button>
+
                     </div>
 
                     <div class="da-branch-canvas">
@@ -181,727 +230,41 @@
                 {% endfor %}
             </div>
         </div>
+    </div>
+    <!-- Правая колонка: Кнопки без рамки сверху + фиксированное окно инспектора со скроллом -->
+    <div id="inspectorColumn"
+         style="display: none; position: fixed; top: 40px; right: 24px; bottom: 18px; width: 900px; max-width: 52vw; flex-direction: column; align-items: stretch; z-index: 2800; pointer-events: auto;">
+        <div id="inspectorToolbar"
+             style="display: none; flex-shrink: 0; width: 100%; box-sizing: border-box; margin-bottom: 8px; gap: 6px; flex-wrap: nowrap; align-items: center; justify-content: space-between;">
+            <button type="button" id="topEditBtn" class="da-nav-btn py-1 px-2"
+                    style="font-size: 0.76rem; white-space: nowrap;">Редактировать
+            </button>
+            <button type="button" id="topDeleteBtn" class="da-nav-btn py-1 px-2"
+                    style="font-size: 0.76rem; color: #f28b82; white-space: nowrap;">Удалить
+            </button>
+            <button type="button" id="topBalanceBtn" class="da-nav-btn py-1 px-2"
+                    style="font-size: 0.76rem; white-space: nowrap;">Оценить баланс
+            </button>
+            <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; color: #e8dcc4; cursor: pointer; margin: 0; white-space: nowrap;">
+                <input type="checkbox" id="inspDragToggle">
+                <span>Перемещение X/Y</span>
+            </label>
+        </div>
 
-        <!-- Инспектор -->
-        <div class="da-tree-inspector is-hidden" id="treeInspector">
+        <div class="da-tree-inspector is-hidden" id="treeInspector"
+             style="width: 100%; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box; margin: 0;">
             <div class="da-frame-title" style="flex-shrink: 0;">
                 <span id="inspectorHeaderTitle">Инспектор умения</span>
                 <span class="ms-2 small text-muted">{{ class_meta[class_key].title }} · {{ active_module.uid }}</span>
             </div>
-            <div id="nodeInspectorContent" class="p-2" style="flex: 1 1 auto; overflow-y: auto;"></div>
+            <div id="nodeInspectorContent" class="p-2"
+                 style="flex: 1 1 auto; min-height: 0; overflow-y: auto;"></div>
             <div id="balanceResultBox" class="p-2 small" style="flex-shrink: 0;"></div>
         </div>
-
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script>
-    const csrfToken = "{{ csrf_token() }}";
-    const treeStage = document.querySelector(".da-tree-stage");
-    const viewport = document.getElementById("schoolsViewport");
-    const schoolsGrid = document.getElementById("schoolsGrid");
-    const resetZoomBtn = document.getElementById("resetZoomBtn");
-    const inspectorContent = document.getElementById("nodeInspectorContent");
-    const balanceResultBox = document.getElementById("balanceResultBox");
-    const treeInspector = document.getElementById("treeInspector");
-    const inspectorHeaderTitle = document.getElementById("inspectorHeaderTitle");
-    const dragNodesToggle = document.getElementById("dragNodesToggle");
-
-    const ACTIVE_CLASS_KEY = viewport.dataset.classKey || "mage";
-    const ACTIVE_MODULE_UID = viewport.dataset.moduleUid || "campaign";
-    const NODES_BY_ID = JSON.parse(viewport.dataset.nodes || "{}");
-
-    // Инициализация позиций узлов
-    document.querySelectorAll(".da-node").forEach((el) => {
-        el.style.left = el.dataset.left + "%";
-        el.style.top = el.dataset.top + "%";
-        const img = el.querySelector("img");
-        if (img) {
-            img.addEventListener("error", () => {
-                if (img.src !== img.dataset.fallback) img.src = img.dataset.fallback;
-            });
-        }
-    });
-
-    // Элементы управления модулем
-    const moduleSelect = document.getElementById("moduleSelect");
-    const manifestDrawer = document.getElementById("manifestDrawer");
-    const toggleManifestDrawerBtn = document.getElementById("toggleManifestDrawerBtn");
-    const closeManifestDrawerBtn = document.getElementById("closeManifestDrawerBtn");
-    const newModuleBtn = document.getElementById("newModuleBtn");
-    const saveModuleBtn = document.getElementById("saveModuleBtn");
-    const manifestStatusMsg = document.getElementById("manifestStatusMsg");
-    const downloadManifestBtn = document.getElementById("downloadManifestBtn");
-    const addSchoolBtn = document.getElementById("addSchoolBtn");
-
-    function closeManifestDrawer() {
-        if (manifestDrawer) manifestDrawer.style.display = "none";
-    }
-
-    if (toggleManifestDrawerBtn && manifestDrawer) {
-        toggleManifestDrawerBtn.addEventListener("click", () => {
-            manifestDrawer.style.display = (manifestDrawer.style.display === "block") ? "none" : "block";
-        });
-    }
-    if (closeManifestDrawerBtn) {
-        closeManifestDrawerBtn.addEventListener("click", closeManifestDrawer);
-    }
-    if (newModuleBtn && manifestDrawer) {
-        newModuleBtn.addEventListener("click", () => {
-            document.getElementById("modUidInput").value = "";
-            document.getElementById("modTitleInput").value = "";
-            document.getElementById("modDescInput").value = "";
-            document.getElementById("modVersionInput").value = "1.0";
-            document.getElementById("modImageInput").value = "";
-            document.getElementById("modDateInput").value = "";
-            manifestStatusMsg.innerHTML = '<span style="color:#8ecae6;">Заполните поля нового модуля и нажмите «Сохранить модуль».</span>';
-            manifestDrawer.style.display = "block";
-        });
-    }
-    if (moduleSelect) {
-        moduleSelect.addEventListener("change", () => {
-            const url = new URL(window.location.href);
-            url.searchParams.set("module", moduleSelect.value);
-            window.location.href = url.toString();
-        });
-    }
-    if (downloadManifestBtn) {
-        downloadManifestBtn.addEventListener("click", async () => {
-            const resp = await fetch(downloadManifestBtn.dataset.url);
-            if (!resp.ok) return;
-            const blob = await resp.blob();
-            const link = document.createElement("a");
-            link.href = URL.createObjectURL(blob);
-            link.download = "manifest.xml";
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            URL.revokeObjectURL(link.href);
-        });
-    }
-    if (saveModuleBtn) {
-        saveModuleBtn.addEventListener("click", async () => {
-            const payload = {
-                uid: document.getElementById("modUidInput").value.trim(),
-                title: document.getElementById("modTitleInput").value.trim(),
-                description: document.getElementById("modDescInput").value.trim(),
-                version: document.getElementById("modVersionInput").value.trim() || "1.0",
-                image: document.getElementById("modImageInput").value.trim(),
-                release_date: document.getElementById("modDateInput").value.trim()
-            };
-            manifestStatusMsg.innerHTML = '<span class="text-da-muted">Сохранение модуля...</span>';
-            const resp = await fetch("/api/modules", {
-                method: "POST",
-                headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
-                body: JSON.stringify(payload)
-            });
-            const data = await resp.json();
-            if (!resp.ok) {
-                manifestStatusMsg.innerHTML = '<span class="text-danger">' + (data.error || "Ошибка сохранения") + '</span>';
-                return;
-            }
-            const url = new URL(window.location.href);
-            url.searchParams.set("module", data.module.uid);
-            window.location.href = url.toString();
-        });
-    }
-
-    if (addSchoolBtn) {
-        addSchoolBtn.addEventListener("click", async () => {
-            const title = prompt("Название новой специализации / школы:", "Узурпатор");
-            if (!title) return;
-            const code = prompt("Системный код ветки (напр. USURPER):", "USURPER") || "CUSTOM_SPEC";
-            const resp = await fetch("/api/tree/school", {
-                method: "POST",
-                headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
-                body: JSON.stringify({
-                    module_uid: ACTIVE_MODULE_UID,
-                    class_key: ACTIVE_CLASS_KEY,
-                    title: title,
-                    code: code
-                })
-            });
-            if (resp.ok) window.location.reload();
-        });
-    }
-
-    document.querySelectorAll(".add-ability-to-school-btn").forEach((btn) => {
-        btn.addEventListener("click", async (e) => {
-            e.stopPropagation();
-            const name = prompt("Название новой способности:", "Новая способность");
-            if (!name) return;
-            const resp = await fetch("/api/tree/ability", {
-                method: "POST",
-                headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
-                body: JSON.stringify({
-                    module_uid: ACTIVE_MODULE_UID,
-                    class_key: ACTIVE_CLASS_KEY,
-                    school_prefix: btn.dataset.school,
-                    name: name,
-                    x: 200,
-                    y: 240,
-                    req_1: parseInt(btn.dataset.rootId || "0", 10)
-                })
-            });
-            if (resp.ok) window.location.reload();
-        });
-    });
-
-    // Камера и зум
-    let scale = 0.68;
-    let panX = 20;
-    let panY = 10;
-    let isDragging = false;
-    let hasDragged = false;
-    let isLocked = false;
-    let startX = 0;
-    let startY = 0;
-
-    function applyTransform(animated) {
-        schoolsGrid.style.transition = animated
-            ? "transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)"
-            : "";
-        schoolsGrid.style.transform = "translate3d(" + panX + "px, " + panY + "px, 0) scale(" + scale + ")";
-        if (treeStage) {
-            const bgX = 50 - panX * 0.015;
-            const bgY = 50 - panY * 0.015;
-            treeStage.style.backgroundPosition = bgX + "% bottom, " + bgX + "% " + bgY + "%";
-        }
-    }
-
-    function resetCamera(animated) {
-        isLocked = false;
-        isDragging = false;
-        viewport.classList.remove("locked", "dragging");
-        schoolsGrid.classList.remove("locked-mode");
-        document.querySelectorAll(".da-school-card").forEach((c) => c.classList.remove("focused"));
-        resetZoomBtn.textContent = "Сбросить вид";
-
-        const rightWrap = document.getElementById("rightModuleWrapper");
-        if (rightWrap) rightWrap.style.display = "flex";
-        const modBar = document.getElementById("moduleToolbarPanel");
-        if (modBar) modBar.style.display = "flex";
-
-        if (treeInspector) treeInspector.classList.add("is-hidden");
-
-        const vpW = viewport.clientWidth;
-        const gridW = schoolsGrid.offsetWidth || 1520;
-        scale = Math.min(0.85, Math.max(0.52, (vpW - 40) / gridW));
-        panX = Math.max(10, (vpW - gridW * scale) / 2);
-        panY = 10;
-        applyTransform(Boolean(animated));
-    }
-
-    function focusOnSchool(card) {
-        closeManifestDrawer();
-        isLocked = true;
-        isDragging = false;
-        viewport.classList.add("locked");
-        viewport.classList.remove("dragging");
-        schoolsGrid.classList.add("locked-mode");
-        document.querySelectorAll(".da-school-card").forEach((c) => c.classList.remove("focused"));
-        card.classList.add("focused");
-        resetZoomBtn.textContent = "← Назад";
-
-        if (treeInspector) treeInspector.classList.remove("is-hidden");
-        if (inspectorHeaderTitle) inspectorHeaderTitle.textContent = "Инспектор умения";
-
-        balanceResultBox.innerHTML = "";
-        inspectorContent.innerHTML =
-            '<div class="text-da-muted small">' +
-            'Нажмите на любой узел способности в выбранной ветке, чтобы изучить его характеристики или открыть редактор.' +
-            '</div>';
-
-        closeManifestDrawer();
-        const rightWrap = document.getElementById("rightModuleWrapper");
-        if (rightWrap) rightWrap.style.display = "none";
-
-        const vpW = viewport.clientWidth;
-        const vpH = viewport.clientHeight;
-        const cardW = card.offsetWidth || 460;
-        const cardH = card.offsetHeight || 450;
-
-        const targetScale = Math.min(1.45, Math.max(1.05, (vpH * 0.82) / cardH));
-        scale = targetScale;
-        panX = vpW / 2 - (card.offsetLeft + cardW / 2) * targetScale;
-        panY = vpH / 2 - (card.offsetTop + cardH / 2) * targetScale;
-        applyTransform(true);
-    }
-
-    resetCamera(false);
-    window.addEventListener("resize", () => {
-        if (!isLocked) resetCamera(false);
-    });
-    resetZoomBtn.addEventListener("click", () => resetCamera(true));
-    document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") {
-            closeManifestDrawer();
-            resetCamera(true);
-        }
-    });
-    viewport.addEventListener("mousedown", (e) => {
-        if (isLocked || e.button !== 0) return;
-        isDragging = true;
-        hasDragged = false;
-        startX = e.clientX - panX;
-        startY = e.clientY - panY;
-        viewport.classList.add("dragging");
-    });
-    window.addEventListener("mousemove", (e) => {
-        if (isLocked || !isDragging) return;
-        const dx = (e.clientX - startX) - panX;
-        const dy = (e.clientY - startY) - panY;
-        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) hasDragged = true;
-        panX = e.clientX - startX;
-        panY = e.clientY - startY;
-        applyTransform(false);
-    });
-    window.addEventListener("mouseup", () => {
-        isDragging = false;
-        viewport.classList.remove("dragging");
-    });
-    viewport.addEventListener("wheel", (e) => {
-        e.preventDefault();
-        if (isLocked) return;
-        const rect = viewport.getBoundingClientRect();
-        const mouseX = e.clientX - rect.left;
-        const mouseY = e.clientY - rect.top;
-        const zoomFactor = e.deltaY < 0 ? 1.12 : 0.89;
-        const nextScale = Math.min(1.6, Math.max(0.45, scale * zoomFactor));
-        panX = mouseX - (mouseX - panX) * (nextScale / scale);
-        panY = mouseY - (mouseY - panY) * (nextScale / scale);
-        scale = nextScale;
-        applyTransform(false);
-    }, {passive: false});
-    document.querySelectorAll(".da-school-card").forEach((card) => {
-        card.addEventListener("click", () => {
-            if (hasDragged || isLocked) return;
-            focusOnSchool(card);
-        });
-    });
-
-    // Логика инспектора и редактора
-    const STAT_LABELS = {
-        cost: "Стоимость",
-        cooldown: "Перезарядка",
-        float_1: "Урон (float_1)",
-        float_2: "Сила (float_2)",
-        float_3: "Длительность (float_3)",
-        float_4: "Интервал (float_4)",
-        float_5: "Модификатор (float_5)",
-        float_6: "Параметр float_6",
-        float_7: "Параметр float_7",
-        float_8: "Параметр float_8",
-        float_9: "Параметр float_9",
-        float_10: "Параметр float_10",
-        float_11: "Параметр float_11",
-        float_12: "Параметр float_12",
-        int_1: "Параметр int_1",
-        int_2: "Параметр int_2",
-        int_3: "Параметр int_3"
-    };
-    const STAT_ORDER = Object.keys(STAT_LABELS);
-
-    function formatStatValue(key, val) {
-        if (key === "cooldown") return val + " с";
-        if (key === "float_1" || key === "float_2") return val + "x";
-        return String(val);
-    }
-
-    function buildBaseStats(d) {
-        if (d.base_stats && Object.keys(d.base_stats).length > 0) return d.base_stats;
-        const fallback = {};
-        STAT_ORDER.forEach((k) => {
-            if (d[k] !== undefined && Number(d[k]) !== 0) fallback[k] = d[k];
-        });
-        return fallback;
-    }
-
-    function renderStatsHtml(currentStats, baseStats, isUpgradedMode) {
-        const entries = STAT_ORDER
-            .filter((k) => currentStats[k] !== undefined && Number(currentStats[k]) !== 0)
-            .map((k) => [k, currentStats[k]]);
-
-        if (!entries.length) return "";
-        return '<div class="da-insp-stats-grid">' +
-            entries.map(([k, v]) => {
-                const changed = isUpgradedMode && (baseStats[k] === undefined || Number(baseStats[k]) !== Number(v));
-                const label = STAT_LABELS[k] || k;
-                return '<div class="da-stat-cell">' +
-                    '<span class="da-stat-label">' + label + '</span>' +
-                    '<span class="da-stat-val' + (changed ? ' upgraded-highlight' : '') + '">' + formatStatValue(k, v) + '</span>' +
-                    '</div>';
-            }).join("") +
-            '</div>';
-    }
-
-    function renderDescriptionHtml(rawDesc) {
-        if (!rawDesc) return "";
-        let html = String(rawDesc)
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;");
-
-        html = html.replace(
-            /\[\[ICON:(ico_[a-z0-9_]+)\]\]/gi,
-            '<img src="/static/img/$1.png" class="da-status-inline-icon" onerror="this.style.display=\'none\'" alt="">'
-        );
-
-        const wordIcons = [
-            {re: /(^|[\s(])(ОШЕЛОМЛ[ЕЁ]Н+[А-ЯЁ]*)/g, icon: "ico_stagger"},
-            {re: /(^|[\s(])(ХРУПК[А-ЯЁ]*)/g, icon: "ico_brittle"},
-            {re: /(^|[\s(])(ДЕЗОРИЕНТИРОВАН+[А-ЯЁ]*)/g, icon: "ico_disorient"}
-        ];
-        wordIcons.forEach(({re, icon}) => {
-            html = html.replace(
-                re,
-                '$1<img src="/static/img/' + icon + '.png" class="da-status-inline-icon" onerror="this.style.display=\'none\'" alt=""><strong>$2</strong>'
-            );
-        });
-        return html;
-    }
-
-    function escAttr(val) {
-        return String(val ?? "")
-            .replace(/&/g, "&amp;")
-            .replace(/"/g, "&quot;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;");
-    }
-
-    function setNodePosition(nodeEl, x, y) {
-        if (!nodeEl) return;
-        nodeEl.style.left = ((x + 60) / 520 * 100).toFixed(2) + "%";
-        nodeEl.style.top = (y / 600 * 100).toFixed(2) + "%";
-    }
-
-    function openAbilityInspector(data) {
-        if (treeInspector) treeInspector.classList.remove("is-hidden");
-        if (inspectorHeaderTitle) inspectorHeaderTitle.textContent = "Инспектор умения";
-        balanceResultBox.innerHTML = "";
-
-        const baseStats = buildBaseStats(data);
-        const upStats = data.upgraded_stats || {};
-
-        const reqItems = [];
-        if (data.prereq_level > 0) {
-            reqItems.push('<span class="da-req-pill">Уровень: <strong>' + data.prereq_level + '</strong></span>');
-        }
-        if (data.prereq_investment > 0) {
-            reqItems.push('<span class="da-req-pill">Вложено очков: <strong>' + data.prereq_investment + '</strong></span>');
-        }
-
-        const hasUpgrades = Boolean(data.has_upgrades || (upStats && Object.keys(upStats).length > 0));
-        const upgradeToggleHtml = hasUpgrades
-            ? '<label class="da-upgrade-toggle">' +
-            '<input type="checkbox" id="withUpgradesCheck">' +
-            '<span>С учётом улучшений</span>' +
-            '</label>'
-            : "";
-
-        const metaRowHtml = (reqItems.length || upgradeToggleHtml)
-            ? '<div class="da-insp-reqs">' +
-            (reqItems.length ? '<div class="da-insp-req-pills">' + reqItems.join("") + '</div>' : '<div></div>') +
-            upgradeToggleHtml +
-            '</div>'
-            : "";
-
-        const descHtml = data.description
-            ? '<div id="abilityDescBox" class="da-insp-desc">' + renderDescriptionHtml(data.description) + '</div>'
-            : "";
-
-        inspectorContent.innerHTML =
-            '<div class="da-insp-header">' +
-            '<div class="da-insp-icon-wrap shape-' + data.shape + '">' +
-            '<img src="/static/img/' + data.icon + '.png" onerror="this.src=\'/static/img/ico_attack.png\'" alt="">' +
-            '</div>' +
-            '<div>' +
-            '<div class="da-insp-title">' + escAttr(data.name) + '</div>' +
-            '<div class="da-insp-code">' + escAttr(data.label) + ' · ID ' + data.id + '</div>' +
-            '</div>' +
-            '</div>' +
-            metaRowHtml +
-            descHtml +
-            '<div id="inspStatsContainer">' + renderStatsHtml(baseStats, baseStats, false) + '</div>' +
-            '<div class="d-flex gap-2 mt-2">' +
-            '<button type="button" id="editAbilityBtn" class="da-nav-btn flex-grow-1">Редактировать</button>' +
-            '<button type="button" id="evalNodeBalanceBtn" class="da-nav-btn flex-grow-1">Баланс (ML)</button>' +
-            '</div>';
-
-        const upCheck = document.getElementById("withUpgradesCheck");
-        if (upCheck) {
-            upCheck.addEventListener("change", () => {
-                const descBox = document.getElementById("abilityDescBox");
-                const statsBox = document.getElementById("inspStatsContainer");
-                if (upCheck.checked) {
-                    if (descBox) descBox.innerHTML = renderDescriptionHtml(data.upgraded_description || data.description);
-                    if (statsBox) statsBox.innerHTML = renderStatsHtml(upStats, baseStats, true);
-                } else {
-                    if (descBox) descBox.innerHTML = renderDescriptionHtml(data.description);
-                    if (statsBox) statsBox.innerHTML = renderStatsHtml(baseStats, baseStats, false);
-                }
-            });
-        }
-
-        document.getElementById("editAbilityBtn").addEventListener("click", () => {
-            openAbilityEditor(data);
-        });
-
-        document.getElementById("evalNodeBalanceBtn").addEventListener("click", async () => {
-            const activeStats = (upCheck && upCheck.checked) ? upStats : baseStats;
-            const statsSummary = Object.entries(activeStats).map(([k, v]) => k + " " + v).join(", ");
-            balanceResultBox.innerHTML = '<span class="text-da-muted">Запрос к локальной модели...</span>';
-            const resp = await fetch("{{ url_for('chat_page') }}", {
-                method: "POST",
-                headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
-                body: JSON.stringify({message: data.label + ": " + statsSummary})
-            });
-            const res = await resp.json();
-            if (!resp.ok) {
-                balanceResultBox.innerHTML = '<span class="text-danger">' + (res.error || "Ошибка оценки") + '</span>';
-                return;
-            }
-            const p = res.prediction;
-            balanceResultBox.innerHTML =
-                '<div class="text-gold text-uppercase fw-bold mb-1">Вердикт локальной модели:</div>' +
-                '<div>Баланс: <span class="text-gold text-uppercase fw-bold">' + p.balance_verdict + '</span></div>' +
-                '<div>Соответствие лору: <strong>' + (p.lore_score * 100).toFixed(1) + '%</strong></div>';
-        });
-    }
-
-    function openAbilityEditor(data, pendingX, pendingY) {
-        if (treeInspector) treeInspector.classList.remove("is-hidden");
-        if (inspectorHeaderTitle) inspectorHeaderTitle.textContent = "Редактор (abi_base)";
-        balanceResultBox.innerHTML = "";
-
-        const origX = data.x;
-        const origY = data.y;
-        const curX = pendingX !== undefined ? pendingX : origX;
-        const curY = pendingY !== undefined ? pendingY : origY;
-
-        const base = data.base_stats || {};
-        const raw = data.raw_fields || {};
-        const pickStat = (k) => (base[k] !== undefined ? base[k] : (raw[k] !== undefined ? raw[k] : 0));
-
-        const f3 = pickStat("float_3");
-        const f4 = pickStat("float_4");
-        const f5 = pickStat("float_5");
-        const f6 = pickStat("float_6");
-        const i1 = pickStat("int_1");
-        const i2 = pickStat("int_2");
-        const i3 = pickStat("int_3");
-        const p1 = pickStat("passive_1");
-        const p2 = pickStat("passive_2");
-        const p3 = pickStat("passive_3");
-
-        // Исправленная генерация HTML для редактора
-        inspectorContent.innerHTML = [
-            '<div class="small">',
-            '<div class="mb-2"><label class="form-label text-da-muted mb-1">Название (string_name)</label>',
-            '<input type="text" id="edName" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + escAttr(data.name) + '"></div>',
-            '<div class="mb-2"><label class="form-label text-da-muted mb-1">Системный Label</label>',
-            '<input type="text" id="edLabel" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + escAttr(data.label) + '"></div>',
-
-            '<div class="mb-2"><label class="form-label text-da-muted mb-1">Иконка</label>',
-            '<input type="text" id="edIcon" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + escAttr(data.icon) + '"></div>',
-
-            '<div class="mb-2"><label class="form-label text-da-muted mb-1">Форма (type_use)</label>',
-            '<select id="edShape" class="form-select form-select-sm bg-dark text-light border-secondary">',
-            '<option value="active"' + (data.shape === "active" ? " selected" : "") + '>Ромб (активная)</option>',
-            '<option value="passive"' + (data.shape === "passive" ? " selected" : "") + '>Круг (пассивная)</option>',
-            '<option value="modal"' + (data.shape === "modal" ? " selected" : "") + '>Многоугольник (модальная)</option>',
-            '<option value="upgrade"' + (data.shape === "upgrade" ? " selected" : "") + '>Улучшение</option>',
-            '<option value="root"' + (data.shape === "root" ? " selected" : "") + '>Корень школы</option>',
-            '</select></div>',
-
-            '<div class="row g-2 mb-2">',
-            '<div class="col-6"><label class="form-label text-da-muted mb-1">X</label>',
-            '<input type="number" id="edX" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + curX + '"></div>',
-            '<div class="col-6"><label class="form-label text-da-muted mb-1">Y</label>',
-            '<input type="number" id="edY" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + curY + '"></div>',
-            '</div>',
-
-            '<div class="mb-2"><label class="form-label text-da-muted mb-1">Треб. ID (req_1)</label>',
-            '<input type="number" id="edReq1" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + (data.req_1 || 0) + '"></div>',
-
-            '<div class="row g-2 mb-2">',
-            '<div class="col-6"><label class="form-label text-da-muted mb-1">Cost</label>',
-            '<input type="number" step="0.1" id="edCost" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + pickStat("cost") + '"></div>',
-            '<div class="col-6"><label class="form-label text-da-muted mb-1">Cooldown (сек)</label>',
-            '<input type="number" step="0.1" id="edCd" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + pickStat("cooldown") + '"></div>',
-            '</div>',
-
-            '<div class="row g-2 mb-2">',
-            '<div class="col-4"><label class="form-label text-da-muted mb-1">float_1</label>',
-            '<input type="number" step="0.1" id="edF1" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + pickStat("float_1") + '"></div>',
-            '<div class="col-4"><label class="form-label text-da-muted mb-1">float_2</label>',
-            '<input type="number" step="0.1" id="edF2" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + pickStat("float_2") + '"></div>',
-            '<div class="col-4"><label class="form-label text-da-muted mb-1">float_3</label>',
-            '<input type="number" step="0.1" id="edF3" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + f3 + '"></div>',
-            '</div>',
-
-            '<div class="row g-2 mb-2">',
-            '<div class="col-4"><label class="form-label text-da-muted mb-1">float_4</label>',
-            '<input type="number" step="0.1" id="edF4" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + f4 + '"></div>',
-            '<div class="col-4"><label class="form-label text-da-muted mb-1">float_5</label>',
-            '<input type="number" step="0.1" id="edF5" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + f5 + '"></div>',
-            '<div class="col-4"><label class="form-label text-da-muted mb-1">float_6</label>',
-            '<input type="number" step="0.1" id="edF6" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + f6 + '"></div>',
-            '</div>',
-
-            '<div class="row g-2 mb-2">',
-            '<div class="col-4"><label class="form-label text-da-muted mb-1">int_1</label>',
-            '<input type="number" id="edI1" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + i1 + '"></div>',
-            '<div class="col-4"><label class="form-label text-da-muted mb-1">int_2</label>',
-            '<input type="number" id="edI2" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + i2 + '"></div>',
-            '<div class="col-4"><label class="form-label text-da-muted mb-1">int_3</label>',
-            '<input type="number" id="edI3" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + i3 + '"></div>',
-            '</div>',
-
-            '<div class="row g-2 mb-2">',
-            '<div class="col-4"><label class="form-label text-da-muted mb-1">passive_1</label>',
-            '<input type="number" id="edP1" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + p1 + '"></div>',
-            '<div class="col-4"><label class="form-label text-da-muted mb-1">passive_2</label>',
-            '<input type="number" id="edP2" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + p2 + '"></div>',
-            '<div class="col-4"><label class="form-label text-da-muted mb-1">passive_3</label>',
-            '<input type="number" id="edP3" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + p3 + '"></div>',
-            '</div>',
-
-            '<div class="row g-2 mb-2">',
-            '<div class="col-6"><label class="form-label text-da-muted mb-1">Уровень</label>',
-            '<input type="number" id="edLvl" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + (data.prereq_level || 0) + '"></div>',
-            '<div class="col-6"><label class="form-label text-da-muted mb-1">Очки</label>',
-            '<input type="number" id="edInv" class="form-control form-control-sm bg-dark text-light border-secondary" value="' + (data.prereq_investment || 0) + '"></div>',
-            '</div>',
-
-            '<div class="mb-2"><label class="form-label text-da-muted mb-1">Описание</label>',
-            '<textarea id="edDesc" rows="3" class="form-control form-control-sm bg-dark text-light border-secondary">' + escAttr(data.description) + '</textarea></div>',
-
-            '<div class="d-flex gap-2 mt-3">',
-            '<button type="button" id="saveAbilityBtn" class="da-nav-btn flex-grow-1">Сохранить в БД</button>',
-            '<button type="button" id="cancelEditBtn" class="da-nav-btn flex-grow-1">Отмена</button>',
-            '</div>',
-            '</div>'
-        ].join("");
-
-        const nodeEl = document.querySelector('.da-node[data-node-id="' + data.id + '"]');
-        const edXInput = document.getElementById("edX");
-        const edYInput = document.getElementById("edY");
-
-        const syncPreview = () => {
-            setNodePosition(nodeEl, parseFloat(edXInput.value) || 0, parseFloat(edYInput.value) || 0);
-        };
-
-        edXInput.addEventListener("input", syncPreview);
-        edYInput.addEventListener("input", syncPreview);
-
-        document.getElementById("cancelEditBtn").addEventListener("click", () => {
-            setNodePosition(nodeEl, origX, origY);
-            openAbilityInspector(data);
-        });
-
-        document.getElementById("saveAbilityBtn").addEventListener("click", async () => {
-            const shapeVal = document.getElementById("edShape").value;
-            const typeUseMap = {active: 1, modal: 2, passive: 3, upgrade: 4, root: 3};
-            const body = {
-                module_uid: ACTIVE_MODULE_UID,
-                name: document.getElementById("edName").value.trim(),
-                label: document.getElementById("edLabel").value.trim().toUpperCase(),
-                icon: document.getElementById("edIcon").value.trim() || "ico_attack",
-                shape: shapeVal,
-                type_use: typeUseMap[shapeVal] || 1,
-                x: parseFloat(edXInput.value) || 0,
-                y: parseFloat(edYInput.value) || 0,
-                req_1: parseInt(document.getElementById("edReq1").value, 10) || 0,
-                cost: parseFloat(document.getElementById("edCost").value) || 0,
-                cooldown: parseFloat(document.getElementById("edCd").value) || 0,
-                float_1: parseFloat(document.getElementById("edF1").value) || 0,
-                float_2: parseFloat(document.getElementById("edF2").value) || 0,
-                prereq_level: parseInt(document.getElementById("edLvl").value, 10) || 0,
-                prereq_investment: parseInt(document.getElementById("edInv").value, 10) || 0,
-                description: document.getElementById("edDesc").value,
-                raw_fields: {
-                    float_3: parseFloat(document.getElementById("edF3").value) || 0,
-                    float_4: parseFloat(document.getElementById("edF4").value) || 0,
-                    float_5: parseFloat(document.getElementById("edF5").value) || 0,
-                    float_6: parseFloat(document.getElementById("edF6").value) || 0,
-                    int_1: parseInt(document.getElementById("edI1").value, 10) || 0,
-                    int_2: parseInt(document.getElementById("edI2").value, 10) || 0,
-                    int_3: parseInt(document.getElementById("edI3").value, 10) || 0,
-                    passive_1: parseInt(document.getElementById("edP1").value, 10) || 0,
-                    passive_2: parseInt(document.getElementById("edP2").value, 10) || 0,
-                    passive_3: parseInt(document.getElementById("edP3").value, 10) || 0
-                }
-            };
-            balanceResultBox.innerHTML = '<span class="text-da-muted">Сохранение в БД...</span>';
-            const resp = await fetch("/api/tree/ability/" + data.id, {
-                method: "PUT",
-                headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
-                body: JSON.stringify(body)
-            });
-            const res = await resp.json();
-            if (!resp.ok) {
-                balanceResultBox.innerHTML = '<span class="text-danger">' + (res.error || "Ошибка") + '</span>';
-                return;
-            }
-            window.location.reload();
-        });
-    }
-
-    // Drag & Drop узлов
-    document.querySelectorAll(".da-node").forEach((nodeEl) => {
-        let nodeDragging = false;
-        let nodeMoved = false;
-
-        nodeEl.addEventListener("mousedown", (e) => {
-            if (e.button !== 0 || !dragNodesToggle || !dragNodesToggle.checked) return;
-            e.stopPropagation();
-            nodeDragging = true;
-            nodeMoved = false;
-        });
-
-        window.addEventListener("mousemove", (e) => {
-            if (!nodeDragging) return;
-            nodeMoved = true;
-            const canvas = nodeEl.closest(".da-branch-canvas");
-            if (!canvas) return;
-            const rect = canvas.getBoundingClientRect();
-            const gameX = Math.round(((e.clientX - rect.left) / rect.width) * 520 - 60);
-            const gameY = Math.round(((e.clientY - rect.top) / rect.height) * 600);
-            setNodePosition(nodeEl, gameX, gameY);
-            nodeEl.dataset.dragX = String(gameX);
-            nodeEl.dataset.dragY = String(gameY);
-        });
-
-        window.addEventListener("mouseup", () => {
-            if (!nodeDragging) return;
-            nodeDragging = false;
-            if (!nodeMoved) return;
-            const nodeId = nodeEl.dataset.nodeId;
-            const data = NODES_BY_ID[nodeId];
-            if (!data) return;
-            const newX = Number(nodeEl.dataset.dragX ?? data.x);
-            const newY = Number(nodeEl.dataset.dragY ?? data.y);
-            openAbilityEditor(data, newX, newY);
-        });
-
-        nodeEl.addEventListener("click", (e) => {
-            if (hasDragged || nodeMoved) return;
-            const parentCard = nodeEl.closest(".da-school-card");
-            if (!isLocked && parentCard) focusOnSchool(parentCard);
-            e.stopPropagation();
-            document.querySelectorAll(".da-node").forEach((n) => n.classList.remove("selected"));
-            nodeEl.classList.add("selected");
-            const data = NODES_BY_ID[nodeEl.dataset.nodeId];
-            if (!data) return;
-            if (dragNodesToggle && dragNodesToggle.checked) {
-                openAbilityEditor(data);
-            } else {
-                openAbilityInspector(data);
-            }
-        });
-    });
-</script>
+<script src="{{ url_for('static', filename='js/tree.js') }}"></script>
 {% endblock %}
