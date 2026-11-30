@@ -511,29 +511,31 @@ class AppService:
     @staticmethod
     def build_tlk_template(clean_description: str, features: dict[str, Any]) -> str:
         """Формирует каноническое описание DA2:
-        очищенный художественный текст + блок статов снизу."""
-        lore_text = clean_description.strip()
+        художественный текст от LLM (или fallback) + блок статов снизу."""
+        custom_lore = str(features.get("tlk_lore_body") or "").strip()
+        if custom_lore:
+            lore_text = custom_lore if custom_lore[-1] in ".!?" else f"{custom_lore}."
+        else:
+            lore_text = clean_description.strip()
+            cleanup_patterns = [
+                r"[,;.]?\s*(?:стоимост[ьи]|затрат[аы]?|расход)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:ман[аыу]|выносливост[иь]|энерги[ия])?",
+                r"[,;.]?\s*\d+(?:[.,]\d+)?\s*(?:ман[аыу]|выносливост[иь]|энерги[ия])",
+                r"[,;.]?\s*(?:откат|перезарядк[аиу]?|кулдаун|cd|cooldown)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:сек\w*)?",
+                r"[,;.]?\s*\d+(?:[.,]\d+)?\s*сек\w*\s*(?:откат\w*|перезаряд\w*|кулдаун\w*)",
+                r"[,;.]?\s*(?:множител[ья]?|урон)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:x|х)?",
+                r"[,;.]?\s*\d+(?:[.,]\d+)?\s*(?:x|х)\s*(?:урон\w*)?",
+                r"[,;.]?\s*(?:на|длительность[ю]?|в течение)\s*\d+(?:[.,]\d+)?\s*сек\w*",
+                r"[,;.]?\s*(?:кажды[йех]|раз в|интервал\w*)\s*\d+(?:[.,]\d+)?\s*сек\w*",
+                r"[,;.]?\s*\d+(?:[.,]\d+)?\s*%",
+            ]
+            for pat in cleanup_patterns:
+                lore_text = re.sub(pat, "", lore_text, flags=re.IGNORECASE)
 
-        # Убираем технические цифры стоимости, отката и сухие статы из художественного абзаца
-        cleanup_patterns = [
-            r"[,;.]?\s*(?:стоимост[ьи]|затрат[аы]?|расход)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:ман[аыу]|выносливост[иь]|энерги[ия])?",
-            r"[,;.]?\s*\d+(?:[.,]\d+)?\s*(?:ман[аыу]|выносливост[иь]|энерги[ия])",
-            r"[,;.]?\s*(?:откат|перезарядк[аиу]?|кулдаун|cd|cooldown)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:сек\w*)?",
-            r"[,;.]?\s*\d+(?:[.,]\d+)?\s*сек\w*\s*(?:откат\w*|перезаряд\w*|кулдаун\w*)",
-            r"[,;.]?\s*(?:множител[ья]?|урон)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:x|х)?",
-            r"[,;.]?\s*\d+(?:[.,]\d+)?\s*(?:x|х)\s*(?:урон\w*)?",
-            r"[,;.]?\s*(?:на|длительность[ю]?|в течение)\s*\d+(?:[.,]\d+)?\s*сек\w*",
-            r"[,;.]?\s*(?:кажды[йех]|раз в|интервал\w*)\s*\d+(?:[.,]\d+)?\s*сек\w*",
-            r"[,;.]?\s*\d+(?:[.,]\d+)?\s*%",
-        ]
-        for pat in cleanup_patterns:
-            lore_text = re.sub(pat, "", lore_text, flags=re.IGNORECASE)
-
-        lore_text = re.sub(r"\s{2,}", " ", lore_text)
-        lore_text = re.sub(r"\s+([,.;!?])", r"\1", lore_text)
-        lore_text = re.sub(r"[,;:]+\s*([.!?]|$)", r"\1", lore_text).strip(" ,;-")
-        if lore_text and lore_text[-1] not in ".!?":
-            lore_text += "."
+            lore_text = re.sub(r"\s{2,}", " ", lore_text)
+            lore_text = re.sub(r"\s+([,.;!?])", r"\1", lore_text)
+            lore_text = re.sub(r"[,;:]+\s*([.!?]|$)", r"\1", lore_text).strip(" ,;-")
+            if lore_text and lore_text[-1] not in ".!?":
+                lore_text += "."
 
         element_labels = {
             0: "Физический урон",
