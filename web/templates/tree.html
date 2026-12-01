@@ -58,7 +58,67 @@
             </div>
         </div>
     </div>
+    <!-- Готическое окно выборочного экспорта мода -->
+    <div id="daExportModal"
+         style="display: none; position: fixed; inset: 0; z-index: 20000; background: rgba(3, 2, 2, 0.82); align-items: center; justify-content: center; pointer-events: auto;">
+        <div class="da-gothic-modal-box">
+            <div style="position: relative; display: flex; justify-content: center; align-items: center; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(212, 175, 99, 0.35);">
+                <span class="text-gold text-uppercase fw-bold small"
+                      style="letter-spacing: 0.08em; text-align: center;">
+                    Экспорт модуля ({{ active_module.uid }})
+                </span>
+                <button type="button" id="closeExportModalBtn"
+                        style="position: absolute; right: 0; background: none; border: none; color: #c9a24d; font-size: 1.1rem; cursor: pointer; line-height: 1;">
+                    ✕
+                </button>
+            </div>
 
+            <div style="font-size: 0.85rem; color: #c9b99a; margin-bottom: 12px;">
+                Последнее скачивание:
+                <strong id="lastExportedLabel" style="color: #f7d98c;">
+                    {{ active_module.last_exported_at or 'ещё не скачивался' }}
+                </strong>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; font-size: 0.92rem; color: #ede4d3;">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                    <input type="checkbox" class="da-export-part" value="manifest" checked>
+                    <span><strong>manifest.xml</strong> — паспорт модуля</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                    <input type="checkbox" class="da-export-part" value="abi" checked>
+                    <span><strong>abi_{{ active_module.uid }}.gda</strong> — таблица способностей</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                    <input type="checkbox" class="da-export-part" value="passives" checked>
+                    <span><strong>passive_abilities_{{ active_module.uid }}.gda</strong> — таблица пассивок</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                    <input type="checkbox" class="da-export-part" value="guitypes" checked>
+                    <span><strong>guitypes_{{ active_module.uid }}.gda</strong> — ветки и специализации (GDA)</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                    <input type="checkbox" class="da-export-part" value="strings" checked>
+                    <span><strong>strings_{{ active_module.uid }}.xml</strong> — локализация (&lt;tlk&gt;)</span>
+                </label>
+            </div>
+
+            <div style="margin-bottom: 14px;">
+                <label class="da-gothic-label">Режим ID строк (StrRef)</label>
+                <select id="exportStrrefMode" class="da-gothic-select">
+                    <option value="addon" selected>Новый диапазон (9500000+) — для отдельного аддона</option>
+                    <option value="patch">Исходные StrRef — для патча базовых способностей</option>
+                </select>
+            </div>
+
+            <div id="exportStatusMsg" class="small mb-2"></div>
+
+            <div style="display: flex; gap: 10px;">
+                <button type="button" id="cancelExportModalBtn" class="da-nav-btn" style="flex: 1;">Отмена</button>
+                <button type="button" id="runExportBtn" class="da-nav-btn" style="flex: 1;">Скачать выбранное</button>
+            </div>
+        </div>
+    </div>
     <!-- Верхняя панель -->
     <div class="da-tree-topbar" style="z-index: 2500; align-items: flex-start; pointer-events: none;">
         <!-- Левая колонка: 1) Заголовок -> 2) Классы -> 3) Кнопки навигации -->
@@ -109,10 +169,10 @@
                         style="font-size: 1rem;">
                     Паспорт модуля
                 </button>
-                <button type="button" id="downloadManifestBtn"
-                        data-url="{{ url_for('api_download_manifest', uid=active_module.uid) }}"
+                <button type="button" id="openExportModalBtn"
+                        data-url="{{ url_for('api_export_module', uid=active_module.uid) }}"
                         class="da-nav-btn py-1 px-2" style="font-size: 0.9rem;">
-                    manifest.xml
+                    Экспорт мода
                 </button>
                 <button type="button" id="deleteModuleBtn"
                         data-uid="{{ active_module.uid }}"
@@ -162,7 +222,7 @@
                     <div>
                         <label class="da-gothic-label">Описание (Description)</label>
                         <textarea id="modDescInput" rows="2" class="da-gothic-textarea"
-                                  style = "resize: vertical; min-height: 100px;"
+                                  style="resize: vertical; min-height: 100px;"
                                   placeholder="Добавляет новое древо специализации...">{{ '' if active_module.is_builtin else active_module.description }}</textarea>
                     </div>
                     <div class="da-editor-grid-3">
@@ -195,6 +255,8 @@
              data-csrf="{{ csrf_token() }}"
              data-chat-url="{{ url_for('chat_page') }}"
              data-nodes="{{ nodes_map | tojson | forceescape }}"
+             data-properties="{{ properties_catalog | tojson | forceescape }}"
+             data-passives="{{ passives_map | tojson | forceescape }}"
              data-class-key="{{ class_key }}"
              data-module-uid="{{ active_module.uid }}">
             <div class="da-schools-grid" id="schoolsGrid">
@@ -202,11 +264,16 @@
                 <div class="da-school-card" data-school="{{ school.school_prefix }}"
                      data-root-id="{{ school.root_id }}">
                     <div class="da-school-header d-flex justify-content-between align-items-center px-2">
-                        <span class="da-school-title">{{ school.title }}</span>
+                    <span class="da-school-title">
+                        {{ school.title }}
+                        {% if school.is_spec %}
+                        <small style="color: #f7d98c; font-size: 0.72rem; letter-spacing: 0.06em;">[СПЕЦ.]</small>
+                        {% endif %}
+                    </span>
                         {% if not active_module.is_builtin %}
                         <button type="button"
                                 class="da-add-ability-btn add-ability-to-school-btn"
-                                style = "font-size: 1rem;"
+                                style="font-size: 1rem;"
                                 data-school="{{ school.school_prefix }}"
                                 data-root-id="{{ school.root_id }}"
                                 title="Добавить новую способность в эту ветку">
@@ -228,7 +295,10 @@
                         {% for node in school.nodes %}
                         {% set left_pct = ((node.x + 60) / 520.0 * 100) | round(2) %}
                         {% set top_pct = (node.y / 600.0 * 100) | round(2) %}
-                        <div class="da-node shape-{{ node.shape }} {{ 'is-upgrade' if node.is_upgrade else '' }}"
+                        {% set is_up = node.is_upgrade or node.shape == 'upgrade' or node.type_use == 4 %}
+                        {% set parent_node = nodes_map.get(node.req_1 | string) if is_up else none %}
+                        {% set visual_shape = (parent_node.shape if parent_node else 'active') if is_up else node.shape %}
+                        <div class="da-node shape-{{ visual_shape }} {{ 'is-upgrade' if is_up else '' }}"
                              data-left="{{ left_pct }}"
                              data-top="{{ top_pct }}"
                              data-node-id="{{ node.id }}"

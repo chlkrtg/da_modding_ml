@@ -97,6 +97,10 @@ class ModModuleModel(Base):
     version: Mapped[str] = mapped_column(String(32), default="1.0", nullable=False)
     image: Mapped[str] = mapped_column(String(128), default="", nullable=False)
     release_date: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    last_exported_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -114,6 +118,11 @@ class ModModuleModel(Base):
             "version": self.version,
             "image": self.image,
             "release_date": self.release_date,
+            "last_exported_at": (
+                self.last_exported_at.astimezone().strftime("%d.%m.%Y %H:%M")
+                if self.last_exported_at
+                else ""
+            ),
         }
 
 
@@ -191,6 +200,41 @@ class UserAbilityModel(Base):
             "raw_fields": self.raw_fields or {},
             "is_custom": self.is_custom,
             "is_deleted": self.is_deleted,
+        }
+
+
+class UserPassiveModel(Base):
+    """Пользовательские пассивные эффекты (passive_abilities.gda) по модулям."""
+
+    __tablename__ = "user_passives"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    module_uid: Mapped[str] = mapped_column(
+        String(128),
+        default="campaign",
+        nullable=False,
+        index=True,
+    )
+    passive_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    label: Mapped[str] = mapped_column(String(128), nullable=False)
+    property_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    modifier: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.passive_id,
+            "db_id": self.id,
+            "module_uid": self.module_uid,
+            "label": self.label,
+            "property": self.property_id,
+            "modifier": self.modifier,
+            "is_custom": True,
         }
 
 

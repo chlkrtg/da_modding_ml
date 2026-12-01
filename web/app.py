@@ -7,6 +7,7 @@ import os
 import tempfile
 from collections.abc import Generator
 from contextlib import contextmanager
+from datetime import UTC
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +30,7 @@ from flask_login import (
     logout_user,
 )
 from flask_wtf.csrf import CSRFProtect
+from sqlalchemy import text as _sql_text
 from werkzeug.wrappers import Response as WerkzeugResponse
 
 from domain.ability_tree import CLASS_META, build_user_class_trees
@@ -45,6 +47,11 @@ from services.app_service import AppService, AuthError
 from web.forms import AbilityForm, AuthForm
 
 Base.metadata.create_all(bind=engine)
+
+with engine.begin() as _conn:
+    _conn.execute(
+        _sql_text("ALTER TABLE mod_modules ADD COLUMN IF NOT EXISTS last_exported_at TIMESTAMPTZ")
+    )
 
 logging.basicConfig(
     level=logging.INFO,
@@ -355,6 +362,7 @@ def tree_page(class_key: str = "mage") -> str:
     from sqlalchemy import select
 
     from infrastructure.models import ModModuleModel
+    from services.mod_export_service import get_passives_dictionary, get_properties_catalog
 
     with SessionLocal() as session:
         user_mods = list(
@@ -393,6 +401,8 @@ def tree_page(class_key: str = "mage") -> str:
         nodes_map={str(n["id"]): n for s in trees for n in s["nodes"]},
         modules=modules_list,
         active_module=active_module,
+        properties_catalog=get_properties_catalog(),
+        passives_map=get_passives_dictionary(current_user.id, module_uid),
     )
 
 
@@ -601,6 +611,129 @@ def api_delete_module(uid: str) -> Response | tuple[Response, int]:
     return jsonify({"deleted": True, "uid": clean_uid})
 
 
+@app.route("/api/modules/<uid>/passives", methods=["POST"])
+@login_required
+def api_create_module_passive(uid: str) -> Response | tuple[Response, int]:
+    """Создаёт пользовательскую пассивную способность в выбранном модуле."""
+    from sqlalchemy import func, select
+
+    from infrastructure.models import UserPassiveModel
+    from services.mod_export_service import get_passives_dictionary
+
+    clean_uid = uid.strip()
+    if not clean_uid or clean_uid.lower() == "campaign":
+        return jsonify({"error": "Создавать пассивки можно только в пользовательском модуле"}), 403
+
+    payload = request.get_json(silent=True) or {}
+    property_id = int(payload.get("property_id") or 0)
+    modifier = float(payload.get("modifier") or 0.0)
+    custom_label = str(payload.get("label") or "").strip().upper()
+
+    if property_id <= 0:
+        return jsonify({"error": "Выберите характеристику (property)"}), 400
+
+    with SessionLocal() as session:
+        max_pid = session.scalar(
+            select(func.max(UserPassiveModel.passive_id)).where(
+                UserPassiveModel.user_id == current_user.id
+            )
+        )
+        new_pid = max(int(max_pid or 900000) + 1, 900001)
+        label = custom_label or f"MOD_PASSIVE_{new_pid}"
+
+        passive_row = UserPassiveModel(
+            user_id=current_user.id,
+            module_uid=clean_uid,
+            passive_id=new_pid,
+            label=label,
+            property_id=property_id,
+            modifier=modifier,
+        )
+        session.add(passive_row)
+        session.commit()
+
+    full_map = get_passives_dictionary(current_user.id, clean_uid)
+    return jsonify({"passive": full_map.get(str(new_pid))})
+
+
+@app.route("/api/modules/<uid>/export", methods=["POST"])
+@login_required
+def api_export_module(uid: str) -> Response | tuple[Response, int]:
+    """Выборочно экспортирует файлы модуля и фиксирует дату последнего скачивания."""
+    from datetime import datetime
+    from urllib.parse import quote
+
+    from sqlalchemy import select
+
+    from infrastructure.models import ModModuleModel
+    from services.mod_export_service import build_module_export_files, pack_files_to_zip
+
+    clean_uid = uid.strip()
+    payload = request.get_json(silent=True) or {}
+    parts = payload.get("parts") or []
+    strref_mode = str(payload.get("strref_mode") or "addon").strip()
+    if not isinstance(parts, list) or not parts:
+        return jsonify({"error": "Выберите хотя бы один компонент для экспорта"}), 400
+
+    with SessionLocal() as session:
+        mod = session.scalars(
+            select(ModModuleModel).where(
+                ModModuleModel.user_id == current_user.id,
+                ModModuleModel.uid == clean_uid,
+            )
+        ).first()
+        if mod is None:
+            return jsonify({"error": "Модуль не найден"}), 404
+
+        files = build_module_export_files(
+            user_id=current_user.id,
+            mod=mod,
+            publisher=current_user.username,
+            selected_parts=[str(p) for p in parts],
+            strref_mode=strref_mode,
+        )
+        now_dt = datetime.now(UTC)
+        mod.last_exported_at = now_dt
+        session.commit()
+        exported_str = now_dt.astimezone().strftime("%d.%m.%Y %H:%M")
+
+    if len(files) == 1:
+        fname, content = next(iter(files.items()))
+        if fname.endswith(".xml"):
+            mime = "application/xml"
+        elif fname.endswith(".gda"):
+            mime = "application/octet-stream"
+        else:
+            mime = "application/vnd.ms-excel"
+
+        ascii_fallback = "export" + (fname[fname.rfind(".") :] if "." in fname else ".bin")
+        encoded_fname = quote(fname, safe="")
+        return Response(
+            content,
+            mimetype=mime,
+            headers={
+                "Content-Disposition": (
+                    f"attachment; filename=\"{ascii_fallback}\"; filename*=UTF-8''{encoded_fname}"
+                ),
+                "X-Export-Filename": encoded_fname,
+                "X-Last-Exported-At": exported_str,
+            },
+        )
+
+    zip_bytes = pack_files_to_zip(files)
+    zip_name = f"{clean_uid}_export.zip"
+    encoded_zip = quote(zip_name)
+    return Response(
+        zip_bytes,
+        mimetype="application/zip",
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{encoded_zip}",
+            "X-Export-Filename": encoded_zip,
+            "X-Last-Exported-At": exported_str,
+        },
+    )
+
+
 @app.route("/api/tree/school", methods=["POST"])
 @login_required
 def api_add_tree_school() -> Response | tuple[Response, int]:
@@ -624,6 +757,9 @@ def api_add_tree_school() -> Response | tuple[Response, int]:
     raw_code = str(payload.get("code") or "").strip().upper()
     icon = str(payload.get("icon") or "ico_attack").strip() or "ico_attack"
     description = str(payload.get("description") or "").strip()
+    is_spec_flag = (
+        1 if str(payload.get("is_spec", "1")).strip().lower() in ("1", "true", "yes", "да") else 0
+    )
 
     if not title:
         return jsonify({"error": "Укажите название ветки специализации"}), 400
@@ -636,8 +772,24 @@ def api_add_tree_school() -> Response | tuple[Response, int]:
     if clean_code.endswith("_ROOT"):
         clean_code = clean_code[:-5]
 
-    school_prefix = f"{clean_code}_"
-    root_label = f"{clean_code}_ROOT"
+    with SessionLocal() as session:
+        existing_prefixes = set(
+            session.scalars(
+                select(UserAbilityModel.school_prefix).where(
+                    UserAbilityModel.user_id == current_user.id,
+                    UserAbilityModel.module_uid == module_uid,
+                    UserAbilityModel.class_key == class_key,
+                )
+            ).all()
+        )
+        base_code = clean_code
+        suffix_idx = 2
+        while f"{clean_code}_" in existing_prefixes:
+            clean_code = f"{base_code}_{suffix_idx}"
+            suffix_idx += 1
+
+        school_prefix = f"{clean_code}_"
+        root_label = f"{clean_code}_ROOT"
 
     with SessionLocal() as session:
         max_id = session.scalar(
@@ -645,11 +797,66 @@ def api_add_tree_school() -> Response | tuple[Response, int]:
                 UserAbilityModel.user_id == current_user.id
             )
         )
-        new_id = max(int(max_id or 900000) + 10, 900010)
+        base_next = max(int(max_id or 900000), 900000)
+        prereq_id = ((base_next // 10) + 1) * 10
+        root_id = prereq_id + 1
+
+        existing_custom_roots = list(
+            session.scalars(
+                select(UserAbilityModel).where(
+                    UserAbilityModel.user_id == current_user.id,
+                    UserAbilityModel.module_uid == module_uid,
+                    UserAbilityModel.class_key == class_key,
+                    UserAbilityModel.shape == "root",
+                    UserAbilityModel.is_custom.is_(True),
+                )
+            ).all()
+        )
+        base_gui = {"warrior": 150, "rogue": 250, "mage": 350}.get(class_key, 350)
+        used_gui_ids = {
+            int((r.raw_fields or {}).get("gui_type_id") or 0) for r in existing_custom_roots
+        }
+        gui_type_id = base_gui
+        while gui_type_id in used_gui_ids:
+            gui_type_id += 1
+
+        prereq_ability = UserAbilityModel(
+            user_id=current_user.id,
+            module_uid=module_uid,
+            ability_id=prereq_id,
+            class_key=class_key,
+            school_prefix=school_prefix,
+            label=clean_code,
+            name=title,
+            description="",
+            prereq_level=0,
+            prereq_investment=0,
+            shape="passive",
+            is_upgrade=False,
+            type_use=3,
+            icon="",
+            x=0.0,
+            y=0.0,
+            req_1=0,
+            req_2=0,
+            cost=0.0,
+            cooldown=0.0,
+            float_1=0.0,
+            float_2=0.0,
+            is_custom=True,
+            is_deleted=True,
+            raw_fields={
+                "ID": prereq_id,
+                "Label": clean_code,
+                "type_category": 6,
+                "type_use": 3,
+                "is_prereq_hidden": 1,
+            },
+        )
         root_ability = UserAbilityModel(
             user_id=current_user.id,
             module_uid=module_uid,
-            ability_id=new_id,
+            ability_id=root_id,
             class_key=class_key,
             school_prefix=school_prefix,
             label=root_label,
@@ -671,8 +878,19 @@ def api_add_tree_school() -> Response | tuple[Response, int]:
             float_2=0.0,
             is_custom=True,
             is_deleted=False,
-            raw_fields={"ID": new_id, "Label": root_label, "icon": icon, "type_use": 3},
+            raw_fields={
+                "ID": root_id,
+                "Label": root_label,
+                "icon": icon,
+                "type_category": 3,
+                "type_use": 3,
+                "$0CA45F1D": prereq_id,
+                "prereq_id": prereq_id,
+                "gui_type_id": gui_type_id,
+                "is_spec": is_spec_flag,
+            },
         )
+        session.add(prereq_ability)
         session.add(root_ability)
         session.commit()
         session.refresh(root_ability)
@@ -741,12 +959,27 @@ def api_add_tree_ability() -> Response | tuple[Response, int]:
     )
 
     with SessionLocal() as session:
-        max_id = session.scalar(
-            select(func.max(UserAbilityModel.ability_id)).where(
-                UserAbilityModel.user_id == current_user.id
+        if shape == "upgrade" and req_1 > 0:
+            existing_sub_ids = set(
+                session.scalars(
+                    select(UserAbilityModel.ability_id).where(
+                        UserAbilityModel.user_id == current_user.id,
+                        UserAbilityModel.ability_id >= req_1 + 1,
+                        UserAbilityModel.ability_id <= req_1 + 9,
+                    )
+                ).all()
             )
-        )
-        new_id = max(int(max_id or 900000) + 10, 900010)
+            new_id = req_1 + 1
+            while new_id in existing_sub_ids:
+                new_id += 1
+        else:
+            max_id = session.scalar(
+                select(func.max(UserAbilityModel.ability_id)).where(
+                    UserAbilityModel.user_id == current_user.id
+                )
+            )
+            base_next = max(int(max_id or 900000), 900000)
+            new_id = ((base_next // 10) + 1) * 10
         raw_fields["ID"] = new_id
 
         ability = UserAbilityModel(

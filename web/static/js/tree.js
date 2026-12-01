@@ -4,15 +4,33 @@ const CHAT_URL = (viewport && viewport.dataset.chatUrl) || "/chat";
 const dirtyCoords = {};
 const pendingDeletes = new Set();
 const deletedSnapshots = {};
+const createdInSession = new Set();
 
 const origCoordsSnapshot = {};
 let isEditorDirty = false;
 
 function hasUnsavedChanges() {
-    return isEditorDirty || Object.keys(dirtyCoords).length > 0 || pendingDeletes.size > 0;
+    return (
+        isEditorDirty ||
+        Object.keys(dirtyCoords).length > 0 ||
+        pendingDeletes.size > 0 ||
+        createdInSession.size > 0
+    );
 }
 
 function revertAllUnsavedChanges() {
+    // 0. Удаляем созданные в этой сессии, но не сохранённые узлы
+    createdInSession.forEach((cid) => {
+        delete NODES_BY_ID[cid];
+        const el = document.querySelector('.da-node[data-node-id="' + cid + '"]');
+        if (el) el.remove();
+        fetch("/api/tree/ability/" + cid + "?module=" + encodeURIComponent(ACTIVE_MODULE_UID), {
+            method: "DELETE",
+            headers: {"X-CSRFToken": csrfToken}
+        });
+    });
+    createdInSession.clear();
+
     // 1. Возвращаем удалённые узлы обратно в NODES_BY_ID и показываем их на холсте
     pendingDeletes.forEach((delId) => {
         const snap = deletedSnapshots[delId];
@@ -40,8 +58,11 @@ function revertAllUnsavedChanges() {
         }
         const nEl = document.querySelector('.da-node[data-node-id="' + nid + '"]');
         if (nEl) {
+            delete nEl.dataset.dragX;
+            delete nEl.dataset.dragY;
             setNodePosition(nEl, orig.x, orig.y);
         }
+
     });
     document.querySelectorAll(".da-school-card").forEach((card) => rebuildSchoolEdges(card));
     Object.keys(dirtyCoords).forEach((k) => delete dirtyCoords[k]);
@@ -74,6 +95,7 @@ async function saveAllPendingChanges() {
     Object.keys(deletedSnapshots).forEach((k) => delete deletedSnapshots[k]);
     Object.keys(dirtyCoords).forEach((k) => delete dirtyCoords[k]);
     Object.keys(origCoordsSnapshot).forEach((k) => delete origCoordsSnapshot[k]);
+    createdInSession.clear();
     return true;
 }
 
@@ -276,6 +298,9 @@ const ACTIVE_CLASS_KEY = viewport.dataset.classKey || "mage";
 const ACTIVE_MODULE_UID = viewport.dataset.moduleUid || "campaign";
 const NODES_BY_ID = JSON.parse(viewport.dataset.nodes || "{}");
 
+const PROPERTIES_CATALOG = JSON.parse(viewport.dataset.properties || "[]");
+const PASSIVES_MAP = JSON.parse(viewport.dataset.passives || "{}");
+
 // Инициализация позиций узлов
 document.querySelectorAll(".da-node").forEach((el) => {
     el.style.left = el.dataset.left + "%";
@@ -377,18 +402,68 @@ if (moduleSelect) {
         window.location.href = url.toString();
     });
 }
-if (downloadManifestBtn) {
-    downloadManifestBtn.addEventListener("click", async () => {
-        const resp = await fetch(downloadManifestBtn.dataset.url);
-        if (!resp.ok) return;
+const exportModal = document.getElementById("daExportModal");
+const openExportModalBtn = document.getElementById("openExportModalBtn");
+const closeExportModalBtn = document.getElementById("closeExportModalBtn");
+const cancelExportModalBtn = document.getElementById("cancelExportModalBtn");
+const runExportBtn = document.getElementById("runExportBtn");
+const exportStatusMsg = document.getElementById("exportStatusMsg");
+const lastExportedLabel = document.getElementById("lastExportedLabel");
+
+function closeExportModal() {
+    if (exportModal) exportModal.style.display = "none";
+}
+
+if (openExportModalBtn && exportModal) {
+    openExportModalBtn.addEventListener("click", () => {
+        if (exportStatusMsg) exportStatusMsg.innerHTML = "";
+        exportModal.style.display = "flex";
+    });
+}
+if (closeExportModalBtn) closeExportModalBtn.addEventListener("click", closeExportModal);
+if (cancelExportModalBtn) cancelExportModalBtn.addEventListener("click", closeExportModal);
+
+if (runExportBtn && openExportModalBtn) {
+    runExportBtn.addEventListener("click", async () => {
+        const parts = Array.from(document.querySelectorAll(".da-export-part:checked")).map((cb) => cb.value);
+        if (!parts.length) {
+            exportStatusMsg.innerHTML = '<span class="text-danger">Выберите хотя бы один файл.</span>';
+            return;
+        }
+        const strrefMode = document.getElementById("exportStrrefMode").value;
+        exportStatusMsg.innerHTML = '<span class="text-da-muted">Сборка файлов...</span>';
+
+        const resp = await fetch(openExportModalBtn.dataset.url, {
+            method: "POST",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
+            body: JSON.stringify({parts, strref_mode: strrefMode})
+        });
+        if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            exportStatusMsg.innerHTML = '<span class="text-danger">' + (err.error || "Ошибка экспорта") + '</span>';
+            return;
+        }
+
+        const rawFilename = resp.headers.get("X-Export-Filename") || "";
+        const filename = rawFilename ? decodeURIComponent(rawFilename) : (ACTIVE_MODULE_UID + "_export.zip");
+
+        const exportedAt = resp.headers.get("X-Last-Exported-At");
+        if (exportedAt && lastExportedLabel) {
+            lastExportedLabel.textContent = exportedAt;
+        }
+
         const blob = await resp.blob();
         const link = document.createElement("a");
-        link.href = URL.createObjectURL(blob);
-        link.download = "manifest.xml";
+        const blobUrl = URL.createObjectURL(blob);
+        link.href = blobUrl;
+        link.download = filename;
         document.body.appendChild(link);
         link.click();
         link.remove();
-        URL.revokeObjectURL(link.href);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+
+
+        exportStatusMsg.innerHTML = '<span style="color:#8ecae6;">Скачано: ' + escAttr(filename) + '</span>';
     });
 }
 if (deleteModuleBtn) {
@@ -472,13 +547,17 @@ if (addSchoolBtn) {
                     defaultValue: "Узурпатор",
                     placeholder: "Узурпатор"
                 },
-                {name: "code", label: "Системный код (латиницей)", defaultValue: "USURPER", placeholder: "USURPER"}
+                {name: "code", label: "Системный код (латиницей)", defaultValue: "USURPER", placeholder: "USURPER"},
+                {
+                    name: "is_spec",
+                    label: "Тип ветки (1 — Специализация, 0 — Обычная ветка)",
+                    defaultValue: "1",
+                    placeholder: "1"
+                }
             ],
-            okText: "Создать ветку"
+            okText: "Создать древо"
         });
         if (!form || !form.title) return;
-        const title = form.title;
-        const code = form.code || "CUSTOM_SPEC";
 
         const resp = await fetch("/api/tree/school", {
             method: "POST",
@@ -486,8 +565,9 @@ if (addSchoolBtn) {
             body: JSON.stringify({
                 module_uid: ACTIVE_MODULE_UID,
                 class_key: ACTIVE_CLASS_KEY,
-                title: title,
-                code: code
+                title: form.title,
+                code: form.code,
+                is_spec: form.is_spec
             })
         });
 
@@ -502,12 +582,6 @@ if (addSchoolBtn) {
         card.dataset.school = rootNode.school_prefix;
         card.dataset.rootId = String(rootNode.id);
 
-        const svgNs = "http://w3.org";
-        const svg = document.createElementNS(svgNs, "svg");
-        svg.setAttribute("class", "da-branch-lines");
-        svg.setAttribute("viewBox", "-60 0 520 600");
-        svg.setAttribute("preserveAspectRatio", "none");
-
         card.innerHTML =
             '<div class="da-school-header d-flex justify-content-between align-items-center px-2">' +
             '<span class="da-school-title">' + escAttr(rootNode.name) + '</span>' +
@@ -519,8 +593,6 @@ if (addSchoolBtn) {
             '</div>';
 
         const canvas = card.querySelector(".da-branch-canvas");
-
-        canvas.appendChild(svg);
 
         const rEl = document.createElement("div");
         rEl.className = "da-node shape-root";
@@ -717,16 +789,62 @@ async function requestExitTree() {
         return;
     }
 
-    const saveChoice = await openGothicDialog({
-        title: "Несохранённые изменения",
-        message: "В дереве остались несохранённые правки параметров или координат (X/Y). Сохранить их перед выходом?",
-        okText: "Сохранить и выйти"
+    const choice = await new Promise((resolve) => {
+        const modal = document.getElementById("daGothicModal");
+        const titleEl = document.getElementById("daModalTitle");
+        const msgEl = document.getElementById("daModalMessage");
+        const inputsEl = document.getElementById("daModalInputs");
+        const okBtn = document.getElementById("daModalOkBtn");
+        const cancelBtn = document.getElementById("daModalCancelBtn");
+        const closeBtn = document.getElementById("daModalCloseBtn");
+
+        titleEl.textContent = "Несохранённые изменения";
+        msgEl.textContent = "В дереве остались несохранённые правки параметров, удалений или координат (X/Y).";
+        inputsEl.style.display = "flex";
+        inputsEl.innerHTML =
+            '<button type="button" id="daDiscardExitBtn" class="da-nav-btn" style="width:100%;color:#e07a5f;">Выйти без сохранения</button>';
+
+        okBtn.textContent = "Сохранить и выйти";
+        okBtn.style.color = "";
+        cancelBtn.textContent = "Отмена (остаться)";
+
+        modal.style.zIndex = "20000";
+        modal.style.display = "flex";
+
+        const cleanup = (res) => {
+            modal.style.display = "none";
+            cancelBtn.textContent = "Отмена";
+            inputsEl.innerHTML = "";
+            inputsEl.style.display = "none";
+            okBtn.onclick = null;
+            cancelBtn.onclick = null;
+            closeBtn.onclick = null;
+            resolve(res);
+        };
+
+        okBtn.onclick = () => cleanup("save");
+        document.getElementById("daDiscardExitBtn").onclick = () => cleanup("discard");
+        cancelBtn.onclick = () => cleanup("stay");
+        closeBtn.onclick = () => cleanup("stay");
     });
 
-    if (saveChoice === true) {
+    if (choice === "stay") {
+        return;
+    }
+
+    if (choice === "save") {
         const activeSaveBtn = document.getElementById("saveAbilityBtn");
         if (activeSaveBtn && isEditorDirty) {
-            activeSaveBtn.click();
+            await new Promise((resolve) => {
+                const origDone = balanceResultBox.innerHTML;
+                activeSaveBtn.click();
+                const timer = setInterval(() => {
+                    if (!isEditorDirty || balanceResultBox.innerHTML !== origDone) {
+                        clearInterval(timer);
+                        setTimeout(resolve, 250);
+                    }
+                }, 80);
+            });
         } else {
             await saveAllPendingChanges();
         }
@@ -815,6 +933,10 @@ const STAT_ORDER = Object.keys(STAT_LABELS);
 function formatStatValue(key, val) {
     if (key === "cooldown") return val + " с";
     if (key === "float_1" || key === "float_2") return val + "x";
+    if (key.startsWith("passive_") && Number(val) > 0) {
+        const pInfo = PASSIVES_MAP[String(val)];
+        return pInfo ? (val + " (" + pInfo.summary + ")") : String(val);
+    }
     return String(val);
 }
 
@@ -922,6 +1044,25 @@ function openAbilityInspector(data) {
         ? '<div id="abilityDescBox" class="da-insp-desc">' + renderDescriptionHtml(data.description) + '</div>'
         : "";
 
+    const rawF = data.raw_fields || {};
+    const linkedUpgrades = [];
+    for (let uIdx = 1; uIdx <= 4; uIdx++) {
+        const upId = Number(rawF["upgrade_" + uIdx] || 0);
+        if (upId > 0) {
+            const upNode = NODES_BY_ID[String(upId)];
+            linkedUpgrades.push(
+                '<div class="da-stat-cell" style="cursor:' + (upNode ? "pointer" : "default") + ';" ' +
+                (upNode ? ('data-jump-node="' + upId + '"') : "") + '>' +
+                '<span class="da-stat-label" style="font-size: 0.95rem;">Улучшение ' + uIdx + '</span>' +
+                '<span class="da-stat-val">' + escAttr(upNode ? upNode.name : ("ID " + upId)) + '</span>' +
+                '</div>'
+            );
+        }
+    }
+    const upgradesBlockHtml = linkedUpgrades.length
+        ? '<div class="da-insp-stats-grid mt-2">' + linkedUpgrades.join("") + '</div>'
+        : "";
+
     inspectorContent.innerHTML =
         '<div class="da-insp-header">' +
         '<div class="da-insp-icon-wrap shape-' + data.shape + '">' +
@@ -935,8 +1076,22 @@ function openAbilityInspector(data) {
         metaRowHtml +
         descHtml +
         '<div id="inspStatsContainer">' + renderStatsHtml(baseStats, baseStats, false) + '</div>' +
+        upgradesBlockHtml +
         '<div class="d-flex gap-2 mt-2">' +
         '</div>';
+
+    inspectorContent.querySelectorAll("[data-jump-node]").forEach((chip) => {
+        chip.addEventListener("click", () => {
+            const targetId = chip.dataset.jumpNode;
+            const targetNode = NODES_BY_ID[targetId];
+            const targetEl = document.querySelector('.da-node[data-node-id="' + targetId + '"]');
+            if (targetNode && targetEl) {
+                document.querySelectorAll(".da-node").forEach((n) => n.classList.remove("selected"));
+                targetEl.classList.add("selected");
+                openAbilityInspector(targetNode);
+            }
+        });
+    });
 
     const upCheck = document.getElementById("withUpgradesCheck");
     if (upCheck) {
@@ -996,6 +1151,47 @@ function openAbilityEditor(data, pendingX, pendingY) {
         return opts.join("");
     };
 
+    const upgradePeers = Object.values(NODES_BY_ID)
+        .filter((n) => (
+            n.school_prefix === data.school_prefix &&
+            String(n.id) !== curSelfId &&
+            (n.is_upgrade || Number(n.type_use) === 4)
+        ))
+        .sort((a, b) => Number(a.id) - Number(b.id));
+
+    const buildUpgradeOptions = (selectedId) => {
+        const cur = Number(selectedId || 0);
+        const opts = ['<option value="0"' + (cur === 0 ? " selected" : "") + '>— Нет улучшения —</option>'];
+        upgradePeers.forEach((up) => {
+            const sel = Number(up.id) === cur ? " selected" : "";
+            opts.push(
+                '<option value="' + up.id + '"' + sel + '>' +
+                escAttr(up.name) + ' (ID ' + up.id + ')' +
+                '</option>'
+            );
+        });
+        return opts.join("");
+    };
+
+    const upgradeSlotsHtml = [];
+    if (!data.is_upgrade && (data.shape === "active" || data.shape === "modal")) {
+        upgradeSlotsHtml.push(
+            '<div class="da-editor-section-title" style="display:flex;justify-content:space-between;align-items:center;">' +
+            '<span>Улучшения способности (upgrade_1..4)</span>' +
+            '<button type="button" id="createUpgradeBtn" class="da-nav-btn py-0 px-2" style="font-size:0.75rem;">+ Создать улучшение</button>' +
+            '</div>',
+            '<div class="da-editor-grid-2">'
+        );
+        for (let uIdx = 1; uIdx <= 4; uIdx++) {
+            const curUpId = Number(raw["upgrade_" + uIdx] || 0);
+            upgradeSlotsHtml.push(
+                '<div><label class="da-gothic-label">upgrade_' + uIdx + '</label>' +
+                '<select id="edUpgrade' + uIdx + '" class="da-gothic-select">' + buildUpgradeOptions(curUpId) + '</select></div>'
+            );
+        }
+        upgradeSlotsHtml.push('</div>');
+    }
+
     // Динамически собираем сетку всех float_1..12 (по 3 в ряд)
     const floatGridHtml = ['<div class="da-editor-grid-3">'];
     for (let idx = 1; idx <= 12; idx++) {
@@ -1019,13 +1215,22 @@ function openAbilityEditor(data, pendingX, pendingY) {
     }
     intGridHtml.push('</div>');
 
-    // Сетка всех passive_1..10 (по 3 в ряд)
-    const passiveGridHtml = ['<div class="da-editor-grid-3">'];
+    // Сетка всех passive_1..10 с расшифровкой и кнопкой создания своей пассивки
+    const passiveGridHtml = [
+        '<div class="da-editor-section-title" style="display:flex;justify-content:space-between;align-items:center;">' +
+        '<span>Пассивные эффекты (passive_1..10)</span>' +
+        '<button type="button" id="createCustomPassiveBtn" class="da-nav-btn py-0 px-2" style="font-size:0.75rem;">+ Своя пассивка</button>' +
+        '</div>',
+        '<div class="da-editor-grid-2">'
+    ];
     for (let idx = 1; idx <= 10; idx++) {
         const key = "passive_" + idx;
+        const pVal = Number(pickStat(key) || 0);
+        const pInfo = pVal > 0 ? PASSIVES_MAP[String(pVal)] : null;
+        const hint = pInfo ? escAttr(pInfo.summary) : "—";
         passiveGridHtml.push(
-            '<div><label class="da-gothic-label">' + key + '</label>' +
-            '<input type="number" step="1" id="edPassive' + idx + '" class="da-gothic-input" value="' + pickStat(key) + '"></div>'
+            '<div><label class="da-gothic-label">' + key + ' <span id="edPassiveHint' + idx + '" style="color:#8ecae6;">(' + hint + ')</span></label>' +
+            '<input type="number" step="1" id="edPassive' + idx + '" data-pidx="' + idx + '" class="da-gothic-input" value="' + pVal + '"></div>'
         );
     }
     passiveGridHtml.push('</div>');
@@ -1045,11 +1250,11 @@ function openAbilityEditor(data, pendingX, pendingY) {
         '<input type="text" id="edIcon" class="da-gothic-input" value="' + escAttr(data.icon) + '"></div>',
         '<div><label class="da-gothic-label">Форма (type_use)</label>',
         '<select id="edShape" class="da-gothic-select">',
-        '<option value="active"' + (data.shape === "active" ? " selected" : "") + '>Ромб (активная)</option>',
-        '<option value="passive"' + (data.shape === "passive" ? " selected" : "") + '>Круг (пассивная)</option>',
-        '<option value="modal"' + (data.shape === "modal" ? " selected" : "") + '>Многоугольник (модальная)</option>',
-        '<option value="upgrade"' + (data.shape === "upgrade" ? " selected" : "") + '>Улучшение</option>',
-        '<option value="root"' + (data.shape === "root" ? " selected" : "") + '>Корень школы</option>',
+        '<option value="active"' + ((!data.is_upgrade && Number(data.type_use) !== 4 && data.shape === "active") ? " selected" : "") + '>Ромб (активная)</option>',
+        '<option value="passive"' + ((!data.is_upgrade && Number(data.type_use) !== 4 && data.shape === "passive") ? " selected" : "") + '>Круг (пассивная)</option>',
+        '<option value="modal"' + ((!data.is_upgrade && Number(data.type_use) !== 4 && data.shape === "modal") ? " selected" : "") + '>Многоугольник (модальная)</option>',
+        '<option value="upgrade"' + ((data.is_upgrade || Number(data.type_use) === 4 || data.shape === "upgrade") ? " selected" : "") + '>Улучшение</option>',
+        '<option value="root"' + ((!data.is_upgrade && Number(data.type_use) !== 4 && data.shape === "root") ? " selected" : "") + '>Корень школы</option>',
         '</select></div>',
         '</div>',
 
@@ -1067,6 +1272,8 @@ function openAbilityEditor(data, pendingX, pendingY) {
         '<div><label class="da-gothic-label">Зависит от способности 2 (req_2)</label>',
         '<select id="edReq2" class="da-gothic-select">' + buildReqOptions(data.req_2) + '</select></div>',
         '</div>',
+
+        ...upgradeSlotsHtml,
 
         '<div class="da-editor-grid-2">',
         '<div><label class="da-gothic-label">Треб. уровень</label>',
@@ -1096,6 +1303,214 @@ function openAbilityEditor(data, pendingX, pendingY) {
         '</div>',
         '</div>'
     ].join("");
+
+    for (let idx = 1; idx <= 10; idx++) {
+        const pInp = document.getElementById("edPassive" + idx);
+        const pHint = document.getElementById("edPassiveHint" + idx);
+        if (pInp && pHint) {
+            pInp.addEventListener("input", () => {
+                const info = PASSIVES_MAP[String(parseInt(pInp.value, 10) || 0)];
+                pHint.textContent = info ? ("(" + info.summary + ")") : "(—)";
+            });
+        }
+    }
+
+    const createPassiveBtn = document.getElementById("createCustomPassiveBtn");
+    if (createPassiveBtn) {
+        createPassiveBtn.addEventListener("click", async () => {
+            const modal = document.getElementById("daGothicModal");
+            const titleEl = document.getElementById("daModalTitle");
+            const msgEl = document.getElementById("daModalMessage");
+            const inputsEl = document.getElementById("daModalInputs");
+            const okBtn = document.getElementById("daModalOkBtn");
+            const cancelBtn = document.getElementById("daModalCancelBtn");
+            const closeBtn = document.getElementById("daModalCloseBtn");
+
+            titleEl.textContent = "Новая пассивная способность";
+            msgEl.textContent = "Выберите характеристику (properties.gda) и значение модификатора:";
+            okBtn.textContent = "Создать и назначить";
+            okBtn.style.color = "";
+
+            const optionsHtml = PROPERTIES_CATALOG.map(
+                (p) => '<option value="' + p.id + '">' + escAttr(p.label) + '</option>'
+            ).join("");
+
+            inputsEl.style.display = "flex";
+            inputsEl.innerHTML =
+                '<div><label class="da-gothic-label">Характеристика (property)</label>' +
+                '<select id="newPassivePropSelect" class="da-gothic-select">' + optionsHtml + '</select></div>' +
+                '<div><label class="da-gothic-label">Модификатор (напр. 5 или 0.25 для +25%)</label>' +
+                '<input type="number" step="0.05" id="newPassiveModInput" class="da-gothic-input" value="5"></div>' +
+                '<div><label class="da-gothic-label">Назначить в слот способности</label>' +
+                '<select id="newPassiveSlotSelect" class="da-gothic-select">' +
+                Array.from({length: 10}, (_, i) => '<option value="' + (i + 1) + '">passive_' + (i + 1) + '</option>').join("") +
+                '</select></div>';
+
+            modal.style.zIndex = "20000";
+            modal.style.display = "flex";
+
+            const closeCustom = () => {
+                modal.style.display = "none";
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+                closeBtn.onclick = null;
+            };
+            cancelBtn.onclick = closeCustom;
+            closeBtn.onclick = closeCustom;
+
+            okBtn.onclick = async () => {
+                const propId = parseInt(document.getElementById("newPassivePropSelect").value, 10) || 0;
+                const modVal = parseFloat(document.getElementById("newPassiveModInput").value) || 0;
+                const slotIdx = parseInt(document.getElementById("newPassiveSlotSelect").value, 10) || 1;
+
+                const resp = await fetch("/api/modules/" + encodeURIComponent(ACTIVE_MODULE_UID) + "/passives", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
+                    body: JSON.stringify({property_id: propId, modifier: modVal})
+                });
+                const res = await resp.json();
+                closeCustom();
+                if (!resp.ok || !res.passive) return;
+
+                PASSIVES_MAP[String(res.passive.id)] = res.passive;
+                const targetInp = document.getElementById("edPassive" + slotIdx);
+                const targetHint = document.getElementById("edPassiveHint" + slotIdx);
+                if (targetInp) {
+                    targetInp.value = String(res.passive.id);
+                    isEditorDirty = true;
+                }
+                if (targetHint) {
+                    targetHint.textContent = "(" + res.passive.summary + ")";
+                }
+            };
+        });
+    }
+
+    const createUpgradeBtn = document.getElementById("createUpgradeBtn");
+    if (createUpgradeBtn) {
+        const updateCreateUpgradeState = () => {
+            let hasFreeSlot = false;
+            for (let uIdx = 1; uIdx <= 4; uIdx++) {
+                const sEl = document.getElementById("edUpgrade" + uIdx);
+                if (sEl && Number(sEl.value) === 0) {
+                    hasFreeSlot = true;
+                    break;
+                }
+            }
+            createUpgradeBtn.disabled = !hasFreeSlot;
+            createUpgradeBtn.style.opacity = hasFreeSlot ? "1" : "0.45";
+            createUpgradeBtn.style.cursor = hasFreeSlot ? "pointer" : "not-allowed";
+            createUpgradeBtn.title = hasFreeSlot ? "" : "Заняты все 4 слота улучшений (upgrade_1..4)";
+        };
+        updateCreateUpgradeState();
+        for (let uIdx = 1; uIdx <= 4; uIdx++) {
+            const sEl = document.getElementById("edUpgrade" + uIdx);
+            if (sEl) sEl.addEventListener("change", updateCreateUpgradeState);
+        }
+
+        createUpgradeBtn.addEventListener("click", async () => {
+            let targetSlot = 0;
+            for (let uIdx = 1; uIdx <= 4; uIdx++) {
+                const sEl = document.getElementById("edUpgrade" + uIdx);
+                if (sEl && Number(sEl.value) === 0) {
+                    targetSlot = uIdx;
+                    break;
+                }
+            }
+            if (targetSlot === 0) return;
+
+            const form = await openGothicDialog({
+                title: "Новое улучшение способности (" + targetSlot + "/4)",
+                message: "Улучшение будет привязано к «" + data.name + "» и размещено вдоль её грани:",
+                fields: [
+                    {
+                        name: "name",
+                        label: "Название улучшения",
+                        defaultValue: data.name + " II",
+                        placeholder: "Усиленный удар"
+                    }
+                ],
+                okText: "Создать улучшение"
+            });
+            if (!form || !form.name) return;
+
+            const existingUps = Object.values(NODES_BY_ID).filter(
+                (n) => (n.is_upgrade || Number(n.type_use) === 4) && Number(n.req_1) === Number(data.id)
+            );
+            const occupiedDirs = new Set(
+                existingUps.map((u) => {
+                    const sx = Number(u.x) >= Number(data.x) ? 1 : -1;
+                    const sy = Number(u.y) >= Number(data.y) ? 1 : -1;
+                    return sx + ":" + sy;
+                })
+            );
+            const offsets = [
+                {sx: 1, sy: -1},
+                {sx: 1, sy: 1},
+                {sx: -1, sy: -1},
+                {sx: -1, sy: 1}
+            ];
+            const freeDir = offsets.find((d) => !occupiedDirs.has(d.sx + ":" + d.sy)) || offsets[(targetSlot - 1) % 4];
+            const offX = data.shape === "modal" ? 26.5 : 38.0;
+            const offY = 52.0;
+            const upX = Math.round((Number(data.x) + freeDir.sx * offX) * 10) / 10;
+            const upY = Math.round((Number(data.y) + freeDir.sy * offY) * 10) / 10;
+
+            const resp = await fetch("/api/tree/ability", {
+                method: "POST",
+                headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
+                body: JSON.stringify({
+                    module_uid: ACTIVE_MODULE_UID,
+                    class_key: ACTIVE_CLASS_KEY,
+                    school_prefix: data.school_prefix,
+                    name: form.name,
+                    shape: "upgrade",
+                    type_use: 4,
+                    icon: data.icon,
+                    x: upX,
+                    y: upY,
+                    req_1: Number(data.id),
+                    cost: 0,
+                    cooldown: 0
+                })
+            });
+            const resData = await resp.json();
+            if (!resp.ok || !resData.node) return;
+
+            const createdUp = resData.node;
+            createdUp.is_upgrade = true;
+            createdUp.shape = data.shape;
+            NODES_BY_ID[createdUp.id] = createdUp;
+            createdInSession.add(Number(createdUp.id));
+
+            const card = nodeEl ? nodeEl.closest(".da-school-card") : null;
+            const canvas = card ? card.querySelector(".da-branch-canvas") : null;
+            if (canvas) {
+                const upEl = document.createElement("div");
+                upEl.className = "da-node shape-" + createdUp.shape + " is-upgrade";
+                upEl.dataset.nodeId = String(createdUp.id);
+                upEl.dataset.school = createdUp.school_prefix;
+                upEl.title = createdUp.name + " (" + createdUp.label + ")";
+                setNodePosition(upEl, createdUp.x, createdUp.y);
+                upEl.innerHTML = '<img src="/static/img/' + escAttr(createdUp.icon || "ico_attack") + '.png" alt="' + escAttr(createdUp.name) + '">';
+                canvas.appendChild(upEl);
+                bindNodeInteractions(upEl);
+            }
+
+            for (let uIdx = 1; uIdx <= 4; uIdx++) {
+                const sEl = document.getElementById("edUpgrade" + uIdx);
+                if (sEl) {
+                    const opt = document.createElement("option");
+                    opt.value = String(createdUp.id);
+                    opt.textContent = createdUp.name + " (ID " + createdUp.id + ")";
+                    if (uIdx === targetSlot) opt.selected = true;
+                    sEl.appendChild(opt);
+                }
+            }
+            isEditorDirty = true;
+            updateCreateUpgradeState()
+        });
+    }
 
     // Добавляем кастомные тёмно-золотые кнопки +/- ко всем числовым полям редактора
     inspectorContent.querySelectorAll('input[type="number"]').forEach((inp) => {
@@ -1198,6 +1613,13 @@ function openAbilityEditor(data, pendingX, pendingY) {
             const el = document.getElementById("edInt" + idx);
             extraRaw["int_" + idx] = el ? (parseInt(el.value, 10) || 0) : 0;
         }
+        for (let uIdx = 1; uIdx <= 4; uIdx++) {
+            const uSel = document.getElementById("edUpgrade" + uIdx);
+            if (uSel) {
+                extraRaw["upgrade_" + uIdx] = parseInt(uSel.value, 10) || 0;
+            }
+        }
+
 
         const body = {
             module_uid: ACTIVE_MODULE_UID,
@@ -1243,11 +1665,26 @@ function openAbilityEditor(data, pendingX, pendingY) {
         NODES_BY_ID[updatedNode.id] = updatedNode;
 
         if (nodeEl) {
+            const isUp = Boolean(updatedNode.is_upgrade || updatedNode.shape === "upgrade" || Number(updatedNode.type_use) === 4);
+            const parentNode = isUp ? NODES_BY_ID[String(updatedNode.req_1)] : null;
+            const visualShape = isUp ? (parentNode ? parentNode.shape : "active") : (updatedNode.shape || "active");
+            nodeEl.className = "da-node shape-" + visualShape + (isUp ? " is-upgrade" : "") + " selected";
             setNodePosition(nodeEl, updatedNode.x, updatedNode.y);
             nodeEl.title = updatedNode.name + " (" + updatedNode.label + ")";
             const imgEl = nodeEl.querySelector("img");
             if (imgEl && updatedNode.icon) {
                 imgEl.src = "/static/img/" + updatedNode.icon + ".png";
+            }
+            if (!isUp) {
+                Object.values(NODES_BY_ID).forEach((child) => {
+                    if ((child.is_upgrade || Number(child.type_use) === 4) && Number(child.req_1) === Number(updatedNode.id)) {
+                        child.shape = visualShape;
+                        const childEl = document.querySelector('.da-node[data-node-id="' + child.id + '"]');
+                        if (childEl) {
+                            childEl.className = "da-node shape-" + visualShape + " is-upgrade";
+                        }
+                    }
+                });
             }
             rebuildSchoolEdges(nodeEl.closest(".da-school-card"));
         }

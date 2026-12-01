@@ -459,3 +459,42 @@ def load_properties_map() -> dict[int, dict[str, Any]]:
                     "name_strref": int(r[str_col]),
                 }
     return result
+
+
+@lru_cache(maxsize=1)
+def load_guitypes_list() -> list[dict[str, int]]:
+    """Загружает список веток и специализаций из data/gda/guitypes/guitypes*.xlsx."""
+    files = _find_all_gda_tables("guitypes", sub_folder="guitypes")
+    if not files:
+        return []
+
+    def _as_int(val: Any, default: int = 0) -> int:
+        try:
+            if val is None or (isinstance(val, float) and val != val):
+                return default
+            s = str(val).strip()
+            return int(float(s)) if s else default
+        except (TypeError, ValueError):
+            return default
+
+    rows_out: list[dict[str, int]] = []
+    for fpath in files:
+        df = _read_gda_table(fpath)
+        if df.empty or "ID" not in df.columns:
+            continue
+        for _, r in df.iterrows():
+            gid = _as_int(r.get("ID"), 0)
+            if gid <= 0:
+                continue
+            rows_out.append(
+                {
+                    "id": gid,
+                    "string_name": _as_int(r.get("string_name"), 0),
+                    "prerequisite": _as_int(r.get("prerequisite"), 0),
+                    "root": _as_int(r.get("root"), 0),
+                    "visible": _as_int(r.get("$12333E6C"), 1),
+                    "isspec": _as_int(r.get("isspec"), 0),
+                }
+            )
+    rows_out.sort(key=lambda x: x["id"])
+    return rows_out

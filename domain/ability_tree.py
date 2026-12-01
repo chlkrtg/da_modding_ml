@@ -9,7 +9,7 @@ import pandas as pd
 from sqlalchemy import insert, select
 
 from infrastructure.db import Base, SessionLocal, engine
-from infrastructure.gda_parser import load_abi_base_df
+from infrastructure.gda_parser import load_abi_base_df, load_guitypes_list
 from infrastructure.models import UserAbilityModel
 from infrastructure.tlk_parser import (
     format_da2_description,
@@ -89,11 +89,28 @@ def build_class_trees(
     class_df = class_df[~class_df["Label"].str.contains("_ZONE_", na=False)]
     class_df = class_df[class_df["icon"].fillna("").astype(str).str.strip() != ""]
 
+    gui_range = {"warrior": (100, 199), "rogue": (200, 299), "mage": (300, 399)}.get(
+        class_key, (300, 399)
+    )
+    guitypes_entries = [
+        g for g in load_guitypes_list() if gui_range[0] <= int(g["id"]) <= gui_range[1]
+    ]
+    gui_by_root: dict[int, dict[str, int]] = {}
+    for g in guitypes_entries:
+        if int(g["root"]) > 0:
+            gui_by_root[int(g["root"])] = g
+        if int(g["prerequisite"]) > 0:
+            gui_by_root[int(g["prerequisite"])] = g
+
     roots = class_df[class_df["Label"].str.endswith("_ROOT", na=False)].sort_values("ID")
     trees: list[dict[str, Any]] = []
 
     for _, root_row in roots.iterrows():
         root_id = int(root_row["ID"])
+        gui_info = gui_by_root.get(root_id) or gui_by_root.get(root_id - 1) or {}
+        gui_type_id = int(gui_info.get("id", 0))
+        is_spec = bool(int(gui_info.get("isspec", 0)))
+
         school_prefix = str(root_row["Label"]).replace("_ROOT", "_")
         school_rows = class_df[
             (class_df["ID"] == root_id)
@@ -169,6 +186,10 @@ def build_class_trees(
                             )
                     else:
                         raw_abi_row[str(col_name)] = str(val_raw)
+
+            if nid == root_id:
+                raw_abi_row["gui_type_id"] = gui_type_id
+                raw_abi_row["is_spec"] = 1 if is_spec else 0
 
             nodes.append(
                 {
@@ -333,7 +354,7 @@ def build_class_trees(
                         }
                     )
 
-        root_str_id = int(root_row["string_name"])
+        root_str_id = int(root_row["string_name"]) or int(gui_info.get("string_name", 0))
         root_loc_name = tlk_strings.get(root_str_id, "").strip()
         fallback_title = (
             str(root_row["Label"]).replace(class_prefix, "").replace("_ROOT", "").replace("_", " ")
@@ -342,6 +363,8 @@ def build_class_trees(
         trees.append(
             {
                 "root_id": root_id,
+                "gui_type_id": gui_type_id,
+                "is_spec": is_spec,
                 "school_prefix": school_prefix,
                 "title": root_loc_name if root_loc_name else fallback_title,
                 "root_icon": str(root_row["icon"]).strip(),
@@ -554,6 +577,9 @@ def build_user_class_trees(
                         }
                     )
 
+        root_raw = root_row.raw_fields or {}
+        gui_type_id = int(root_raw.get("gui_type_id") or 0)
+        is_spec = bool(int(root_raw.get("is_spec") or 0))
         fallback_title = (
             root_row.label.replace(class_prefix, "").replace("_ROOT", "").replace("_", " ")
         )
@@ -561,6 +587,8 @@ def build_user_class_trees(
         trees.append(
             {
                 "root_id": int(root_row.ability_id),
+                "gui_type_id": gui_type_id,
+                "is_spec": is_spec,
                 "school_prefix": school_prefix,
                 "title": school_title,
                 "root_icon": root_row.icon,
