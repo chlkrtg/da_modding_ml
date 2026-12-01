@@ -41,7 +41,16 @@
     const link = e.target.closest("a[href]");
     if (!link) return;
     const href = link.getAttribute("href");
-    if (!href || href.startsWith("#") || href.startsWith("http") || link.target === "_blank") return;
+    if (
+      !href ||
+      href.startsWith("#") ||
+      href.startsWith("http") ||
+      href.startsWith("blob:") ||
+      href.startsWith("data:") ||
+      link.hasAttribute("download") ||
+      link.dataset.noLoader === "1" ||
+      link.target === "_blank"
+    ) return;
     e.preventDefault();
     curtain.classList.add("active");
     setTimeout(() => {

@@ -85,31 +85,63 @@ def get_passives_dictionary(user_id: int, module_uid: str) -> dict[str, dict[str
 
 
 def build_manifest_xml(mod: ModModuleModel, publisher: str) -> str:
-    """Формирует содержимое manifest.xml для модуля DA2."""
+    """Формирует manifest.xml строго по рабочему образцу AddIn для Dragon Age II."""
+    uid_upper = mod.uid.strip().upper()
+    title_safe = mod.title.replace("]]>", "]]&gt;")
+    desc_safe = (mod.description or "").replace("]]>", "]]&gt;")
+    pub_safe = (publisher or "").replace("]]>", "]]&gt;")
+
+    locales = (
+        "en-us",
+        "fr-fr",
+        "it-it",
+        "de-de",
+        "es-es",
+        "pl-pl",
+        "ru-ru",
+        "pseudo",
+        "cs-cz",
+        "hu-hu",
+    )
+
+    def _loc_block(tag: str, default_text: str, cdata_text: str) -> str:
+        lines = [f'\t\t\t<{tag} DefaultText="{escape(default_text)}">']
+        for loc in locales:
+            lines.append(f"\t\t\t\t<{loc}>")
+            lines.append(f"\t\t\t\t\t<![CDATA[{cdata_text}]]>")
+            lines.append(f"\t\t\t\t</{loc}>")
+        lines.append(f"\t\t\t</{tag}>")
+        return "\n".join(lines)
+
+    title_xml = _loc_block("Title", mod.title, title_safe)
+    desc_xml = _loc_block("Description", mod.description or "", desc_safe)
+    rating_xml = _loc_block("Rating", "", "")
+    rating_desc_xml = _loc_block("RatingDescription", "", "")
+    url_xml = _loc_block("URL", "", "")
+    pub_xml = _loc_block("Publisher", publisher or "", pub_safe)
+
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-        "<Manifest>\n"
+        '<Manifest Type="AddIn">\n'
         "\t<AddInsList>\n"
-        f'\t\t<AddInItem UID="{escape(mod.uid)}" Name="{escape(mod.title)}" '
-        'ExtendedModuleUID="dragonage_v1" Priority="100" Enabled="1" State="2" Format="1">\n'
-        "\t\t\t<Title>\n"
-        f"\t\t\t\t<en-us>{escape(mod.title)}</en-us>\n"
-        "\t\t\t</Title>\n"
-        "\t\t\t<Description>\n"
-        f"\t\t\t\t<en-us>{escape(mod.description)}</en-us>\n"
-        "\t\t\t</Description>\n"
-        f"\t\t\t<Image>{escape(mod.image)}</Image>\n"
-        f"\t\t\t<Version>{escape(mod.version)}</Version>\n"
-        "\t\t\t<GameVersion>1.0</GameVersion>\n"
-        "\t\t\t<Type>0</Type>\n"
+        f'\t\t<AddInItem UID="{escape(uid_upper)}" Name="{escape(uid_upper)}" '
+        'ExtendedModuleUID="campaign_base" Priority="100" Enabled="1" State="2" Format="1">\n'
+        f"{title_xml}\n"
+        f"{desc_xml}\n"
+        f"\t\t\t<Image>{escape(mod.image or mod.uid.lower())}</Image>\n"
+        f"{rating_xml}\n"
+        f"{rating_desc_xml}\n"
+        f"{url_xml}\n"
         f"\t\t\t<ReleaseDate>{escape(mod.release_date)}</ReleaseDate>\n"
-        "\t\t\t<URL></URL>\n"
-        "\t\t\t<Publisher>\n"
-        f"\t\t\t\t<en-us>{escape(publisher)}</en-us>\n"
-        "\t\t\t</Publisher>\n"
-        "\t\t\t<PrereqList>\n"
-        '\t\t\t\t<PrereqItem Name="dragonage_v1" Type="1"/>\n'
-        "\t\t\t</PrereqList>\n"
+        f"\t\t\t<Version>{escape(mod.version or '1.0')}</Version>\n"
+        "\t\t\t<GameVersion/>\n"
+        "\t\t\t<Type>1</Type>\n"
+        f"{pub_xml}\n"
+        "\t\t\t<PrereqList/>\n"
+        "\t\t\t<FileList>\n"
+        '\t\t\t\t<Folder src="packages/" Type="package"/>\n'
+        '\t\t\t\t<Folder src="addins/" Type="addin"/>\n'
+        "\t\t\t</FileList>\n"
         "\t\t</AddInItem>\n"
         "\t</AddInsList>\n"
         "</Manifest>\n"
@@ -376,10 +408,26 @@ def _coerce_xls_cell(val: Any, col_type: str) -> Any:
         return 0
 
 
-def pack_files_to_zip(files: dict[str, bytes]) -> bytes:
-    """Упаковывает несколько сгенерированных файлов в один ZIP-архив в памяти."""
+def pack_files_to_zip(files: dict[str, bytes], module_uid: str) -> bytes:
+    """Упаковывает файлы мода в каноничную структуру папок BioWare Addins/<uid>/."""
     buf = io.BytesIO()
+    root = module_uid.strip()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for empty_dir in (
+            f"{root}/core/data/gda/",
+            f"{root}/core/data/icons/",
+            f"{root}/core/data/ncs and nss/",
+            f"{root}/core/data/uti/",
+            f"{root}/module/",
+        ):
+            zf.writestr(empty_dir, b"")
+
         for fname, content in files.items():
-            zf.writestr(fname, content)
+            if fname == "manifest.xml":
+                arc_path = f"{root}/manifest.xml"
+            elif fname.endswith(".gda"):
+                arc_path = f"{root}/core/data/gda/{fname}"
+            else:
+                arc_path = f"{root}/core/data/{fname}"
+            zf.writestr(arc_path, content)
     return buf.getvalue()

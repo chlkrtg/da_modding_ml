@@ -453,15 +453,17 @@ if (runExportBtn && openExportModalBtn) {
         }
 
         const blob = await resp.blob();
-        const link = document.createElement("a");
         const blobUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
         link.href = blobUrl;
         link.download = filename;
+        link.dataset.noLoader = "1";
+        link.style.display = "none";
+        link.addEventListener("click", (ev) => ev.stopPropagation());
         document.body.appendChild(link);
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-
 
         exportStatusMsg.innerHTML = '<span style="color:#8ecae6;">Скачано: ' + escAttr(filename) + '</span>';
     });

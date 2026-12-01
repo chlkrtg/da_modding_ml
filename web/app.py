@@ -44,6 +44,7 @@ from infrastructure.repositories import (
 )
 from infrastructure.xls_generator import generate_xls
 from services.app_service import AppService, AuthError
+from services.mod_export_service import build_manifest_xml
 from web.forms import AbilityForm, AuthForm
 
 Base.metadata.create_all(bind=engine)
@@ -523,8 +524,6 @@ def api_reset_campaign() -> Response:
 @login_required
 def api_download_manifest(uid: str) -> Response | tuple[Response, int]:
     """Генерирует и отдаёт файл manifest.xml для выбранного модуля пользователя."""
-    from xml.sax.saxutils import escape
-
     from sqlalchemy import select
 
     from infrastructure.models import ModModuleModel
@@ -537,42 +536,16 @@ def api_download_manifest(uid: str) -> Response | tuple[Response, int]:
             )
         ).first()
 
-    if mod is None:
-        return jsonify({"error": "Модуль не найден"}), 404
+        if mod is None:
+            return jsonify({"error": "Модуль не найден"}), 404
 
-    xml_text = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-        "<Manifest>\n"
-        "\t<AddInsList>\n"
-        f'\t\t<AddInItem UID="{escape(mod.uid)}" Name="{escape(mod.title)}" '
-        'ExtendedModuleUID="dragonage_v1" Priority="100" Enabled="1" State="2" Format="1">\n'
-        "\t\t\t<Title>\n"
-        f"\t\t\t\t<en-us>{escape(mod.title)}</en-us>\n"
-        "\t\t\t</Title>\n"
-        "\t\t\t<Description>\n"
-        f"\t\t\t\t<en-us>{escape(mod.description)}</en-us>\n"
-        "\t\t\t</Description>\n"
-        f"\t\t\t<Image>{escape(mod.image)}</Image>\n"
-        f"\t\t\t<Version>{escape(mod.version)}</Version>\n"
-        "\t\t\t<GameVersion>1.0</GameVersion>\n"
-        "\t\t\t<Type>0</Type>\n"
-        f"\t\t\t<ReleaseDate>{escape(mod.release_date)}</ReleaseDate>\n"
-        "\t\t\t<URL></URL>\n"
-        "\t\t\t<Publisher>\n"
-        f"\t\t\t\t<en-us>{escape(current_user.username)}</en-us>\n"
-        "\t\t\t</Publisher>\n"
-        "\t\t\t<PrereqList>\n"
-        '\t\t\t\t<PrereqItem Name="dragonage_v1" Type="1"/>\n'
-        "\t\t\t</PrereqList>\n"
-        "\t\t</AddInItem>\n"
-        "\t</AddInsList>\n"
-        "</Manifest>\n"
-    )
-    return Response(
-        xml_text,
-        mimetype="application/xml",
-        headers={"Content-Disposition": 'attachment; filename="manifest.xml"'},
-    )
+        xml_content = build_manifest_xml(mod, current_user.username)
+
+        return Response(
+            xml_content.encode("utf-8"),
+            mimetype="application/xml; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="manifest.xml"'},
+        )
 
 
 @app.route("/api/modules/<uid>", methods=["DELETE"])
@@ -720,7 +693,7 @@ def api_export_module(uid: str) -> Response | tuple[Response, int]:
             },
         )
 
-    zip_bytes = pack_files_to_zip(files)
+    zip_bytes = pack_files_to_zip(files, module_uid=clean_uid)
     zip_name = f"{clean_uid}_export.zip"
     encoded_zip = quote(zip_name)
     return Response(
