@@ -55,12 +55,12 @@
 }
 
 .da-auth-frame .da-frame-title span:last-child {
-  font-size: 0.95rem !important;
+  font-size: 1.25rem !important;
 }
 
 .da-auth-label {
   display: block;
-  font-size: 1.05rem;
+  font-size: 1.1rem;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--da-gold-bright);

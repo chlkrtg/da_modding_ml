@@ -261,7 +261,7 @@ body {
 
 .da-gothic-label {
   display: block;
-  font-size: 0.76rem;
+  font-size: 1rem;
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: #cbbba3;
@@ -278,7 +278,7 @@ body {
   border: 1px solid rgba(150, 118, 58, 0.55);
   padding: 6px 10px;
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: 1.25rem;
   border-radius: 2px;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -337,7 +337,7 @@ body {
 }
 
 .da-editor-section-title {
-  font-size: 0.74rem;
+  font-size: 1.25rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--da-gold);

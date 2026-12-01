@@ -106,7 +106,7 @@
                 </button>
                 {% else %}
                 <button type="button" id="toggleManifestDrawerBtn" class="da-nav-btn py-1 px-2"
-                        style="font-size: 0.9rem;">
+                        style="font-size: 1rem;">
                     Паспорт модуля
                 </button>
                 <button type="button" id="downloadManifestBtn"
@@ -148,35 +148,36 @@
                 </div>
                 <div class="da-editor-form">
                     <div>
-                        <label class="da-gothic-label" style="font-size: 0.9rem;">UID модуля (напр. <code>warrior_usurper_spec</code>)</label>
+                        <label class="da-gothic-label">UID модуля (напр. <code>warrior_usurper_spec</code>)</label>
                         <input type="text" id="modUidInput" class="da-gothic-input"
                                value="{{ '' if active_module.is_builtin else active_module.uid }}"
                                placeholder="warrior_usurper_spec">
                     </div>
                     <div>
-                        <label class="da-gothic-label" style="font-size: 0.9rem;">Название модуля (Title)</label>
+                        <label class="da-gothic-label">Название модуля (Title)</label>
                         <input type="text" id="modTitleInput" class="da-gothic-input"
                                value="{{ '' if active_module.is_builtin else active_module.title }}"
                                placeholder="Специализация: Узурпатор">
                     </div>
                     <div>
-                        <label class="da-gothic-label" style="font-size: 0.9rem;">Описание (Description)</label>
+                        <label class="da-gothic-label">Описание (Description)</label>
                         <textarea id="modDescInput" rows="2" class="da-gothic-textarea"
+                                  style = "resize: vertical; min-height: 100px;"
                                   placeholder="Добавляет новое древо специализации...">{{ '' if active_module.is_builtin else active_module.description }}</textarea>
                     </div>
                     <div class="da-editor-grid-3">
                         <div>
-                            <label class="da-gothic-label" style="font-size: 0.9rem;">Версия</label>
+                            <label class="da-gothic-label">Версия</label>
                             <input type="text" id="modVersionInput" class="da-gothic-input"
                                    value="{{ active_module.version or '1.0' }}">
                         </div>
                         <div>
-                            <label class="da-gothic-label" style="font-size: 0.9rem;">Иконка</label>
+                            <label class="da-gothic-label">Иконка</label>
                             <input type="text" id="modImageInput" class="da-gothic-input"
                                    value="{{ active_module.image or '' }}" placeholder="spec_icon">
                         </div>
                         <div>
-                            <label class="da-gothic-label" style="font-size: 0.9rem;">Дата релиза</label>
+                            <label class="da-gothic-label">Дата релиза</label>
                             <input type="text" id="modDateInput" class="da-gothic-input"
                                    value="{{ active_module.release_date or '' }}" placeholder="2026-11-30">
                         </div>

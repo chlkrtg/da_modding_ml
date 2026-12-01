@@ -1,6 +1,124 @@
 const viewport = document.getElementById("schoolsViewport");
 const csrfToken = (viewport && viewport.dataset.csrf) || "";
 const CHAT_URL = (viewport && viewport.dataset.chatUrl) || "/chat";
+const dirtyCoords = {};
+const pendingDeletes = new Set();
+const deletedSnapshots = {};
+
+const origCoordsSnapshot = {};
+let isEditorDirty = false;
+
+function hasUnsavedChanges() {
+    return isEditorDirty || Object.keys(dirtyCoords).length > 0 || pendingDeletes.size > 0;
+}
+
+function revertAllUnsavedChanges() {
+    // 1. Возвращаем удалённые узлы обратно в NODES_BY_ID и показываем их на холсте
+    pendingDeletes.forEach((delId) => {
+        const snap = deletedSnapshots[delId];
+        if (snap) {
+            NODES_BY_ID[delId] = snap.node;
+            Object.entries(snap.brokenReqs).forEach(([peerId, reqs]) => {
+                if (NODES_BY_ID[peerId]) {
+                    NODES_BY_ID[peerId].req_1 = reqs.req_1;
+                    NODES_BY_ID[peerId].req_2 = reqs.req_2;
+                }
+            });
+            const el = document.querySelector('.da-node[data-node-id="' + delId + '"]');
+            if (el) el.style.display = "";
+        }
+    });
+    pendingDeletes.clear();
+    Object.keys(deletedSnapshots).forEach((k) => delete deletedSnapshots[k]);
+
+    // 2. Откатываем сдвинутые координаты
+    Object.entries(origCoordsSnapshot).forEach(([nid, orig]) => {
+        const nd = NODES_BY_ID[nid];
+        if (nd) {
+            nd.x = orig.x;
+            nd.y = orig.y;
+        }
+        const nEl = document.querySelector('.da-node[data-node-id="' + nid + '"]');
+        if (nEl) {
+            setNodePosition(nEl, orig.x, orig.y);
+        }
+    });
+    document.querySelectorAll(".da-school-card").forEach((card) => rebuildSchoolEdges(card));
+    Object.keys(dirtyCoords).forEach((k) => delete dirtyCoords[k]);
+    Object.keys(origCoordsSnapshot).forEach((k) => delete origCoordsSnapshot[k]);
+    isEditorDirty = false;
+}
+
+async function saveAllPendingChanges() {
+    const coordReqs = Object.entries(dirtyCoords).map(([nid, coords]) =>
+        fetch("/api/tree/ability/" + nid, {
+            method: "PUT",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
+            body: JSON.stringify({module_uid: ACTIVE_MODULE_UID, x: coords.x, y: coords.y})
+        })
+    );
+    const deleteReqs = Array.from(pendingDeletes).map((delId) =>
+        fetch("/api/tree/ability/" + delId + "?module=" + encodeURIComponent(ACTIVE_MODULE_UID), {
+            method: "DELETE",
+            headers: {"X-CSRFToken": csrfToken}
+        })
+    );
+    const responses = await Promise.all([...coordReqs, ...deleteReqs]);
+    if (responses.some((r) => !r.ok)) return false;
+
+    pendingDeletes.forEach((delId) => {
+        const el = document.querySelector('.da-node[data-node-id="' + delId + '"]');
+        if (el) el.remove();
+    });
+    pendingDeletes.clear();
+    Object.keys(deletedSnapshots).forEach((k) => delete deletedSnapshots[k]);
+    Object.keys(dirtyCoords).forEach((k) => delete dirtyCoords[k]);
+    Object.keys(origCoordsSnapshot).forEach((k) => delete origCoordsSnapshot[k]);
+    return true;
+}
+
+window.addEventListener("beforeunload", (e) => {
+    if (hasUnsavedChanges()) {
+        e.preventDefault();
+        e.returnValue = "";
+    }
+});
+
+function rebuildSchoolEdges(card) {
+    if (!card) return;
+    const svg = card.querySelector("svg.da-branch-lines");
+    if (!svg) return;
+
+    const schoolNodes = [];
+    card.querySelectorAll(".da-node").forEach((nEl) => {
+        const nd = NODES_BY_ID[nEl.dataset.nodeId];
+        if (nd) schoolNodes.push(nd);
+    });
+    const byId = Object.fromEntries(schoolNodes.map((n) => [Number(n.id), n]));
+
+    while (svg.firstChild) {
+        svg.removeChild(svg.firstChild);
+    }
+
+    const svgNs = svg.namespaceURI;
+    schoolNodes.forEach((n) => {
+        if (n.is_upgrade) return;
+        [Number(n.req_1 || 0), Number(n.req_2 || 0)].forEach((reqId) => {
+            const parent = byId[reqId];
+            if (!parent) return;
+
+            ["edge-outer", "edge-inner"].forEach((cls) => {
+                const line = document.createElementNS(svgNs, "line");
+                line.setAttribute("class", cls);
+                line.setAttribute("x1", String(Number(parent.x)));
+                line.setAttribute("y1", String(Number(parent.y)));
+                line.setAttribute("x2", String(Number(n.x)));
+                line.setAttribute("y2", String(Number(n.y)));
+                svg.appendChild(line);
+            });
+        });
+    });
+}
 
 function openGothicDialog({title, message, fields = [], okText = "Подтвердить", danger = false}) {
     return new Promise((resolve) => {
@@ -97,21 +215,35 @@ if (topEditBtn) {
     });
 }
 if (topDeleteBtn) {
-    topDeleteBtn.addEventListener("click", async () => {
+    topDeleteBtn.addEventListener("click", () => {
         if (!selectedAbilityData) return;
-        const ok = await openGothicDialog({
-            title: "Удаление способности",
-            message: "Удалить «" + selectedAbilityData.name + "» в модуле " + ACTIVE_MODULE_UID + "?",
-            okText: "Удалить",
-            danger: true
+        const delId = Number(selectedAbilityData.id);
+        const brokenReqs = {};
+        Object.values(NODES_BY_ID).forEach((nd) => {
+            if (Number(nd.req_1) === delId || Number(nd.req_2) === delId) {
+                brokenReqs[nd.id] = {req_1: nd.req_1, req_2: nd.req_2};
+                if (Number(nd.req_1) === delId) nd.req_1 = 0;
+                if (Number(nd.req_2) === delId) nd.req_2 = 0;
+            }
         });
-        if (!ok) return;
 
-        const url = "/api/tree/ability/" + selectedAbilityData.id + "?module=" + encodeURIComponent(ACTIVE_MODULE_UID);
-        const resp = await fetch(url, {method: "DELETE", headers: {"X-CSRFToken": csrfToken}});
-        if (resp.ok) window.location.reload();
+        deletedSnapshots[delId] = {node: {...selectedAbilityData}, brokenReqs};
+        pendingDeletes.add(delId);
+        delete NODES_BY_ID[delId];
+        delete dirtyCoords[delId];
+
+        const delEl = document.querySelector('.da-node[data-node-id="' + delId + '"]');
+        const card = delEl ? delEl.closest(".da-school-card") : null;
+        if (delEl) delEl.style.display = "none";
+        if (card) rebuildSchoolEdges(card);
+
+        selectedAbilityData = null;
+        if (inspectorToolbar) inspectorToolbar.style.display = "none";
+        inspectorContent.innerHTML =
+            '<div class="text-da-muted small">Способность помечена на удаление. Сохраните изменения при выходе или в редакторе.</div>';
     });
 }
+
 if (topBalanceBtn) {
     topBalanceBtn.addEventListener("click", async () => {
         if (!selectedAbilityData) return;
@@ -150,6 +282,8 @@ document.querySelectorAll(".da-node").forEach((el) => {
     el.style.top = el.dataset.top + "%";
     const img = el.querySelector("img");
     if (img) {
+        img.draggable = false;
+        img.addEventListener("dragstart", (ev) => ev.preventDefault());
         img.addEventListener("error", () => {
             if (img.src !== img.dataset.fallback) img.src = img.dataset.fallback;
         });
@@ -303,6 +437,23 @@ if (saveModuleBtn) {
             manifestStatusMsg.innerHTML = '<span class="text-danger">' + (data.error || "Ошибка сохранения") + '</span>';
             return;
         }
+        if (manifestMode === "edit" && data.module.uid === ACTIVE_MODULE_UID) {
+            manifestDrawer.dataset.origUid = data.module.uid;
+            manifestDrawer.dataset.origTitle = data.module.title;
+            manifestDrawer.dataset.origDesc = data.module.description || "";
+            manifestDrawer.dataset.origVersion = data.module.version || "1.0";
+            manifestDrawer.dataset.origImage = data.module.image || "";
+            manifestDrawer.dataset.origDate = data.module.release_date || "";
+
+            const activeOpt = moduleSelect ? moduleSelect.querySelector('option[value="' + ACTIVE_MODULE_UID + '"]') : null;
+            if (activeOpt) {
+                activeOpt.textContent = data.module.title + " [" + data.module.uid + "]";
+            }
+            manifestStatusMsg.innerHTML = '<span style="color:#8ecae6;">Паспорт модуля обновлён</span>';
+            setTimeout(closeManifestDrawer, 650);
+            return;
+        }
+
         const url = new URL(window.location.href);
         url.searchParams.set("module", data.module.uid);
         window.location.href = url.toString();
@@ -339,11 +490,60 @@ if (addSchoolBtn) {
                 code: code
             })
         });
-        if (resp.ok) window.location.reload();
+
+        const resData = await resp.json();
+        if (!resp.ok || !resData.node) return;
+
+        const rootNode = resData.node;
+        NODES_BY_ID[rootNode.id] = rootNode;
+
+        const card = document.createElement("div");
+        card.className = "da-school-card";
+        card.dataset.school = rootNode.school_prefix;
+        card.dataset.rootId = String(rootNode.id);
+
+        const svgNs = "http://w3.org";
+        const svg = document.createElementNS(svgNs, "svg");
+        svg.setAttribute("class", "da-branch-lines");
+        svg.setAttribute("viewBox", "-60 0 520 600");
+        svg.setAttribute("preserveAspectRatio", "none");
+
+        card.innerHTML =
+            '<div class="da-school-header d-flex justify-content-between align-items-center px-2">' +
+            '<span class="da-school-title">' + escAttr(rootNode.name) + '</span>' +
+            '<button type="button" class="da-add-ability-btn add-ability-to-school-btn" style="font-size: 1rem;" ' +
+            'data-school="' + escAttr(rootNode.school_prefix) + '" data-root-id="' + rootNode.id + '">+ Способность</button>' +
+            '</div>' +
+            '<div class="da-branch-canvas">' +
+            '<svg class="da-branch-lines" viewBox="-60 0 520 600" preserveAspectRatio="none"></svg>' +
+            '</div>';
+
+        const canvas = card.querySelector(".da-branch-canvas");
+
+        canvas.appendChild(svg);
+
+        const rEl = document.createElement("div");
+        rEl.className = "da-node shape-root";
+        rEl.dataset.nodeId = String(rootNode.id);
+        rEl.dataset.school = rootNode.school_prefix;
+        rEl.title = rootNode.name + " (" + rootNode.label + ")";
+        setNodePosition(rEl, rootNode.x, rootNode.y);
+        rEl.innerHTML = '<img src="/static/img/' + escAttr(rootNode.icon || "ico_attack") + '.png" alt="' + escAttr(rootNode.name) + '">';
+        canvas.appendChild(rEl);
+        bindNodeInteractions(rEl);
+
+        schoolsGrid.appendChild(card);
+        card.addEventListener("click", () => {
+            if (hasDragged || isLocked) return;
+            focusOnSchool(card);
+        });
+        const newAddBtn = card.querySelector(".add-ability-to-school-btn");
+        if (newAddBtn) bindAddAbilityButton(newAddBtn);
+        focusOnSchool(card);
     });
 }
 
-document.querySelectorAll(".add-ability-to-school-btn").forEach((btn) => {
+function bindAddAbilityButton(btn) {
     btn.addEventListener("click", async (e) => {
         e.stopPropagation();
         const form = await openGothicDialog({
@@ -360,7 +560,6 @@ document.querySelectorAll(".add-ability-to-school-btn").forEach((btn) => {
             okText: "Создать"
         });
         if (!form || !form.name) return;
-        const name = form.name;
 
         const resp = await fetch("/api/tree/ability", {
             method: "POST",
@@ -369,15 +568,53 @@ document.querySelectorAll(".add-ability-to-school-btn").forEach((btn) => {
                 module_uid: ACTIVE_MODULE_UID,
                 class_key: ACTIVE_CLASS_KEY,
                 school_prefix: btn.dataset.school,
-                name: name,
+                name: form.name,
                 x: 200,
                 y: 240,
                 req_1: parseInt(btn.dataset.rootId || "0", 10)
             })
         });
-        if (resp.ok) window.location.reload();
+        const resData = await resp.json();
+        if (!resp.ok || !resData.node) return;
+
+        const created = resData.node;
+        NODES_BY_ID[created.id] = created;
+
+        const card = btn.closest(".da-school-card");
+        const canvas = card ? card.querySelector(".da-branch-canvas") : null;
+        if (canvas) {
+            const nodeEl = document.createElement("div");
+            nodeEl.className = "da-node shape-" + created.shape + (created.is_upgrade ? " is-upgrade" : "");
+            nodeEl.dataset.nodeId = String(created.id);
+            nodeEl.dataset.school = created.school_prefix;
+            nodeEl.title = created.name + " (" + created.label + ")";
+            setNodePosition(nodeEl, created.x, created.y);
+
+            const img = document.createElement("img");
+            img.src = "/static/img/" + (created.icon || "ico_attack") + ".png";
+            img.dataset.fallback = "/static/img/ico_attack.png";
+            img.alt = created.name;
+            img.draggable = false;
+            img.addEventListener("dragstart", (ev) => ev.preventDefault());
+            img.addEventListener("error", () => {
+                if (img.src !== img.dataset.fallback) img.src = img.dataset.fallback;
+            });
+
+            nodeEl.appendChild(img);
+            canvas.appendChild(nodeEl);
+            bindNodeInteractions(nodeEl);
+            rebuildSchoolEdges(card);
+
+            if (!isLocked && card) focusOnSchool(card);
+            document.querySelectorAll(".da-node").forEach((n) => n.classList.remove("selected"));
+            nodeEl.classList.add("selected");
+            openAbilityEditor(created);
+        }
     });
-});
+}
+
+document.querySelectorAll(".add-ability-to-school-btn").forEach(bindAddAbilityButton);
+
 
 // Камера и зум
 let scale = 0.68;
@@ -418,7 +655,8 @@ function resetCamera(animated) {
     if (inspCol) inspCol.style.display = "none";
     if (treeInspector) treeInspector.classList.add("is-hidden");
     if (inspectorToolbar) inspectorToolbar.style.display = "none";
-
+    if (inspDragToggle) inspDragToggle.checked = false;
+    if (dragNodesToggle) dragNodesToggle.checked = false;
 
     const vpW = viewport.clientWidth;
     const gridW = schoolsGrid.offsetWidth || 1520;
@@ -472,11 +710,40 @@ resetCamera(false);
 window.addEventListener("resize", () => {
     if (!isLocked) resetCamera(false);
 });
-resetZoomBtn.addEventListener("click", () => resetCamera(true));
+
+async function requestExitTree() {
+    if (!isLocked || !hasUnsavedChanges()) {
+        resetCamera(true);
+        return;
+    }
+
+    const saveChoice = await openGothicDialog({
+        title: "Несохранённые изменения",
+        message: "В дереве остались несохранённые правки параметров или координат (X/Y). Сохранить их перед выходом?",
+        okText: "Сохранить и выйти"
+    });
+
+    if (saveChoice === true) {
+        const activeSaveBtn = document.getElementById("saveAbilityBtn");
+        if (activeSaveBtn && isEditorDirty) {
+            activeSaveBtn.click();
+        } else {
+            await saveAllPendingChanges();
+        }
+        isEditorDirty = false;
+        resetCamera(true);
+        return;
+    }
+
+    revertAllUnsavedChanges();
+    resetCamera(true);
+}
+
+resetZoomBtn.addEventListener("click", () => requestExitTree());
 document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
         closeManifestDrawer();
-        resetCamera(true);
+        requestExitTree();
     }
 });
 viewport.addEventListener("mousedown", (e) => {
@@ -703,6 +970,32 @@ function openAbilityEditor(data, pendingX, pendingY) {
     const raw = data.raw_fields || {};
     const pickStat = (k) => (base[k] !== undefined ? base[k] : (raw[k] !== undefined ? raw[k] : 0));
 
+    // Список базовых способностей этой ветки (без самой способности и без узлов улучшений)
+    const curSelfId = String(data.id);
+    const schoolPeers = Object.values(NODES_BY_ID)
+        .filter((n) => (
+            n.school_prefix === data.school_prefix &&
+            String(n.id) !== curSelfId &&
+            !n.is_upgrade &&
+            Number(n.type_use) !== 4
+        ))
+        .sort((a, b) => Number(a.id) - Number(b.id));
+
+
+    const buildReqOptions = (selectedId) => {
+        const cur = Number(selectedId || 0);
+        const opts = ['<option value="0"' + (cur === 0 ? " selected" : "") + '>— Нет зависимости —</option>'];
+        schoolPeers.forEach((peer) => {
+            const sel = Number(peer.id) === cur ? " selected" : "";
+            opts.push(
+                '<option value="' + peer.id + '"' + sel + '>' +
+                escAttr(peer.name) + ' (' + escAttr(peer.label) + ' · ID ' + peer.id + ')' +
+                '</option>'
+            );
+        });
+        return opts.join("");
+    };
+
     // Динамически собираем сетку всех float_1..12 (по 3 в ряд)
     const floatGridHtml = ['<div class="da-editor-grid-3">'];
     for (let idx = 1; idx <= 12; idx++) {
@@ -726,9 +1019,9 @@ function openAbilityEditor(data, pendingX, pendingY) {
     }
     intGridHtml.push('</div>');
 
-    // Сетка всех passive_1..12 (по 3 в ряд)
+    // Сетка всех passive_1..10 (по 3 в ряд)
     const passiveGridHtml = ['<div class="da-editor-grid-3">'];
-    for (let idx = 1; idx <= 12; idx++) {
+    for (let idx = 1; idx <= 10; idx++) {
         const key = "passive_" + idx;
         passiveGridHtml.push(
             '<div><label class="da-gothic-label">' + key + '</label>' +
@@ -760,14 +1053,19 @@ function openAbilityEditor(data, pendingX, pendingY) {
         '</select></div>',
         '</div>',
 
-        '<div class="da-editor-section-title">Позиция и требования в древе</div>',
-        '<div class="da-editor-grid-3">',
+        '<div class="da-editor-section-title">Позиция и связи в древе</div>',
+        '<div class="da-editor-grid-2">',
         '<div><label class="da-gothic-label">Координата X</label>',
         '<input type="number" id="edX" class="da-gothic-input" value="' + curX + '"></div>',
         '<div><label class="da-gothic-label">Координата Y</label>',
         '<input type="number" id="edY" class="da-gothic-input" value="' + curY + '"></div>',
-        '<div><label class="da-gothic-label">Треб. ID (req_1)</label>',
-        '<input type="number" id="edReq1" class="da-gothic-input" value="' + (data.req_1 || 0) + '"></div>',
+        '</div>',
+
+        '<div class="da-editor-grid-2">',
+        '<div><label class="da-gothic-label">Зависит от способности 1 (req_1)</label>',
+        '<select id="edReq1" class="da-gothic-select">' + buildReqOptions(data.req_1) + '</select></div>',
+        '<div><label class="da-gothic-label">Зависит от способности 2 (req_2)</label>',
+        '<select id="edReq2" class="da-gothic-select">' + buildReqOptions(data.req_2) + '</select></div>',
         '</div>',
 
         '<div class="da-editor-grid-2">',
@@ -790,7 +1088,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
         passiveGridHtml.join("",),
 
         '<div><label class="da-gothic-label">Описание (string_description)</label>',
-        '<textarea id="edDesc" rows="3" class="da-gothic-textarea">' + escAttr(data.description) + '</textarea></div>',
+        '<textarea id="edDesc" rows="3" class="da-gothic-textarea" style = "resize: vertical; min-height: 250px;">' + escAttr(data.description) + '</textarea></div>',
 
         '<div style="display: flex; gap: 10px; margin-top: 6px;">',
         '<button type="button" id="saveAbilityBtn" class="da-nav-btn" style="flex: 1;">Сохранить в БД</button>',
@@ -833,19 +1131,53 @@ function openAbilityEditor(data, pendingX, pendingY) {
         plusBtn.addEventListener("click", () => adjust(1));
     });
 
+    inspectorContent.querySelectorAll("input, select, textarea").forEach((el) => {
+        el.addEventListener("input", () => {
+            isEditorDirty = true;
+        });
+        el.addEventListener("change", () => {
+            isEditorDirty = true;
+        });
+    });
+
     const nodeEl = document.querySelector('.da-node[data-node-id="' + data.id + '"]');
     const edXInput = document.getElementById("edX");
     const edYInput = document.getElementById("edY");
+    const origReq1 = Number(data.req_1 || 0);
+    const origReq2 = Number(data.req_2 || 0);
+    const edReq1Select = document.getElementById("edReq1");
+    const edReq2Select = document.getElementById("edReq2");
 
     const syncPreview = () => {
-        setNodePosition(nodeEl, parseFloat(edXInput.value) || 0, parseFloat(edYInput.value) || 0);
+        const nx = parseFloat(edXInput.value) || 0;
+        const ny = parseFloat(edYInput.value) || 0;
+        data.x = nx;
+        data.y = ny;
+        data.req_1 = parseInt(edReq1Select.value, 10) || 0;
+        data.req_2 = parseInt(edReq2Select.value, 10) || 0;
+        setNodePosition(nodeEl, nx, ny);
+        if (nodeEl) {
+            rebuildSchoolEdges(nodeEl.closest(".da-school-card"));
+        }
     };
 
     edXInput.addEventListener("input", syncPreview);
     edYInput.addEventListener("input", syncPreview);
+    edReq1Select.addEventListener("change", syncPreview);
+    edReq2Select.addEventListener("change", syncPreview);
 
     document.getElementById("cancelEditBtn").addEventListener("click", () => {
+        isEditorDirty = false;
+        delete dirtyCoords[data.id];
+        delete origCoordsSnapshot[data.id];
+        data.x = origX;
+        data.y = origY;
         setNodePosition(nodeEl, origX, origY);
+        if (nodeEl) {
+            rebuildSchoolEdges(nodeEl.closest(".da-school-card"));
+        }
+        data.req_1 = origReq1;
+        data.req_2 = origReq2;
         openAbilityInspector(data);
     });
 
@@ -877,6 +1209,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
             x: parseFloat(edXInput.value) || 0,
             y: parseFloat(edYInput.value) || 0,
             req_1: parseInt(document.getElementById("edReq1").value, 10) || 0,
+            req_2: parseInt(edReq2Select.value, 10) || 0,
             cost: parseFloat(document.getElementById("edCost").value) || 0,
             cooldown: parseFloat(document.getElementById("edCd").value) || 0,
             float_1: extraRaw.float_1,
@@ -888,36 +1221,103 @@ function openAbilityEditor(data, pendingX, pendingY) {
         };
 
         balanceResultBox.innerHTML = '<span class="text-da-muted">Сохранение в БД...</span>';
-        const resp = await fetch("/api/tree/ability/" + data.id, {
-            method: "PUT",
-            headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
-            body: JSON.stringify(body)
-        });
+        delete dirtyCoords[data.id];
+
+        const [resp, pendingOk] = await Promise.all([
+            fetch("/api/tree/ability/" + data.id, {
+                method: "PUT",
+                headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
+                body: JSON.stringify(body)
+            }),
+            saveAllPendingChanges()
+        ]);
         const res = await resp.json();
-        if (!resp.ok) {
-            balanceResultBox.innerHTML = '<span class="text-danger">' + (res.error || "Ошибка") + '</span>';
+        if (!resp.ok || !pendingOk) {
+            balanceResultBox.innerHTML = '<span class="text-danger">' + (res.error || "Ошибка сохранения") + '</span>';
             return;
         }
-        window.location.reload();
-    });
 
+        isEditorDirty = false;
+        const updatedNode = res.node;
+
+        NODES_BY_ID[updatedNode.id] = updatedNode;
+
+        if (nodeEl) {
+            setNodePosition(nodeEl, updatedNode.x, updatedNode.y);
+            nodeEl.title = updatedNode.name + " (" + updatedNode.label + ")";
+            const imgEl = nodeEl.querySelector("img");
+            if (imgEl && updatedNode.icon) {
+                imgEl.src = "/static/img/" + updatedNode.icon + ".png";
+            }
+            rebuildSchoolEdges(nodeEl.closest(".da-school-card"));
+        }
+
+        openAbilityInspector(updatedNode);
+        balanceResultBox.innerHTML = '<span style="color:#8ecae6;">Изменения сохранены в БД</span>';
+    });
 }
 
-// Drag & Drop узлов
-document.querySelectorAll(".da-node").forEach((nodeEl) => {
-    let nodeDragging = false;
-    let nodeMoved = false;
+let dragNodeMoved = false;
 
-    nodeEl.addEventListener("mousedown", (e) => {
+function bindNodeInteractions(nodeEl) {
+    nodeEl.style.touchAction = "none";
+    nodeEl.style.userSelect = "none";
+    nodeEl.style.webkitUserDrag = "none";
+    nodeEl.draggable = false;
+
+    const innerImg = nodeEl.querySelector("img");
+    if (innerImg) {
+        innerImg.style.pointerEvents = "none";
+    }
+
+    const finishNodeDrag = (e, cancelled) => {
+        if (nodeEl.dataset.isPointerDragging !== "1") return;
+        delete nodeEl.dataset.isPointerDragging;
+        nodeEl.style.zIndex = "";
+        if (e && e.pointerId !== undefined && nodeEl.hasPointerCapture(e.pointerId)) {
+            nodeEl.releasePointerCapture(e.pointerId);
+        }
+
+        const wasMoved = dragNodeMoved;
+        setTimeout(() => {
+            dragNodeMoved = false;
+        }, 0);
+
+        if (cancelled || !wasMoved) return;
+        const data = NODES_BY_ID[nodeEl.dataset.nodeId];
+        if (!data) return;
+
+        const newX = Number(nodeEl.dataset.dragX ?? data.x);
+        const newY = Number(nodeEl.dataset.dragY ?? data.y);
+        data.x = newX;
+        data.y = newY;
+        dirtyCoords[data.id] = {x: newX, y: newY};
+
+        rebuildSchoolEdges(nodeEl.closest(".da-school-card"));
+
+        document.querySelectorAll(".da-node").forEach((n) => n.classList.remove("selected"));
+        nodeEl.classList.add("selected");
+        openAbilityEditor(data, newX, newY);
+    };
+
+    nodeEl.addEventListener("pointerdown", (e) => {
         if (e.button !== 0 || !inspDragToggle || !inspDragToggle.checked) return;
+        e.preventDefault();
         e.stopPropagation();
-        nodeDragging = true;
-        nodeMoved = false;
+        dragNodeMoved = false;
+        nodeEl.dataset.isPointerDragging = "1";
+        nodeEl.style.zIndex = "50";
+        nodeEl.setPointerCapture(e.pointerId);
+
+        const d0 = NODES_BY_ID[nodeEl.dataset.nodeId];
+        if (d0 && !origCoordsSnapshot[d0.id]) {
+            origCoordsSnapshot[d0.id] = {x: Number(d0.x), y: Number(d0.y)};
+        }
     });
 
-    window.addEventListener("mousemove", (e) => {
-        if (!nodeDragging) return;
-        nodeMoved = true;
+    nodeEl.addEventListener("pointermove", (e) => {
+        if (nodeEl.dataset.isPointerDragging !== "1") return;
+        dragNodeMoved = true;
         const canvas = nodeEl.closest(".da-branch-canvas");
         if (!canvas) return;
         const rect = canvas.getBoundingClientRect();
@@ -926,22 +1326,23 @@ document.querySelectorAll(".da-node").forEach((nodeEl) => {
         setNodePosition(nodeEl, gameX, gameY);
         nodeEl.dataset.dragX = String(gameX);
         nodeEl.dataset.dragY = String(gameY);
+
+        const data = NODES_BY_ID[nodeEl.dataset.nodeId];
+        if (data) {
+            data.x = gameX;
+            data.y = gameY;
+            rebuildSchoolEdges(nodeEl.closest(".da-school-card"));
+        }
     });
 
-    window.addEventListener("mouseup", () => {
-        if (!nodeDragging) return;
-        nodeDragging = false;
-        if (!nodeMoved) return;
-        const nodeId = nodeEl.dataset.nodeId;
-        const data = NODES_BY_ID[nodeId];
-        if (!data) return;
-        const newX = Number(nodeEl.dataset.dragX ?? data.x);
-        const newY = Number(nodeEl.dataset.dragY ?? data.y);
-        openAbilityEditor(data, newX, newY);
-    });
+    nodeEl.addEventListener("pointerup", (e) => finishNodeDrag(e, false));
+    nodeEl.addEventListener("pointercancel", (e) => finishNodeDrag(e, true));
 
     nodeEl.addEventListener("click", (e) => {
-        if (hasDragged || nodeMoved) return;
+        if (hasDragged || dragNodeMoved) {
+            dragNodeMoved = false;
+            return;
+        }
         const parentCard = nodeEl.closest(".da-school-card");
         if (!isLocked && parentCard) focusOnSchool(parentCard);
         e.stopPropagation();
@@ -955,4 +1356,8 @@ document.querySelectorAll(".da-node").forEach((nodeEl) => {
             openAbilityInspector(data);
         }
     });
-});
+}
+
+document.querySelectorAll(".da-node").forEach(bindNodeInteractions);
+
+
