@@ -135,22 +135,100 @@ function renderStatsHtml(currentStats, baseStats, isUpgradedMode) {
         '</div>';
 }
 
-function renderDescriptionHtml(rawDesc) {
+function renderDescriptionHtml(rawDesc, abilityData = selectedAbilityData, isUpgradedView = false) {
     if (!rawDesc) return "";
-    let html = String(rawDesc)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
+    const rawF = (abilityData && abilityData.raw_fields) || {};
+    const baseF = (abilityData && abilityData.base_stats) || {};
+    const getNum = (k) => {
+        if (baseF[k] !== undefined && baseF[k] !== null) return Number(baseF[k]);
+        if (rawF[k] !== undefined && rawF[k] !== null) return Number(rawF[k]);
+        if (abilityData && abilityData[k] !== undefined) return Number(abilityData[k]);
+        return 0;
+    };
 
-    html = html.replace(
-        /\[\[ICON:(ico_[a-z0-9_]+)\]\]/gi,
-        '<img src="/static/img/$1.png" class="da-status-inline-icon" onerror="this.style.display=\'none\'" alt="">'
-    );
+    // Вспомогательная функция подстановки тегов параметров и иконок в блок текста
+    const substituteTags = (txt, hideZeroLines = true) => {
+        let lines = String(txt).split(/\r?\n/);
+        if (hideZeroLines) {
+            lines = lines.filter((line) => {
+                const mFloat = line.match(/<float([1-9]|1[0-2])(?:x100)?\s*\/?>/i);
+                if (mFloat && Math.abs(getNum("float_" + mFloat[1])) < 1e-9) return false;
+                if (/<damage\s*\/?>/i.test(line) && Math.abs(getNum("float_1")) < 1e-9) return false;
+                if (/<force\s*\/?>/i.test(line) && Math.abs(getNum("float_2")) < 1e-9) return false;
+                if (/<duration\s*\/?>/i.test(line) && Math.abs(getNum("float_3")) < 1e-9) return false;
+                if (/<interval\s*\/?>/i.test(line) && Math.abs(getNum("float_4")) < 1e-9) return false;
+                const mInt = line.match(/<int([1-3])\s*\/?>/i);
+                if (mInt && Math.round(getNum("int_" + mInt[1])) === 0) return false;
+                return true;
+            });
+        }
+
+        let res = lines.join("\n")
+            .replace(/<nocopy\s*\/?>/gi, "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+
+        res = res
+            .replace(/&lt;damage\s*\/&gt;/gi, () => String(getNum("float_1")))
+            .replace(/&lt;force\s*\/&gt;/gi, () => String(getNum("float_2")))
+            .replace(/&lt;duration\s*\/&gt;/gi, () => String(getNum("float_3")))
+            .replace(/&lt;interval\s*\/&gt;/gi, () => String(getNum("float_4")))
+            .replace(/&lt;float([1-9]|1[0-2])x100\s*\/&gt;/gi, (_m, n) => String(Math.round(getNum("float_" + n) * 100)))
+            .replace(/&lt;float([1-9]|1[0-2])\s*\/&gt;/gi, (_m, n) => String(getNum("float_" + n)))
+            .replace(/&lt;int([1-3])\s*\/&gt;/gi, (_m, n) => String(Math.round(getNum("int_" + n))))
+            .replace(/&lt;passive([1-9]|1[0-2])(?:x100)?\s*\/&gt;/gi, (_m, n) => {
+                const pid = getNum("passive_" + n);
+                return (pid > 0 && PASSIVES_MAP[String(pid)]) ? escAttr(PASSIVES_MAP[String(pid)].summary) : "";
+            })
+
+            .replace(/&lt;brittleicon\s*\/&gt;/gi, '<img src="/static/img/ico_brittle.png" class="da-status-inline-icon" onerror="this.style.display=\'none\'" alt="">')
+            .replace(/&lt;staggericon\s*\/&gt;/gi, '<img src="/static/img/ico_stagger.png" class="da-status-inline-icon" onerror="this.style.display=\'none\'" alt="">')
+            .replace(/&lt;disorienticon\s*\/&gt;/gi, '<img src="/static/img/ico_disorient.png" class="da-status-inline-icon" onerror="this.style.display=\'none\'" alt="">')
+            .replace(
+                /\[\[ICON:(ico_[a-z0-9_]+)\]\]/gi,
+                '<img src="/static/img/$1.png" class="da-status-inline-icon" onerror="this.style.display=\'none\'" alt="">'
+            );
+
+        return res;
+    };
+
+    // Разворачиваем <upgrade1/>..<upgrade4/> до подстановки тегов
+    let expanded = String(rawDesc).replace(/<upgrade([1-4])\s*\/?>/gi, (_match, idxStr) => {
+        const idx = Number(idxStr);
+        const upId = Number(rawF["upgrade_" + idx] || 0);
+        if (upId > 0) {
+            if (!isUpgradedView) return "";
+            const upNode = NODES_BY_ID[String(upId)];
+            if (!upNode || !upNode.description) return "";
+            // Отбрасываем абзацы/строки улучшений, помеченные <nocopy/>
+            // Отбрасываем только строки улучшений, начинающиеся с <nocopy/>
+            const copyableLines = String(upNode.description)
+                .split(/\r?\n/)
+                .filter((ln) => !/^\s*<nocopy\s*\/?>/i.test(ln))
+                .map((ln) => ln.trim())
+                .filter(Boolean);
+            return copyableLines.join("\n");
+        }
+        if (idx === 1) {
+            const passiveLines = [];
+            for (let pIdx = 1; pIdx <= 12; pIdx++) {
+                const pid = getNum("passive_" + pIdx);
+                if (pid > 0 && PASSIVES_MAP[String(pid)]) {
+                    passiveLines.push(PASSIVES_MAP[String(pid)].summary);
+                }
+            }
+            return passiveLines.length ? ("\n" + passiveLines.join("\n")) : "";
+        }
+        return "";
+    });
+
+    let html = substituteTags(expanded, true);
 
     const wordIcons = [
-        {re: /(^|[\s(])(ОШЕЛОМЛ[ЕЁ]Н+[А-ЯЁ]*)/g, icon: "ico_stagger"},
-        {re: /(^|[\s(])(ХРУПК[А-ЯЁ]*)/g, icon: "ico_brittle"},
-        {re: /(^|[\s(])(ДЕЗОРИЕНТИРОВАН+[А-ЯЁ]*)/g, icon: "ico_disorient"}
+        {re: /(^|[\s(>])(ОШЕЛОМЛ[ЕЁ]Н+[А-ЯЁ]*)/g, icon: "ico_stagger"},
+        {re: /(^|[\s(>])(ХРУПК[А-ЯЁ]*)/g, icon: "ico_brittle"},
+        {re: /(^|[\s(>])(ДЕЗОРИЕНТИРОВАН+[А-ЯЁ]*)/g, icon: "ico_disorient"}
     ];
     wordIcons.forEach(({re, icon}) => {
         html = html.replace(
@@ -158,7 +236,19 @@ function renderDescriptionHtml(rawDesc) {
             '$1<img src="/static/img/' + icon + '.png" class="da-status-inline-icon" onerror="this.style.display=\'none\'" alt=""><strong>$2</strong>'
         );
     });
-    return html;
+
+    const dedupedLines = [];
+    const seenNonEmpty = new Set();
+    for (const ln of html.replace(/\n{3,}/g, "\n\n").trim().split("\n")) {
+        const key = ln.trim();
+        if (!key) {
+            dedupedLines.push("");
+        } else if (!seenNonEmpty.has(key)) {
+            seenNonEmpty.add(key);
+            dedupedLines.push(ln);
+        }
+    }
+    return dedupedLines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 function openAbilityInspector(data) {
@@ -195,7 +285,7 @@ function openAbilityInspector(data) {
         : "";
 
     const descHtml = data.description
-        ? '<div id="abilityDescBox" class="da-insp-desc">' + renderDescriptionHtml(data.description) + '</div>'
+        ? '<div id="abilityDescBox" class="da-insp-desc">' + renderDescriptionHtml(data.description, data) + '</div>'
         : "";
 
     const rawF = data.raw_fields || {};
@@ -251,12 +341,14 @@ function openAbilityInspector(data) {
             const descBox = document.getElementById("abilityDescBox");
             const statsBox = document.getElementById("inspStatsContainer");
             if (upCheck.checked) {
-                if (descBox) descBox.innerHTML = renderDescriptionHtml(data.upgraded_description || data.description);
+                const upgradedDataView = {...data, base_stats: upStats};
+                if (descBox) descBox.innerHTML = renderDescriptionHtml(data.description, upgradedDataView, true);
                 if (statsBox) statsBox.innerHTML = renderStatsHtml(upStats, baseStats, true);
             } else {
-                if (descBox) descBox.innerHTML = renderDescriptionHtml(data.description);
+                if (descBox) descBox.innerHTML = renderDescriptionHtml(data.description, data, false);
                 if (statsBox) statsBox.innerHTML = renderStatsHtml(baseStats, baseStats, false);
             }
+
         });
     }
 }
@@ -370,9 +462,12 @@ function openAbilityEditor(data, pendingX, pendingY) {
     intGridHtml.push('</div>');
 
     const passiveGridHtml = [
-        '<div class="da-editor-section-title" style="display:flex;justify-content:space-between;align-items:center;">' +
+        '<div class="da-editor-section-title" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
         '<span>Пассивные эффекты (passive_1..10)</span>' +
+        '<div style="display:flex;gap:6px;">' +
+        '<button type="button" id="browsePassivesBtn" class="da-nav-btn py-0 px-2" style="font-size:0.75rem;">Справочник</button>' +
         '<button type="button" id="createCustomPassiveBtn" class="da-nav-btn py-0 px-2" style="font-size:0.75rem;">+ Своя пассивка</button>' +
+        '</div>' +
         '</div>',
         '<div class="da-editor-grid-2">'
     ];
@@ -539,6 +634,121 @@ function openAbilityEditor(data, pendingX, pendingY) {
                 }
                 if (targetHint) targetHint.textContent = "(" + res.passive.summary + ")";
             };
+        });
+    }
+    const browsePassivesBtn = document.getElementById("browsePassivesBtn");
+    if (browsePassivesBtn) {
+        browsePassivesBtn.addEventListener("click", () => {
+            const modal = document.getElementById("daGothicModal");
+            const modalBox = modal.querySelector(".da-gothic-modal-box");
+            const titleEl = document.getElementById("daModalTitle");
+            const msgEl = document.getElementById("daModalMessage");
+            const inputsEl = document.getElementById("daModalInputs");
+            const okBtn = document.getElementById("daModalOkBtn");
+            const cancelBtn = document.getElementById("daModalCancelBtn");
+            const closeBtn = document.getElementById("daModalCloseBtn");
+
+            if (modalBox) modalBox.classList.add("da-gothic-modal-box--wide");
+            titleEl.textContent = "Справочник пассивных эффектов (passive_abilities)";
+            msgEl.textContent = "Нажмите на пассивку, чтобы подставить её ID в выбранный слот способности:";
+            okBtn.style.display = "none";
+            cancelBtn.textContent = "Закрыть";
+
+            inputsEl.style.display = "flex";
+            inputsEl.innerHTML =
+                '<div class="da-passive-toolbar">' +
+                '<input type="text" id="passiveSearchInput" class="da-gothic-input" placeholder="Поиск по ID или характеристике...">' +
+                '<select id="passiveTargetSlotSelect" class="da-gothic-select">' +
+                Array.from({length: 10}, (_, i) => '<option value="' + (i + 1) + '">Слот passive_' + (i + 1) + '</option>').join("") +
+                '</select>' +
+                '</div>' +
+                '<label class="da-export-check-row da-passive-filter-row">' +
+                '<input type="checkbox" id="passiveOnlyCustomCheck">' +
+                '<span>Показать только мои пассивки (модуля)</span>' +
+                '</label>' +
+                '<div id="passiveCatalogList" class="da-passive-catalog-list"></div>';
+
+            const closeCatalog = () => {
+                modal.style.display = "none";
+                if (modalBox) modalBox.classList.remove("da-gothic-modal-box--wide");
+                okBtn.style.display = "";
+                cancelBtn.textContent = "Отмена";
+                cancelBtn.onclick = null;
+                closeBtn.onclick = null;
+            };
+
+            cancelBtn.onclick = closeCatalog;
+            closeBtn.onclick = closeCatalog;
+
+            const renderCatalog = () => {
+                const q = (document.getElementById("passiveSearchInput").value || "").trim().toLowerCase();
+                const onlyCustom = document.getElementById("passiveOnlyCustomCheck").checked;
+                const listEl = document.getElementById("passiveCatalogList");
+                const items = Object.values(PASSIVES_MAP)
+                    .filter((p) => {
+                        if (onlyCustom && !p.is_custom) return false;
+                        if (!q) return true;
+                        return String(p.id).includes(q) || String(p.summary || "").toLowerCase().includes(q);
+                    })
+                    .sort((a, b) => Number(b.is_custom) - Number(a.is_custom) || Number(a.id) - Number(b.id))
+                    .slice(0, 120);
+
+                if (!items.length) {
+                    listEl.innerHTML = '<div class="text-da-muted small">Ничего не найдено.</div>';
+                    return;
+                }
+
+                listEl.innerHTML = items.map((p) =>
+                    '<div class="da-export-card da-passive-item">' +
+                    '<div class="da-passive-item-body" data-pick-passive="' + p.id + '">' +
+                    '<strong class="text-gold">ID ' + p.id + '</strong> — ' + escAttr(p.summary) +
+                    (p.is_custom ? ' <span class="da-passive-custom-badge">[МОЯ]</span>' : '') +
+                    '</div>' +
+                    (p.is_custom
+                        ? '<button type="button" class="da-nav-btn py-0 px-2 text-danger" data-del-passive="' + p.id + '">✕</button>'
+                        : '') +
+                    '</div>'
+                ).join("");
+
+                listEl.querySelectorAll("[data-pick-passive]").forEach((row) => {
+                    row.addEventListener("click", () => {
+                        const pid = row.dataset.pickPassive;
+                        const slotIdx = parseInt(document.getElementById("passiveTargetSlotSelect").value, 10) || 1;
+                        const targetInp = document.getElementById("edPassive" + slotIdx);
+                        const targetHint = document.getElementById("edPassiveHint" + slotIdx);
+                        if (targetInp) {
+                            targetInp.value = pid;
+                            isEditorDirty = true;
+                        }
+                        if (targetHint && PASSIVES_MAP[pid]) {
+                            targetHint.textContent = "(" + PASSIVES_MAP[pid].summary + ")";
+                        }
+                        closeCatalog();
+                    });
+                });
+
+                listEl.querySelectorAll("[data-del-passive]").forEach((delBtn) => {
+                    delBtn.addEventListener("click", async (ev) => {
+                        ev.stopPropagation();
+                        const pid = delBtn.dataset.delPassive;
+                        const resp = await fetch(
+                            "/api/modules/" + encodeURIComponent(ACTIVE_MODULE_UID) + "/passives/" + pid,
+                            {method: "DELETE", headers: {"X-CSRFToken": csrfToken}}
+                        );
+                        if (resp.ok) {
+                            delete PASSIVES_MAP[pid];
+                            renderCatalog();
+                        }
+                    });
+                });
+            };
+
+            document.getElementById("passiveSearchInput").addEventListener("input", renderCatalog);
+            document.getElementById("passiveOnlyCustomCheck").addEventListener("change", renderCatalog);
+            renderCatalog();
+
+            modal.style.zIndex = "20000";
+            modal.style.display = "flex";
         });
     }
 
@@ -748,7 +958,30 @@ function openAbilityEditor(data, pendingX, pendingY) {
                 "/api/tree/ability/" + data.id + "?module=" + encodeURIComponent(ACTIVE_MODULE_UID) + "&reset=1",
                 {method: "DELETE", headers: {"X-CSRFToken": csrfToken}}
             );
-            if (resp.ok) window.location.reload();
+            const resData = await resp.json().catch(() => ({}));
+            if (!resp.ok || !resData.node) return;
+
+            isEditorDirty = false;
+            delete dirtyCoords[data.id];
+            delete origCoordsSnapshot[data.id];
+
+            const restored = resData.node;
+            NODES_BY_ID[restored.id] = restored;
+
+            if (nodeEl) {
+                const isUp = Boolean(restored.is_upgrade || restored.shape === "upgrade" || Number(restored.type_use) === 4);
+                const parentNode = isUp ? NODES_BY_ID[String(restored.req_1)] : null;
+                const visualShape = isUp ? (parentNode ? parentNode.shape : "active") : (restored.shape || "active");
+                nodeEl.className = "da-node shape-" + visualShape + (isUp ? " is-upgrade" : "") + " selected";
+                setNodePosition(nodeEl, restored.x, restored.y);
+                nodeEl.title = restored.name + " (" + restored.label + ")";
+                const imgEl = nodeEl.querySelector("img");
+                if (imgEl && restored.icon) imgEl.src = "/static/img/" + restored.icon + ".png";
+                rebuildSchoolEdges(nodeEl.closest(".da-school-card"));
+            }
+
+            openAbilityInspector(restored);
+            balanceResultBox.innerHTML = '<span style="color:#8ecae6;">Способность сброшена к базовой кампании</span>';
         });
     }
 

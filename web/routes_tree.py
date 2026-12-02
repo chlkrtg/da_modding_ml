@@ -283,6 +283,34 @@ def api_create_module_passive(uid: str) -> Response | tuple[Response, int]:
     return jsonify({"passive": full_map.get(str(new_pid))})
 
 
+@tree_bp.route(
+    "/api/modules/<uid>/passives/<int:passive_id>",
+    methods=["DELETE"],
+    endpoint="api_delete_module_passive",
+)
+@login_required
+def api_delete_module_passive(uid: str, passive_id: int) -> Response | tuple[Response, int]:
+    """Удаляет пользовательскую пассивную способность из выбранного модуля."""
+    clean_uid = uid.strip()
+    if not clean_uid or clean_uid.lower() == "campaign":
+        return jsonify({"error": "Базовые пассивки удалить нельзя"}), 403
+
+    with SessionLocal() as session:
+        row = session.scalars(
+            select(UserPassiveModel).where(
+                UserPassiveModel.user_id == current_user.id,
+                UserPassiveModel.module_uid == clean_uid,
+                UserPassiveModel.passive_id == passive_id,
+            )
+        ).first()
+        if row is None:
+            return jsonify({"error": "Пассивка не найдена"}), 404
+        session.delete(row)
+        session.commit()
+
+    return jsonify({"deleted": True, "passive_id": passive_id})
+
+
 @tree_bp.route("/api/modules/<uid>/export", methods=["POST"], endpoint="api_export_module")
 @login_required
 def api_export_module(uid: str) -> Response | tuple[Response, int]:
@@ -744,7 +772,27 @@ def api_mutate_tree_ability(ability_id: int) -> Response | tuple[Response, int]:
                 target.is_deleted = True
             session.commit()
             invalidate_user_trees_cache(current_user.id)
-            return jsonify({"deleted": True, "ability_id": ability_id, "reset": reset_override})
+
+            restored_node = None
+            if reset_override:
+                orig_row = session.scalars(
+                    select(UserAbilityModel).where(
+                        UserAbilityModel.user_id == current_user.id,
+                        UserAbilityModel.module_uid == "campaign",
+                        UserAbilityModel.ability_id == ability_id,
+                    )
+                ).first()
+                if orig_row is not None:
+                    restored_node = orig_row.to_node_dict()
+
+            return jsonify(
+                {
+                    "deleted": True,
+                    "ability_id": ability_id,
+                    "reset": reset_override,
+                    "node": restored_node,
+                }
+            )
 
         for text_field in ("name", "label", "description", "icon", "shape"):
             if text_field in payload and payload[text_field] is not None:

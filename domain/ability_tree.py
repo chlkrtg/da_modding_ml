@@ -14,7 +14,6 @@ from infrastructure.models import UserAbilityModel
 from infrastructure.tlk_parser import (
     format_da2_description,
     load_tlk_strings,
-    resolve_ability_passives,
 )
 
 CLASS_META: dict[str, dict[str, Any]] = {
@@ -140,20 +139,7 @@ def build_class_trees(
             str_desc_id = int(r["string_description"])
             localized_name = tlk_strings.get(str_name_id, "").strip()
             raw_desc = tlk_strings.get(str_desc_id, "").strip()
-
-            stats_ctx: dict[str, Any] = {
-                **{f"float_{fi}": float(r[f"float_{fi}"]) for fi in range(1, 13)},
-                **{f"int_{ii}": int(r[f"int_{ii}"]) for ii in range(1, 4)},
-                **{f"passive_{pi}": int(r[f"passive_{pi}"]) for pi in range(1, 11)},
-            }
-
-            formatted_desc = format_da2_description(raw_desc, stats_ctx)
-
-            if "<passive" not in raw_desc.lower():
-                passive_lines = resolve_ability_passives(stats_ctx)
-                if passive_lines:
-                    formatted_desc = f"{formatted_desc}\n\n" + "\n".join(passive_lines)
-                    formatted_desc = formatted_desc.strip()
+            formatted_desc = raw_desc
 
             base_non_zero: dict[str, Any] = {}
             if abs(float(r["Cost"])) > 1e-9:

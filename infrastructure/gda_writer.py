@@ -143,7 +143,6 @@ GUITYPES_GDA_COLUMNS: list[tuple[int, int]] = [
     (3095726730, 3),  # 5: isspec (bool)
 ]
 
-
 # Константы формата BioWare GFF V4.0 G2DA V0.2 (по спецификации g2da.py)
 _G2DA_COLUMN_HASH = 10001
 _G2DA_COLUMN_LIST = 10002
@@ -185,9 +184,12 @@ def build_g2da_bytes(
     def _write_ecstring(text: str) -> int:
         if not text:
             return 0xFFFFFFFF
+        clean_text = text.rstrip("\x00")
+        if not clean_text:
+            return 0xFFFFFFFF
         offset = _align_end(4)
-        encoded = text.encode("utf-16-le")
-        data_section.extend(struct.pack("<I", len(text)))
+        encoded = clean_text.encode("utf-16-le")
+        data_section.extend(struct.pack("<I", len(clean_text)))
         data_section.extend(encoded)
         return offset
 
