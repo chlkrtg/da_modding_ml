@@ -148,16 +148,27 @@
                             {% endif %}
                         </span>
                         {% if not active_module.is_builtin %}
-                        <button type="button"
-                                class="da-add-ability-btn add-ability-to-school-btn"
-                                data-school="{{ school.school_prefix }}"
-                                data-root-id="{{ school.root_id }}"
-                                title="Добавить новую способность в эту ветку">
-                            + Способность
-                        </button>
+                        {% set root_node = nodes_map.get(school.root_id | string) %}
+                        <div class="d-flex align-items-center gap-1">
+                            <button type="button"
+                                    class="da-add-ability-btn add-ability-to-school-btn"
+                                    data-school="{{ school.school_prefix }}"
+                                    data-root-id="{{ school.root_id }}"
+                                    title="Добавить новую способность в эту ветку">
+                                + Способность
+                            </button>
+                            {% if root_node and root_node.is_custom %}
+                            <button type="button"
+                                    class="da-nav-btn py-0 px-2 text-danger delete-school-btn"
+                                    data-school="{{ school.school_prefix }}"
+                                    data-title="{{ school.title }}"
+                                    title="Удалить пользовательскую специализацию/ветку">
+                                ✕
+                            </button>
+                            {% endif %}
+                        </div>
                         {% endif %}
                     </div>
-
                     <div class="da-branch-canvas">
                         <svg class="da-branch-lines" viewBox="-60 0 520 600" preserveAspectRatio="none">
                             {% for edge in school.edges %}
@@ -175,7 +186,7 @@
                         {% set parent_node = nodes_map.get(node.req_1 | string) if is_up else none %}
                         {% set visual_shape = (parent_node.shape if parent_node else 'active') if is_up else node.shape
                         %}
-                        <div class="da-node shape-{{ visual_shape }} {{ 'is-upgrade' if is_up else '' }}"
+                        <div class="da-node shape-{{ visual_shape }} {{ 'is-upgrade' if is_up else '' }} {{ 'is-in-module' if node.in_module_db else '' }}"
                              data-left="{{ left_pct }}"
                              data-top="{{ top_pct }}"
                              data-node-id="{{ node.id }}"

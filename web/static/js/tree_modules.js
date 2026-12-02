@@ -104,6 +104,7 @@ function closeExportModal() {
 if (openExportModalBtn && exportModal) {
     openExportModalBtn.addEventListener("click", () => {
         if (exportStatusMsg) exportStatusMsg.innerHTML = "";
+        populateExportPreview();
         exportModal.style.display = "flex";
     });
 }
@@ -264,8 +265,12 @@ if (addSchoolBtn) {
         card.innerHTML =
             '<div class="da-school-header d-flex justify-content-between align-items-center px-2">' +
             '<span class="da-school-title">' + escAttr(rootNode.name) + '</span>' +
+            '<div class="d-flex align-items-center gap-1">' +
             '<button type="button" class="da-add-ability-btn add-ability-to-school-btn" ' +
             'data-school="' + escAttr(rootNode.school_prefix) + '" data-root-id="' + rootNode.id + '">+ Способность</button>' +
+            '<button type="button" class="da-nav-btn py-0 px-2 text-danger delete-school-btn" ' +
+            'data-school="' + escAttr(rootNode.school_prefix) + '" data-title="' + escAttr(rootNode.name) + '">✕</button>' +
+            '</div>' +
             '</div>' +
             '<div class="da-branch-canvas">' +
             '<svg class="da-branch-lines" viewBox="-60 0 520 600" preserveAspectRatio="none"></svg>' +
@@ -273,7 +278,7 @@ if (addSchoolBtn) {
 
         const canvas = card.querySelector(".da-branch-canvas");
         const rEl = document.createElement("div");
-        rEl.className = "da-node shape-root";
+        rEl.className = "da-node shape-root is-in-module";
         rEl.dataset.nodeId = String(rootNode.id);
         rEl.dataset.school = rootNode.school_prefix;
         rEl.title = rootNode.name + " (" + rootNode.label + ")";
@@ -289,6 +294,8 @@ if (addSchoolBtn) {
         });
         const newAddBtn = card.querySelector(".add-ability-to-school-btn");
         if (newAddBtn) bindAddAbilityButton(newAddBtn);
+        const newDelBtn = card.querySelector(".delete-school-btn");
+        if (newDelBtn) bindDeleteSchoolButton(newDelBtn);
         focusOnSchool(card);
         document.querySelectorAll(".da-node").forEach((n) => n.classList.remove("selected"));
         rEl.classList.add("selected");
@@ -336,7 +343,7 @@ function bindAddAbilityButton(btn) {
         const canvas = card ? card.querySelector(".da-branch-canvas") : null;
         if (canvas) {
             const nodeEl = document.createElement("div");
-            nodeEl.className = "da-node shape-" + created.shape + (created.is_upgrade ? " is-upgrade" : "");
+            nodeEl.className = "da-node shape-" + created.shape + (created.is_upgrade ? " is-upgrade" : "") + " is-in-module";
             nodeEl.dataset.nodeId = String(created.id);
             nodeEl.dataset.school = created.school_prefix;
             nodeEl.title = created.name + " (" + created.label + ")";
@@ -366,3 +373,89 @@ function bindAddAbilityButton(btn) {
 }
 
 document.querySelectorAll(".add-ability-to-school-btn").forEach(bindAddAbilityButton);
+
+function bindDeleteSchoolButton(btn) {
+    btn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const schoolPrefix = btn.dataset.school;
+        const schoolTitle = btn.dataset.title || schoolPrefix;
+        if (!schoolPrefix) return;
+
+        const ok = await openGothicDialog({
+            title: "Удаление ветки специализации",
+            message: "Удалить пользовательскую ветку «" + schoolTitle + "» и все способности внутри неё?",
+            okText: "Удалить ветку",
+            danger: true
+        });
+        if (!ok) return;
+
+        const resp = await fetch("/api/tree/school", {
+            method: "DELETE",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
+            body: JSON.stringify({
+                module_uid: ACTIVE_MODULE_UID,
+                school_prefix: schoolPrefix
+            })
+        });
+        if (!resp.ok) return;
+
+        Object.keys(NODES_BY_ID).forEach((nid) => {
+            if (NODES_BY_ID[nid] && NODES_BY_ID[nid].school_prefix === schoolPrefix) {
+                delete NODES_BY_ID[nid];
+            }
+        });
+        const card = btn.closest(".da-school-card");
+        if (card) card.remove();
+        if (typeof resetCamera === "function") resetCamera(true);
+    });
+}
+
+document.querySelectorAll(".delete-school-btn").forEach(bindDeleteSchoolButton);
+
+function pluralRu(n, one, few, many) {
+    const mod10 = n % 10;
+    const mod100 = n % 100;
+    if (mod10 === 1 && mod100 !== 11) return one;
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+    return many;
+}
+
+function populateExportPreview() {
+    const modNodes = Object.values(NODES_BY_ID).filter((n) => n && n.in_module_db);
+    const customRoots = modNodes.filter((n) => n.is_custom && n.shape === "root");
+    const customPassives = Object.values(PASSIVES_MAP).filter((p) => p && p.is_custom);
+
+    const abiBox = document.getElementById("exportPreviewAbi");
+    if (abiBox) {
+        abiBox.textContent = modNodes.length
+            ? (modNodes.length + " шт.: " + modNodes.map((n) => n.name + " (" + n.id + ")").join(", "))
+            : "0 записей (в текущем классе нет изменённых или новых способностей)";
+    }
+
+    const guiBox = document.getElementById("exportPreviewGuitypes");
+    if (guiBox) {
+        guiBox.textContent = customRoots.length
+            ? (customRoots.length + " " + pluralRu(customRoots.length, "ветка", "ветки", "веток") + ": " +
+                customRoots.map((n) => n.name + " [" + n.label + "]").join(", "))
+            : "0 веток (пустая таблица guitypes)";
+    }
+
+    const pasBox = document.getElementById("exportPreviewPassives");
+    if (pasBox) {
+        pasBox.textContent = customPassives.length
+            ? (customPassives.length + " шт.: " + customPassives.map((p) => p.summary + " [ID " + p.id + "]").join(", "))
+            : "0 пользовательских пассивок";
+    }
+
+    const strBox = document.getElementById("exportPreviewStrings");
+    if (strBox) {
+        const strCount = modNodes.length * 2;
+        strBox.textContent = modNodes.length
+            ? (strCount + " " + pluralRu(strCount, "строка", "строки", "строк") +
+                " (названия и описания для " + modNodes.length + " " +
+                pluralRu(modNodes.length, "способности", "способностей", "способностей") + ")")
+            : "0 строк";
+    }
+}
+
+

@@ -515,6 +515,45 @@ def api_add_tree_school() -> Response | tuple[Response, int]:
     return jsonify({"node": node_dict})
 
 
+@tree_bp.route("/api/tree/school", methods=["DELETE"], endpoint="api_delete_tree_school")
+@login_required
+def api_delete_tree_school() -> Response | tuple[Response, int]:
+    """Удаляет пользовательскую ветку (специализацию) и все её узлы из модуля."""
+    payload = request.get_json(silent=True) or {}
+    module_uid = str(payload.get("module_uid") or "").strip()
+    school_prefix = str(payload.get("school_prefix") or "").strip()
+
+    if not module_uid or module_uid.lower() == "campaign":
+        return jsonify({"error": "Ветки базовой кампании удалить нельзя"}), 403
+    if not school_prefix:
+        return jsonify({"error": "Не указан префикс ветки (school_prefix)"}), 400
+
+    with SessionLocal() as session:
+        custom_root = session.scalars(
+            select(UserAbilityModel).where(
+                UserAbilityModel.user_id == current_user.id,
+                UserAbilityModel.module_uid == module_uid,
+                UserAbilityModel.school_prefix == school_prefix,
+                UserAbilityModel.shape == "root",
+                UserAbilityModel.is_custom.is_(True),
+            )
+        ).first()
+        if custom_root is None:
+            return jsonify({"error": "Удалять можно только пользовательские ветки"}), 403
+
+        session.execute(
+            delete(UserAbilityModel).where(
+                UserAbilityModel.user_id == current_user.id,
+                UserAbilityModel.module_uid == module_uid,
+                UserAbilityModel.school_prefix == school_prefix,
+            )
+        )
+        session.commit()
+
+    invalidate_user_trees_cache(current_user.id)
+    return jsonify({"deleted": True, "school_prefix": school_prefix})
+
+
 @tree_bp.route("/api/tree/ability", methods=["POST"], endpoint="api_add_tree_ability")
 @login_required
 def api_add_tree_ability() -> Response | tuple[Response, int]:
@@ -698,13 +737,14 @@ def api_mutate_tree_ability(ability_id: int) -> Response | tuple[Response, int]:
             return jsonify({"error": "Способность не найдена"}), 404
 
         if request.method == "DELETE":
-            if target.is_custom and target.module_uid == module_uid:
+            reset_override = str(request.args.get("reset") or "").strip() == "1"
+            if reset_override or (target.is_custom and target.module_uid == module_uid):
                 session.delete(target)
             else:
                 target.is_deleted = True
             session.commit()
             invalidate_user_trees_cache(current_user.id)
-            return jsonify({"deleted": True, "ability_id": ability_id})
+            return jsonify({"deleted": True, "ability_id": ability_id, "reset": reset_override})
 
         for text_field in ("name", "label", "description", "icon", "shape"):
             if text_field in payload and payload[text_field] is not None:

@@ -18,10 +18,10 @@
 
 <!-- Готическое окно выборочного экспорта мода -->
 <div id="daExportModal" class="da-modal-overlay da-modal-overlay--top">
-    <div class="da-gothic-modal-box">
+    <div class="da-gothic-modal-box da-gothic-modal-box--wide">
         <div class="da-modal-header">
-            <span class="text-gold text-uppercase fw-bold small da-modal-title">
-                Экспорт модуля ({{ active_module.uid }})
+            <span class="text-gold text-uppercase fw-bold da-modal-title">
+                Экспорт аддона: Addins/{{ active_module.uid }}/
             </span>
             <button type="button" id="closeExportModalBtn" class="da-modal-close-btn">✕</button>
         </div>
@@ -34,26 +34,62 @@
         </div>
 
         <div class="da-export-list">
-            <label class="da-export-check-row">
-                <input type="checkbox" class="da-export-part" value="manifest" checked>
-                <span><strong>manifest.xml</strong> — паспорт модуля</span>
-            </label>
-            <label class="da-export-check-row">
-                <input type="checkbox" class="da-export-part" value="abi" checked>
-                <span><strong>abi_{{ active_module.uid }}.gda</strong> — таблица способностей</span>
-            </label>
-            <label class="da-export-check-row">
-                <input type="checkbox" class="da-export-part" value="passives" checked>
-                <span><strong>passive_abilities_{{ active_module.uid }}.gda</strong> — таблица пассивок</span>
-            </label>
-            <label class="da-export-check-row">
-                <input type="checkbox" class="da-export-part" value="guitypes" checked>
-                <span><strong>guitypes_{{ active_module.uid }}.gda</strong> — ветки и специализации (GDA)</span>
-            </label>
-            <label class="da-export-check-row">
-                <input type="checkbox" class="da-export-part" value="strings" checked>
-                <span><strong>strings_{{ active_module.uid }}.xml</strong> — локализация (&lt;tlk&gt;)</span>
-            </label>
+            <div class="da-export-card">
+                <div class="da-export-card-head">
+                    <label class="da-export-check-row mb-0">
+                        <input type="checkbox" class="da-export-part" value="manifest" checked>
+                        <span><strong>manifest.xml</strong> — паспорт аддона</span>
+                    </label>
+                    <span class="da-export-path">{{ active_module.uid }}/manifest.xml</span>
+                </div>
+                <div class="da-export-preview">
+                    UID: {{ active_module.uid.upper() }} · ExtendedModuleUID="campaign_base" · v{{ active_module.version or '1.0' }}
+                </div>
+            </div>
+
+            <div class="da-export-card">
+                <div class="da-export-card-head">
+                    <label class="da-export-check-row mb-0">
+                        <input type="checkbox" class="da-export-part" value="abi" checked>
+                        <span><strong>abi_{{ active_module.uid }}.gda</strong> — способности</span>
+                    </label>
+                    <span class="da-export-path">core/data/gda/abi_{{ active_module.uid }}.gda</span>
+                </div>
+                <div id="exportPreviewAbi" class="da-export-preview">Загрузка списка...</div>
+            </div>
+
+            <div class="da-export-card">
+                <div class="da-export-card-head">
+                    <label class="da-export-check-row mb-0">
+                        <input type="checkbox" class="da-export-part" value="guitypes" checked>
+                        <span><strong>guitypes_{{ active_module.uid }}.gda</strong> — древа и специализации</span>
+                    </label>
+                    <span class="da-export-path">core/data/gda/guitypes_{{ active_module.uid }}.gda</span>
+                </div>
+                <div id="exportPreviewGuitypes" class="da-export-preview">Загрузка списка...</div>
+            </div>
+
+            <div class="da-export-card">
+                <div class="da-export-card-head">
+                    <label class="da-export-check-row mb-0">
+                        <input type="checkbox" class="da-export-part" value="passives" checked>
+                        <span><strong>passive_abilities_{{ active_module.uid }}.gda</strong> — пассивки</span>
+                    </label>
+                    <span class="da-export-path">core/data/gda/passive_abilities_{{ active_module.uid }}.gda</span>
+                </div>
+                <div id="exportPreviewPassives" class="da-export-preview">Загрузка списка...</div>
+            </div>
+
+            <div class="da-export-card">
+                <div class="da-export-card-head">
+                    <label class="da-export-check-row mb-0">
+                        <input type="checkbox" class="da-export-part" value="strings" checked>
+                        <span><strong>{{ active_module.uid.lower() }}_c_ru-ru.tlk / en-us.tlk + .xml</strong></span>
+                    </label>
+                    <span class="da-export-path">core/data/*.tlk</span>
+                </div>
+                <div id="exportPreviewStrings" class="da-export-preview">Загрузка списка...</div>
+            </div>
         </div>
 
         <div class="mb-3">

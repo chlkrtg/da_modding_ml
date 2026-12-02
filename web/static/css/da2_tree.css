@@ -770,3 +770,72 @@
     margin: 0;
 }
 
+/* Подсветка способностей, записанных в БД текущего модуля для экспорта */
+.da-node.is-in-module {
+  box-shadow: 0 0 0 2px #5bc0eb, 0 0 12px rgba(91, 192, 235, 0.85);
+}
+
+.da-node.is-in-module.selected {
+  box-shadow: 0 0 0 2px #f7d98c, 0 0 14px rgba(91, 192, 235, 0.95);
+}
+
+/* Карточки файлов в окне экспорта мода */
+.da-gothic-modal-box--wide {
+  width: min(950px, 95vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 65px 90px 90px;
+  box-sizing: border-box;
+}
+
+.da-gothic-modal-box--wide .da-modal-title {
+  font-size: 1.3rem;
+}
+
+.da-gothic-modal-box--wide .da-export-meta {
+  font-size: 1.05rem;
+}
+
+.da-gothic-modal-box--wide .da-gothic-label {
+  font-size: 1.1rem;
+}
+
+.da-gothic-modal-box--wide .da-gothic-select {
+  font-size: 1.1rem;
+}
+
+.da-export-card {
+  border: 1px solid rgba(212, 175, 99, 0.28);
+  background: rgba(14, 11, 10, 0.78);
+  border-radius: 4px;
+  padding: 10px 14px;
+}
+
+.da-export-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.da-export-card-head .da-export-check-row {
+  font-size: 1.1rem;
+}
+
+.da-export-path {
+  padding-left: 24px;
+  font-size: 1rem;
+  color: #a89984;
+  font-family: monospace;
+  word-break: break-all;
+}
+
+.da-export-preview {
+  margin-top: 5px;
+  padding-left: 24px;
+  font-size: 1.1rem;
+  color: #8ecae6;
+  line-height: 1.4;
+  word-break: break-word;
+}
+

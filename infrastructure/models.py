@@ -200,6 +200,7 @@ class UserAbilityModel(Base):
             "raw_fields": self.raw_fields or {},
             "is_custom": self.is_custom,
             "is_deleted": self.is_deleted,
+            "in_module_db": self.module_uid != "campaign",
         }
 
 

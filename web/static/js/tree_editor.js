@@ -232,7 +232,7 @@ function openAbilityInspector(data) {
         '<div id="inspStatsContainer">' + renderStatsHtml(baseStats, baseStats, false) + '</div>' +
         upgradesBlockHtml;
 
-        inspectorContent.querySelectorAll("[data-jump-node]").forEach((chip) => {
+    inspectorContent.querySelectorAll("[data-jump-node]").forEach((chip) => {
         chip.addEventListener("click", () => {
             const targetId = chip.dataset.jumpNode;
             const targetNode = NODES_BY_ID[targetId];
@@ -276,6 +276,12 @@ function openAbilityEditor(data, pendingX, pendingY) {
     const base = data.base_stats || {};
     const raw = data.raw_fields || {};
     const pickStat = (k) => (base[k] !== undefined ? base[k] : (raw[k] !== undefined ? raw[k] : 0));
+
+    const nameStrref = Number(raw.string_name || data.name_strref || 0);
+    const descStrref = Number(raw.string_description || data.desc_strref || 0);
+    const nameStrrefHint = nameStrref > 0 ? ("string_name = " + nameStrref) : "string_name = авто";
+    const descStrrefHint = descStrref > 0 ? ("string_description = " + descStrref) : "string_description = авто";
+
 
     const curSelfId = String(data.id);
     const schoolPeers = Object.values(NODES_BY_ID)
@@ -385,7 +391,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
         '<div class="da-editor-form">',
         '<div class="da-editor-section-title">Основные сведения</div>',
         '<div class="da-editor-grid-2">',
-        '<div><label class="da-gothic-label">Название (string_name)</label>',
+        '<div><label class="da-gothic-label">Название (' + nameStrrefHint + ')</label>',
         '<input type="text" id="edName" class="da-gothic-input" value="' + escAttr(data.name) + '"></div>',
         '<div><label class="da-gothic-label">Системный Label</label>',
         '<input type="text" id="edLabel" class="da-gothic-input" value="' + escAttr(data.label) + '"></div>',
@@ -440,15 +446,19 @@ function openAbilityEditor(data, pendingX, pendingY) {
         intGridHtml.join(""),
         passiveGridHtml.join(""),
 
-        '<div><label class="da-gothic-label">Описание (string_description)</label>',
+        '<div><label class="da-gothic-label">Описание (' + descStrrefHint + ')</label>',
         '<textarea id="edDesc" rows="3" class="da-gothic-textarea" style="resize: vertical; min-height: 250px;">' + escAttr(data.description) + '</textarea></div>',
 
         '<div style="display: flex; gap: 10px; margin-top: 6px;">',
         '<button type="button" id="saveAbilityBtn" class="da-nav-btn" style="flex: 1;">Сохранить в БД</button>',
+        (!data.is_custom && data.in_module_db)
+            ? '<button type="button" id="resetBaseAbilityBtn" class="da-nav-btn text-danger" style="flex: 1;">Сбросить к базовой</button>'
+            : '',
         '<button type="button" id="cancelEditBtn" class="da-nav-btn" style="flex: 1;">Отмена</button>',
         '</div>',
         '</div>'
     ].join("");
+
 
     const nodeEl = document.querySelector('.da-node[data-node-id="' + data.id + '"]');
 
@@ -554,7 +564,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
             if (sEl) sEl.addEventListener("change", updateCreateUpgradeState);
         }
 
-                createUpgradeBtn.addEventListener("click", async () => {
+        createUpgradeBtn.addEventListener("click", async () => {
             let targetSlot = 0;
             for (let uIdx = 1; uIdx <= 4; uIdx++) {
                 const sEl = document.getElementById("edUpgrade" + uIdx);
@@ -568,7 +578,12 @@ function openAbilityEditor(data, pendingX, pendingY) {
             const form = await openGothicDialog({
                 title: "Новое улучшение способности (" + targetSlot + "/4)",
                 message: "Улучшение будет привязано к «" + data.name + "» и размещено вдоль её грани:",
-                fields: [{name: "name", label: "Название улучшения", defaultValue: data.name + " II", placeholder: "Усиленный удар"}],
+                fields: [{
+                    name: "name",
+                    label: "Название улучшения",
+                    defaultValue: data.name + " II",
+                    placeholder: "Усиленный удар"
+                }],
                 okText: "Создать улучшение"
             });
             if (!form || !form.name) return;
@@ -675,8 +690,12 @@ function openAbilityEditor(data, pendingX, pendingY) {
     });
 
     inspectorContent.querySelectorAll("input, select, textarea").forEach((el) => {
-        el.addEventListener("input", () => { isEditorDirty = true; });
-        el.addEventListener("change", () => { isEditorDirty = true; });
+        el.addEventListener("input", () => {
+            isEditorDirty = true;
+        });
+        el.addEventListener("change", () => {
+            isEditorDirty = true;
+        });
     });
 
     const edXInput = document.getElementById("edX");
@@ -714,6 +733,25 @@ function openAbilityEditor(data, pendingX, pendingY) {
         data.req_2 = origReq2;
         openAbilityInspector(data);
     });
+
+    const resetBaseBtn = document.getElementById("resetBaseAbilityBtn");
+    if (resetBaseBtn) {
+        resetBaseBtn.addEventListener("click", async () => {
+            const ok = await openGothicDialog({
+                title: "Сброс к базовой кампании",
+                message: "Удалить изменения «" + data.name + "» из этого модуля? Способность вернётся к оригиналу и больше не попадёт в экспорт.",
+                okText: "Сбросить",
+                danger: true
+            });
+            if (!ok) return;
+            const resp = await fetch(
+                "/api/tree/ability/" + data.id + "?module=" + encodeURIComponent(ACTIVE_MODULE_UID) + "&reset=1",
+                {method: "DELETE", headers: {"X-CSRFToken": csrfToken}}
+            );
+            if (resp.ok) window.location.reload();
+        });
+    }
+
 
     document.getElementById("saveAbilityBtn").addEventListener("click", async () => {
         const shapeVal = document.getElementById("edShape").value;
@@ -770,7 +808,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
             saveAllPendingChanges()
         ]);
         const res = await resp.json();
-                if (!resp.ok || !pendingOk) {
+        if (!resp.ok || !pendingOk) {
             balanceResultBox.innerHTML = '<span class="text-danger">' + (res.error || "Ошибка сохранения") + '</span>';
             return;
         }
@@ -783,7 +821,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
             const isUp = Boolean(updatedNode.is_upgrade || updatedNode.shape === "upgrade" || Number(updatedNode.type_use) === 4);
             const parentNode = isUp ? NODES_BY_ID[String(updatedNode.req_1)] : null;
             const visualShape = isUp ? (parentNode ? parentNode.shape : "active") : (updatedNode.shape || "active");
-            nodeEl.className = "da-node shape-" + visualShape + (isUp ? " is-upgrade" : "") + " selected";
+            nodeEl.className = "da-node shape-" + visualShape + (isUp ? " is-upgrade" : "") + " is-in-module selected";
             setNodePosition(nodeEl, updatedNode.x, updatedNode.y);
             nodeEl.title = updatedNode.name + " (" + updatedNode.label + ")";
             const imgEl = nodeEl.querySelector("img");
@@ -797,7 +835,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
                     }
                 });
             }
-                        const cardEl = nodeEl.closest(".da-school-card");
+            const cardEl = nodeEl.closest(".da-school-card");
             if (updatedNode.shape === "root" && cardEl) {
                 const schoolTitleEl = cardEl.querySelector(".da-school-title");
                 if (schoolTitleEl) {
