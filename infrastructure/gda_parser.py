@@ -290,7 +290,12 @@ def find_abi_table() -> Path | None:
 
 
 def _read_gda_table(path: Path) -> pd.DataFrame:
-    """Читает одну таблицу .xlsx и убирает служебную строку типов BioWare."""
+    """Читает бинарный .gda напрямую или таблицу .xlsx (убирая строку типов BioWare)."""
+    if path.suffix.lower() == ".gda":
+        from infrastructure.gda_reader import read_gda_to_dataframe
+
+        return read_gda_to_dataframe(path)
+
     df = pd.read_excel(path, engine="openpyxl")
     if len(df) > 0 and str(df.iloc[0].get("ID", "")).strip().lower() == "int":
         df = df.iloc[1:].reset_index(drop=True)
@@ -298,24 +303,35 @@ def _read_gda_table(path: Path) -> pd.DataFrame:
 
 
 def _find_all_gda_tables(prefix_or_keyword: str, sub_folder: str | None = None) -> list[Path]:
-    """Ищет все .xlsx файлы по подпапке или ключевому слову в data/gda/."""
+    """Ищет все .gda и .xlsx файлы по подпапке или ключевому слову в data/gda/."""
     base_dir = Path(__file__).resolve().parent.parent
     gda_dir = base_dir / "data" / "gda"
     if not gda_dir.exists():
         return []
 
     found: list[Path] = []
+    exts = (".gda", ".xlsx")
+
     if sub_folder and (gda_dir / sub_folder).exists():
-        for p in sorted((gda_dir / sub_folder).rglob("*.xlsx")):
-            if p.is_file() and not p.name.startswith("~$"):
+        for ext in exts:
+            for p in sorted((gda_dir / sub_folder).rglob(f"*{ext}")):
+                if p.is_file() and not p.name.startswith("~$") and p not in found:
+                    found.append(p)
+
+    for ext in exts:
+        for p in sorted(gda_dir.rglob(f"*{prefix_or_keyword}*{ext}")):
+            if p.is_file() and not p.name.startswith("~$") and p not in found:
                 found.append(p)
 
-    for p in sorted(gda_dir.rglob(f"*{prefix_or_keyword}*.xlsx")):
-        if p.is_file() and not p.name.startswith("~$") and p not in found:
-            found.append(p)
-
-    # Ставим базовую таблицу (с 'base' в имени) первой, чтобы DLC/моды шли поверх неё
-    found.sort(key=lambda p: (0 if "base" in p.stem.lower() else 1, p.name.lower()))
+    # Сначала базовые таблицы ('base'), затем DLC/дополнения;
+    # при совпадении имени .gda приоритетнее .xlsx
+    found.sort(
+        key=lambda p: (
+            0 if "base" in p.stem.lower() else 1,
+            p.stem.lower(),
+            0 if p.suffix.lower() == ".gda" else 1,
+        )
+    )
     return found
 
 

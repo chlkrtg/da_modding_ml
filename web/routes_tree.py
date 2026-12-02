@@ -461,6 +461,7 @@ def api_add_tree_school() -> Response | tuple[Response, int]:
             raw_fields={
                 "ID": prereq_id,
                 "Label": clean_code,
+                "$1ABD6665": 0,
                 "type_category": 6,
                 "type_use": 3,
                 "is_prereq_hidden": 1,
@@ -494,6 +495,7 @@ def api_add_tree_school() -> Response | tuple[Response, int]:
             raw_fields={
                 "ID": root_id,
                 "Label": root_label,
+                "$1ABD6665": 6201951,
                 "icon": icon,
                 "type_category": 3,
                 "type_use": 3,
@@ -554,6 +556,9 @@ def api_add_tree_ability() -> Response | tuple[Response, int]:
         {
             "Label": label,
             "icon": icon,
+            "$1ABD6665": 6204881
+            if shape == "upgrade"
+            else (6201461 if shape == "passive" else 6201951),
             "type_use": type_use,
             "Cost": cost,
             "cooldown": cooldown,

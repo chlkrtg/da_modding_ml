@@ -16,6 +16,7 @@ from infrastructure.gda_parser import (
 )
 from infrastructure.models import ModModuleModel, UserAbilityModel, UserPassiveModel
 from infrastructure.tlk_parser import load_tlk_strings
+from infrastructure.tlk_writer import build_tlk_bytes
 
 
 def get_properties_catalog() -> list[dict[str, Any]]:
@@ -244,6 +245,11 @@ def build_module_export_files(
         lines.append("</tlk>\n")
         files[f"strings_{uid}.xml"] = "\n".join(lines).encode("utf-8")
 
+        tlk_bytes = build_tlk_bytes(strings_entries)
+        uid_lower = uid.lower()
+        files[f"{uid_lower}_c_ru-ru.tlk"] = tlk_bytes
+        files[f"{uid_lower}_c_en-us.tlk"] = tlk_bytes
+
     from infrastructure.gda_writer import (
         ABI_BASE_GDA_COLUMNS,
         GUITYPES_GDA_COLUMNS,
@@ -306,12 +312,23 @@ def build_module_export_files(
 
             raw = dict(ab.raw_fields or {})
             name_id, desc_id = strref_by_ability.get(int(ab.ability_id), (0, 0))
+
+            existing_tpl = int(raw.get("$1ABD6665") or 0)
+            if existing_tpl <= 0:
+                if ab.is_upgrade or ab.shape == "upgrade" or int(ab.type_use) == 4:
+                    existing_tpl = 6204881
+                elif ab.shape == "passive" and int(ab.type_use) == 3:
+                    existing_tpl = 6201461
+                else:
+                    existing_tpl = 6201951
+
             raw.update(
                 {
                     "ID": int(ab.ability_id),
                     "Label": ab.label,
                     "string_name": name_id,
                     "string_description": desc_id,
+                    "$1ABD6665": existing_tpl,
                     "icon": export_icon,
                     "$B2DE6B6B": int(ab.req_1),
                     "$99F338A8": int(ab.req_2),

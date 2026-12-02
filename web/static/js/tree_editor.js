@@ -797,7 +797,16 @@ function openAbilityEditor(data, pendingX, pendingY) {
                     }
                 });
             }
-            rebuildSchoolEdges(nodeEl.closest(".da-school-card"));
+                        const cardEl = nodeEl.closest(".da-school-card");
+            if (updatedNode.shape === "root" && cardEl) {
+                const schoolTitleEl = cardEl.querySelector(".da-school-title");
+                if (schoolTitleEl) {
+                    const specBadge = schoolTitleEl.querySelector(".da-school-spec-badge");
+                    schoolTitleEl.textContent = updatedNode.name + " ";
+                    if (specBadge) schoolTitleEl.appendChild(specBadge);
+                }
+            }
+            rebuildSchoolEdges(cardEl);
         }
 
         openAbilityInspector(updatedNode);

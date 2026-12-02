@@ -228,7 +228,12 @@ if (addSchoolBtn) {
             fields: [
                 {name: "title", label: "Название специализации", defaultValue: "Узурпатор", placeholder: "Узурпатор"},
                 {name: "code", label: "Системный код (латиницей)", defaultValue: "USURPER", placeholder: "USURPER"},
-                {name: "is_spec", label: "Тип ветки (1 — Специализация, 0 — Обычная ветка)", defaultValue: "1", placeholder: "1"}
+                {
+                    name: "is_spec",
+                    label: "Тип ветки (1 — Специализация, 0 — Обычная ветка)",
+                    defaultValue: "1",
+                    placeholder: "1"
+                }
             ],
             okText: "Создать древо"
         });
@@ -285,8 +290,12 @@ if (addSchoolBtn) {
         const newAddBtn = card.querySelector(".add-ability-to-school-btn");
         if (newAddBtn) bindAddAbilityButton(newAddBtn);
         focusOnSchool(card);
+        document.querySelectorAll(".da-node").forEach((n) => n.classList.remove("selected"));
+        rEl.classList.add("selected");
+        openAbilityInspector(rootNode);
     });
 }
+
 
 function bindAddAbilityButton(btn) {
     btn.addEventListener("click", async (e) => {
@@ -294,7 +303,12 @@ function bindAddAbilityButton(btn) {
         const form = await openGothicDialog({
             title: "Новая способность",
             message: "Введите название способности для добавления в выбранную школу:",
-            fields: [{name: "name", label: "Название способности", defaultValue: "Новая способность", placeholder: "Удар титана"}],
+            fields: [{
+                name: "name",
+                label: "Название способности",
+                defaultValue: "Новая способность",
+                placeholder: "Удар титана"
+            }],
             okText: "Создать"
         });
         if (!form || !form.name) return;
