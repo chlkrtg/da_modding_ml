@@ -1,134 +1,19 @@
 {% extends "base.html" %}
 
 {% block content %}
-<style>
-    #inspectorColumn {
-        z-index: 9999 !important;
-        pointer-events: auto !important;
-    }
-
-    #inspectorColumn * {
-        pointer-events: auto !important;
-    }
-
-    .da-add-ability-btn {
-        background: url("/static/img/Crafting_I33.png") center / 112% 120% no-repeat;
-        border: none;
-        color: #f7d98c;
-        font-family: inherit;
-        font-size: 0.74rem;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        padding: 5px 16px;
-        cursor: pointer;
-        text-shadow: 0 1px 3px #000;
-    }
-
-    .da-add-ability-btn:hover {
-        filter: brightness(1.18);
-    }
-</style>
 <div class="da-tree-stage">
     <div class="da-menu-light-rays"></div>
     <div class="da-blood-smear"></div>
 
-    <!-- Готическое модальное окно подтверждения и ввода (вместо системных confirm/prompt) -->
-    <div id="daGothicModal"
-         style="display: none; position: fixed; inset: 0; z-index: 10000; background: rgba(3, 2, 2, 0.82); align-items: center; justify-content: center; pointer-events: auto;">
-        <div class="da-gothic-modal-box">
-            <div style="position: relative; display: flex; justify-content: center; align-items: center; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(212, 175, 99, 0.35);">
-                <span id="daModalTitle" class="text-gold text-uppercase fw-bold small"
-                      style="letter-spacing: 0.08em; text-align: center;">
-                    Подтверждение
-                </span>
-                <button type="button" id="daModalCloseBtn"
-                        style="position: absolute; right: 0; background: none; border: none; color: #c9a24d; font-size: 1.1rem; cursor: pointer; line-height: 1;">
-                    ✕
-                </button>
-            </div>
-            <div id="daModalMessage"
-                 style="font-size: 0.92rem; color: #ede4d3; line-height: 1.5; margin-bottom: 14px;"></div>
+    {% include "partials/_tree_modals.html" %}
 
-            <div id="daModalInputs"
-                 style="display: none; flex-direction: column; gap: 10px; margin-bottom: 16px;"></div>
-
-            <div style="display: flex; gap: 10px; justify-content: flex-end;">
-                <button type="button" id="daModalCancelBtn" class="da-nav-btn" style="flex: 1;">Отмена</button>
-                <button type="button" id="daModalOkBtn" class="da-nav-btn" style="flex: 1;">Подтвердить</button>
-            </div>
-        </div>
-    </div>
-    <!-- Готическое окно выборочного экспорта мода -->
-    <div id="daExportModal"
-         style="display: none; position: fixed; inset: 0; z-index: 20000; background: rgba(3, 2, 2, 0.82); align-items: center; justify-content: center; pointer-events: auto;">
-        <div class="da-gothic-modal-box">
-            <div style="position: relative; display: flex; justify-content: center; align-items: center; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(212, 175, 99, 0.35);">
-                <span class="text-gold text-uppercase fw-bold small"
-                      style="letter-spacing: 0.08em; text-align: center;">
-                    Экспорт модуля ({{ active_module.uid }})
-                </span>
-                <button type="button" id="closeExportModalBtn"
-                        style="position: absolute; right: 0; background: none; border: none; color: #c9a24d; font-size: 1.1rem; cursor: pointer; line-height: 1;">
-                    ✕
-                </button>
-            </div>
-
-            <div style="font-size: 0.85rem; color: #c9b99a; margin-bottom: 12px;">
-                Последнее скачивание:
-                <strong id="lastExportedLabel" style="color: #f7d98c;">
-                    {{ active_module.last_exported_at or 'ещё не скачивался' }}
-                </strong>
-            </div>
-
-            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; font-size: 0.92rem; color: #ede4d3;">
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                    <input type="checkbox" class="da-export-part" value="manifest" checked>
-                    <span><strong>manifest.xml</strong> — паспорт модуля</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                    <input type="checkbox" class="da-export-part" value="abi" checked>
-                    <span><strong>abi_{{ active_module.uid }}.gda</strong> — таблица способностей</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                    <input type="checkbox" class="da-export-part" value="passives" checked>
-                    <span><strong>passive_abilities_{{ active_module.uid }}.gda</strong> — таблица пассивок</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                    <input type="checkbox" class="da-export-part" value="guitypes" checked>
-                    <span><strong>guitypes_{{ active_module.uid }}.gda</strong> — ветки и специализации (GDA)</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                    <input type="checkbox" class="da-export-part" value="strings" checked>
-                    <span><strong>strings_{{ active_module.uid }}.xml</strong> — локализация (&lt;tlk&gt;)</span>
-                </label>
-            </div>
-
-            <div style="margin-bottom: 14px;">
-                <label class="da-gothic-label">Режим ID строк (StrRef)</label>
-                <select id="exportStrrefMode" class="da-gothic-select">
-                    <option value="addon" selected>Новый диапазон (9500000+) — для отдельного аддона</option>
-                    <option value="patch">Исходные StrRef — для патча базовых способностей</option>
-                </select>
-            </div>
-
-            <div id="exportStatusMsg" class="small mb-2"></div>
-
-            <div style="display: flex; gap: 10px;">
-                <button type="button" id="cancelExportModalBtn" class="da-nav-btn" style="flex: 1;">Отмена</button>
-                <button type="button" id="runExportBtn" class="da-nav-btn" style="flex: 1;">Скачать выбранное</button>
-            </div>
-        </div>
-    </div>
     <!-- Верхняя панель -->
-    <div class="da-tree-topbar" style="z-index: 2500; align-items: flex-start; pointer-events: none;">
-        <!-- Левая колонка: 1) Заголовок -> 2) Классы -> 3) Кнопки навигации -->
-        <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: auto;">
-            <div style="display: flex; align-items: center; gap: 8px;">
+    <div class="da-tree-topbar da-tree-topbar-layout">
+        <div class="da-tree-topbar-left">
+            <div class="da-tree-brand-row">
                 <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt=""
-                     style="height: 62px; filter: brightness(0) invert(0.88) sepia(0.3);">
-                <span class="da-title mb-0" style="font-size: 2.2rem; color: #f7d98c; letter-spacing: 0.14em;">
-                    Способности
-                </span>
+                     class="da-tree-brand-icon">
+                <span class="da-title mb-0 da-tree-brand-title">Способности</span>
             </div>
 
             <div class="da-class-tabs">
@@ -140,17 +25,16 @@
                 {% endfor %}
             </div>
 
-            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <div class="da-tree-nav-row">
                 <button type="button" id="resetZoomBtn" class="da-nav-btn">Сбросить вид</button>
                 <a href="{{ url_for('index') }}" class="da-nav-btn">В меню</a>
             </div>
         </div>
 
-        <!-- Правая колонка: Панель модуля и окно метаданных manifest.xml -->
-        <div id="rightModuleWrapper"
-             style="margin-left: auto; position: relative; pointer-events: auto; z-index: 3000; display: flex; flex-direction: column; align-items: flex-end;">
+        <!-- Правая колонка: Панель модуля и паспорт manifest.xml -->
+        <div id="rightModuleWrapper" class="da-right-module-wrap">
             <div id="moduleToolbarPanel" class="da-module-bar">
-                <span class="text-gold small fw-bold text-uppercase" style="letter-spacing: 0.08em;">Модуль:</span>
+                <span class="text-gold small fw-bold text-uppercase">Модуль:</span>
                 <select id="moduleSelect" class="da-gothic-select da-gothic-select-inline">
                     {% for mod in modules %}
                     <option value="{{ mod.uid }}" {% if mod.uid== active_module.uid %}selected{% endif %}>
@@ -160,30 +44,28 @@
                 </select>
 
                 {% if active_module.is_builtin %}
-                <button type="button" id="resetCampaignBtn" class="da-nav-btn py-1 px-2"
-                        style="font-size: 0.78rem; color: #f7d98c;">
+                <button type="button" id="resetCampaignBtn" class="da-nav-btn py-1 px-2 small text-gold">
                     Восстановить campaign
                 </button>
                 {% else %}
-                <button type="button" id="toggleManifestDrawerBtn" class="da-nav-btn py-1 px-2"
-                        style="font-size: 1rem;">
+                <button type="button" id="toggleManifestDrawerBtn" class="da-nav-btn py-1 px-2">
                     Паспорт модуля
                 </button>
                 <button type="button" id="openExportModalBtn"
                         data-url="{{ url_for('api_export_module', uid=active_module.uid) }}"
-                        class="da-nav-btn py-1 px-2" style="font-size: 0.9rem;">
+                        class="da-nav-btn py-1 px-2">
                     Экспорт мода
                 </button>
                 <button type="button" id="deleteModuleBtn"
                         data-uid="{{ active_module.uid }}"
-                        class="da-nav-btn py-1 px-2" style="font-size: 0.9rem; color: #f28b82;">
+                        class="da-nav-btn py-1 px-2 text-danger">
                     Удалить модуль
                 </button>
-                <button type="button" id="addSchoolBtn" class="da-nav-btn py-1 px-2" style="font-size: 0.9rem;">
+                <button type="button" id="addSchoolBtn" class="da-nav-btn py-1 px-2">
                     + Древо специализации
                 </button>
                 {% endif %}
-                <button type="button" id="newModuleBtn" class="da-nav-btn py-1 px-2" style="font-size: 0.9rem;">
+                <button type="button" id="newModuleBtn" class="da-nav-btn py-1 px-2">
                     + Новый модуль
                 </button>
             </div>
@@ -196,15 +78,11 @@
                  data-orig-image="{{ active_module.image or '' }}"
                  data-orig-date="{{ active_module.release_date or '' }}">
 
-                <div class="da-gothic-popover-header" style="position: relative; justify-content: center;">
-                    <span class="text-gold text-uppercase fw-bold small"
-                          style="letter-spacing: 0.08em; font-size: 1.25rem; text-align: center;">
+                <div class="da-gothic-popover-header da-modal-header">
+                    <span class="text-gold text-uppercase fw-bold da-modal-title">
                         Метаданные manifest.xml
                     </span>
-                    <button type="button" id="closeManifestDrawerBtn"
-                            style="position: absolute; right: 0; background: none; border: none; color: #c9a24d; font-size: 1.1rem; cursor: pointer; line-height: 1;">
-                        ✕
-                    </button>
+                    <button type="button" id="closeManifestDrawerBtn" class="da-modal-close-btn">✕</button>
                 </div>
                 <div class="da-editor-form">
                     <div>
@@ -221,8 +99,7 @@
                     </div>
                     <div>
                         <label class="da-gothic-label">Описание (Description)</label>
-                        <textarea id="modDescInput" rows="2" class="da-gothic-textarea"
-                                  style="resize: vertical; min-height: 100px;"
+                        <textarea id="modDescInput" rows="3" class="da-gothic-textarea"
                                   placeholder="Добавляет новое древо специализации...">{{ '' if active_module.is_builtin else active_module.description }}</textarea>
                     </div>
                     <div class="da-editor-grid-3">
@@ -264,16 +141,15 @@
                 <div class="da-school-card" data-school="{{ school.school_prefix }}"
                      data-root-id="{{ school.root_id }}">
                     <div class="da-school-header d-flex justify-content-between align-items-center px-2">
-                    <span class="da-school-title">
-                        {{ school.title }}
-                        {% if school.is_spec %}
-                        <small style="color: #f7d98c; font-size: 0.72rem; letter-spacing: 0.06em;">[СПЕЦ.]</small>
-                        {% endif %}
-                    </span>
+                        <span class="da-school-title">
+                            {{ school.title }}
+                            {% if school.is_spec %}
+                            <small class="da-school-spec-badge">[СПЕЦ.]</small>
+                            {% endif %}
+                        </span>
                         {% if not active_module.is_builtin %}
                         <button type="button"
                                 class="da-add-ability-btn add-ability-to-school-btn"
-                                style="font-size: 1rem;"
                                 data-school="{{ school.school_prefix }}"
                                 data-root-id="{{ school.root_id }}"
                                 title="Добавить новую способность в эту ветку">
@@ -297,16 +173,16 @@
                         {% set top_pct = (node.y / 600.0 * 100) | round(2) %}
                         {% set is_up = node.is_upgrade or node.shape == 'upgrade' or node.type_use == 4 %}
                         {% set parent_node = nodes_map.get(node.req_1 | string) if is_up else none %}
-                        {% set visual_shape = (parent_node.shape if parent_node else 'active') if is_up else node.shape %}
+                        {% set visual_shape = (parent_node.shape if parent_node else 'active') if is_up else node.shape
+                        %}
                         <div class="da-node shape-{{ visual_shape }} {{ 'is-upgrade' if is_up else '' }}"
                              data-left="{{ left_pct }}"
                              data-top="{{ top_pct }}"
                              data-node-id="{{ node.id }}"
                              data-school="{{ school.school_prefix }}"
                              title="{{ node.name }} ({{ node.label }})">
-
-                            <img src="{{ url_for('static', filename='img/' + node.icon + '.png') }}"
-                                 data-fallback="{{ url_for('static', filename='img/ico_attack.png') }}"
+                            <img src="/static/img/{{ node.icon }}.png"
+                                 data-fallback="/static/img/ico_attack.png"
                                  alt="{{ node.name }}">
                         </div>
                         {% endfor %}
@@ -316,44 +192,40 @@
             </div>
         </div>
     </div>
-    <!-- Правая колонка: Кнопки без рамки сверху + фиксированное окно инспектора со скроллом -->
-    <div id="inspectorColumn"
-         style="display: none; position: fixed; top: 40px; right: 24px; bottom: 18px; width: 900px; max-width: 52vw; flex-direction: column; align-items: stretch; z-index: 2800; pointer-events: auto;">
-        <div id="inspectorToolbar"
-             style="display: none; flex-shrink: 0; width: 100%; box-sizing: border-box; margin-bottom: 8px; gap: 6px; flex-wrap: nowrap; align-items: center; justify-content: space-between;">
+
+    <div id="inspectorColumn">
+        <div id="inspectorToolbar">
             {% if not active_module.is_builtin %}
-            <button type="button" id="topEditBtn" class="da-nav-btn py-1 px-2"
-                    style="font-size: 0.9rem; white-space: nowrap;">Редактировать
-            </button>
-            <button type="button" id="topDeleteBtn" class="da-nav-btn py-1 px-2"
-                    style="font-size: 0.9rem; color: #f28b82; white-space: nowrap;">Удалить
+            <button type="button" id="topEditBtn" class="da-nav-btn py-1 px-2 text-nowrap">Редактировать</button>
+            <button type="button" id="topDeleteBtn" class="da-nav-btn py-1 px-2 text-danger text-nowrap">Удалить
             </button>
             {% endif %}
-            <button type="button" id="topBalanceBtn" class="da-nav-btn py-1 px-2"
-                    style="font-size: 0.9rem; white-space: nowrap;">Оценить баланс
-            </button>
+            <button type="button" id="topBalanceBtn" class="da-nav-btn py-1 px-2 text-nowrap">Оценить баланс</button>
             {% if not active_module.is_builtin %}
-            <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 1.5rem; color: #e8dcc4; cursor: pointer; margin: 0; white-space: nowrap;">
+            <label class="da-insp-drag-label">
                 <input type="checkbox" id="inspDragToggle">
                 <span>Перемещение X/Y</span>
             </label>
             {% endif %}
         </div>
 
-        <div class="da-tree-inspector is-hidden" id="treeInspector"
-             style="width: 100%; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box; margin: 0;">
-            <div class="da-frame-title" style="flex-shrink: 0; font-size: 1.25rem;">
+        <div class="da-tree-inspector is-hidden da-tree-inspector--docked" id="treeInspector">
+            <div class="da-frame-title flex-shrink-0">
                 <span id="inspectorHeaderTitle">Инспектор умения</span>
                 <span class="ms-2 small text-muted">{{ class_meta[class_key].title }} · {{ active_module.uid }}</span>
             </div>
-            <div id="nodeInspectorContent" class="p-2"
-                 style="flex: 1 1 auto; min-height: 0; overflow-y: auto;"></div>
-            <div id="balanceResultBox" class="p-2 small" style="flex-shrink: 0;"></div>
+            <div id="nodeInspectorContent" class="p-2"></div>
+            <div id="balanceResultBox" class="p-2 small flex-shrink-0"></div>
         </div>
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/tree.js') }}"></script>
+<script src="/static/js/gothic_dialog.js"></script>
+<script src="/static/js/tree_state.js"></script>
+<script src="/static/js/tree_modules.js"></script>
+<script src="/static/js/tree_editor.js"></script>
+<script src="/static/js/tree_canvas.js"></script>
 {% endblock %}
+

@@ -1,0 +1,74 @@
+<!-- Готическое модальное окно подтверждения и ввода -->
+<div id="daGothicModal" class="da-modal-overlay">
+    <div class="da-gothic-modal-box">
+        <div class="da-modal-header">
+            <span id="daModalTitle" class="text-gold text-uppercase fw-bold small da-modal-title">
+                Подтверждение
+            </span>
+            <button type="button" id="daModalCloseBtn" class="da-modal-close-btn">✕</button>
+        </div>
+        <div id="daModalMessage" class="da-modal-message"></div>
+        <div id="daModalInputs" class="da-modal-inputs"></div>
+        <div class="da-modal-actions">
+            <button type="button" id="daModalCancelBtn" class="da-nav-btn flex-fill">Отмена</button>
+            <button type="button" id="daModalOkBtn" class="da-nav-btn flex-fill">Подтвердить</button>
+        </div>
+    </div>
+</div>
+
+<!-- Готическое окно выборочного экспорта мода -->
+<div id="daExportModal" class="da-modal-overlay da-modal-overlay--top">
+    <div class="da-gothic-modal-box">
+        <div class="da-modal-header">
+            <span class="text-gold text-uppercase fw-bold small da-modal-title">
+                Экспорт модуля ({{ active_module.uid }})
+            </span>
+            <button type="button" id="closeExportModalBtn" class="da-modal-close-btn">✕</button>
+        </div>
+
+        <div class="da-export-meta">
+            Последнее скачивание:
+            <strong id="lastExportedLabel" class="text-gold">
+                {{ active_module.last_exported_at or 'ещё не скачивался' }}
+            </strong>
+        </div>
+
+        <div class="da-export-list">
+            <label class="da-export-check-row">
+                <input type="checkbox" class="da-export-part" value="manifest" checked>
+                <span><strong>manifest.xml</strong> — паспорт модуля</span>
+            </label>
+            <label class="da-export-check-row">
+                <input type="checkbox" class="da-export-part" value="abi" checked>
+                <span><strong>abi_{{ active_module.uid }}.gda</strong> — таблица способностей</span>
+            </label>
+            <label class="da-export-check-row">
+                <input type="checkbox" class="da-export-part" value="passives" checked>
+                <span><strong>passive_abilities_{{ active_module.uid }}.gda</strong> — таблица пассивок</span>
+            </label>
+            <label class="da-export-check-row">
+                <input type="checkbox" class="da-export-part" value="guitypes" checked>
+                <span><strong>guitypes_{{ active_module.uid }}.gda</strong> — ветки и специализации (GDA)</span>
+            </label>
+            <label class="da-export-check-row">
+                <input type="checkbox" class="da-export-part" value="strings" checked>
+                <span><strong>strings_{{ active_module.uid }}.xml</strong> — локализация (&lt;tlk&gt;)</span>
+            </label>
+        </div>
+
+        <div class="mb-3">
+            <label class="da-gothic-label">Режим ID строк (StrRef)</label>
+            <select id="exportStrrefMode" class="da-gothic-select">
+                <option value="addon" selected>Новый диапазон (9500000+) — для отдельного аддона</option>
+                <option value="patch">Исходные StrRef — для патча базовых способностей</option>
+            </select>
+        </div>
+
+        <div id="exportStatusMsg" class="small mb-2"></div>
+
+        <div class="da-modal-actions">
+            <button type="button" id="cancelExportModalBtn" class="da-nav-btn flex-fill">Отмена</button>
+            <button type="button" id="runExportBtn" class="da-nav-btn flex-fill">Скачать выбранное</button>
+        </div>
+    </div>
+</div>
