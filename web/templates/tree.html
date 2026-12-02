@@ -134,6 +134,7 @@
              data-nodes="{{ nodes_map | tojson | forceescape }}"
              data-properties="{{ properties_catalog | tojson | forceescape }}"
              data-passives="{{ passives_map | tojson | forceescape }}"
+             data-persistent="{{ persistent_map | tojson | forceescape }}"
              data-class-key="{{ class_key }}"
              data-module-uid="{{ active_module.uid }}">
             <div class="da-schools-grid" id="schoolsGrid">
@@ -231,6 +232,7 @@
     </div>
 </div>
 {% endblock %}
+
 
 {% block scripts %}
 <script src="/static/js/gothic_dialog.js"></script>

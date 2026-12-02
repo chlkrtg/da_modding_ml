@@ -8,6 +8,7 @@ const ACTIVE_MODULE_UID = viewport.dataset.moduleUid || "campaign";
 const NODES_BY_ID = JSON.parse(viewport.dataset.nodes || "{}");
 const PROPERTIES_CATALOG = JSON.parse(viewport.dataset.properties || "[]");
 const PASSIVES_MAP = JSON.parse(viewport.dataset.passives || "{}");
+const PERSISTENT_MAP = JSON.parse(viewport.dataset.persistent || "{}");
 
 const dirtyCoords = {};
 const pendingDeletes = new Set();

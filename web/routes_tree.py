@@ -19,13 +19,19 @@ from domain.ability_tree import (
     invalidate_user_trees_cache,
 )
 from infrastructure.db import SessionLocal
-from infrastructure.models import ModModuleModel, UserAbilityModel, UserPassiveModel
+from infrastructure.models import (
+    ModModuleModel,
+    UserAbilityModel,
+    UserPassiveModel,
+    UserPersistentModel,
+)
 from infrastructure.xls_generator import generate_xls
 from services.app_service import AppService
 from services.mod_export_service import (
     build_manifest_xml,
     build_module_export_files,
     get_passives_dictionary,
+    get_persistent_dictionary,
     get_properties_catalog,
     pack_files_to_zip,
 )
@@ -82,6 +88,7 @@ def tree_page(class_key: str = "mage") -> str:
         active_module=active_module,
         properties_catalog=get_properties_catalog(),
         passives_map=get_passives_dictionary(current_user.id, module_uid),
+        persistent_map=get_persistent_dictionary(current_user.id, module_uid),
     )
 
 
@@ -309,6 +316,90 @@ def api_delete_module_passive(uid: str, passive_id: int) -> Response | tuple[Res
         session.commit()
 
     return jsonify({"deleted": True, "passive_id": passive_id})
+
+
+@tree_bp.route(
+    "/api/modules/<uid>/persistent", methods=["POST"], endpoint="api_create_module_persistent"
+)
+@login_required
+def api_create_module_persistent(uid: str) -> Response | tuple[Response, int]:
+    """Создаёт пользовательскую область действия (persistent.gda) в выбранном модуле."""
+    clean_uid = uid.strip()
+    if not clean_uid or clean_uid.lower() == "campaign":
+        return jsonify({"error": "Создавать области можно только в пользовательском модуле"}), 403
+
+    payload = request.get_json(silent=True) or {}
+    shape_type = int(payload.get("shape_type") or 1)
+    radius = float(payload.get("radius") or 0.0)
+    param_2 = float(payload.get("param_2") or 0.0)
+    custom_id = int(payload.get("persistent_id") or 0)
+
+    if radius <= 0:
+        return jsonify({"error": "Укажите положительный радиус области (в метрах)"}), 400
+
+    with SessionLocal() as session:
+        if custom_id > 0:
+            exists = session.scalars(
+                select(UserPersistentModel.id).where(
+                    UserPersistentModel.user_id == current_user.id,
+                    UserPersistentModel.module_uid == clean_uid,
+                    UserPersistentModel.persistent_id == custom_id,
+                )
+            ).first()
+            if exists is not None:
+                return jsonify(
+                    {"error": f"Область с ID {custom_id} уже существует в этом модуле"}
+                ), 400
+            new_aid = custom_id
+        else:
+            max_aid = session.scalar(
+                select(func.max(UserPersistentModel.persistent_id)).where(
+                    UserPersistentModel.user_id == current_user.id
+                )
+            )
+            new_aid = max(int(max_aid or 900000) + 1, 900001)
+
+        row = UserPersistentModel(
+            user_id=current_user.id,
+            module_uid=clean_uid,
+            persistent_id=new_aid,
+            shape_type=shape_type,
+            radius=radius,
+            param_2=param_2,
+        )
+        session.add(row)
+        session.commit()
+
+    full_map = get_persistent_dictionary(current_user.id, clean_uid)
+    return jsonify({"persistent": full_map.get(str(new_aid))})
+
+
+@tree_bp.route(
+    "/api/modules/<uid>/persistent/<int:persistent_id>",
+    methods=["DELETE"],
+    endpoint="api_delete_module_persistent",
+)
+@login_required
+def api_delete_module_persistent(uid: str, persistent_id: int) -> Response | tuple[Response, int]:
+    """Удаляет пользовательскую область действия из выбранного модуля."""
+    clean_uid = uid.strip()
+    if not clean_uid or clean_uid.lower() == "campaign":
+        return jsonify({"error": "Базовые области удалить нельзя"}), 403
+
+    with SessionLocal() as session:
+        row = session.scalars(
+            select(UserPersistentModel).where(
+                UserPersistentModel.user_id == current_user.id,
+                UserPersistentModel.module_uid == clean_uid,
+                UserPersistentModel.persistent_id == persistent_id,
+            )
+        ).first()
+        if row is None:
+            return jsonify({"error": "Область не найдена"}), 404
+        session.delete(row)
+        session.commit()
+
+    return jsonify({"deleted": True, "persistent_id": persistent_id})
 
 
 @tree_bp.route("/api/modules/<uid>/export", methods=["POST"], endpoint="api_export_module")

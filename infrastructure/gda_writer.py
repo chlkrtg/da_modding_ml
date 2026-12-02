@@ -143,6 +143,14 @@ GUITYPES_GDA_COLUMNS: list[tuple[int, int]] = [
     (3095726730, 3),  # 5: isspec (bool)
 ]
 
+# Точные колонки persistent.gda из оригинального Dragon Age II (4 колонки)
+PERSISTENT_GDA_COLUMNS: list[tuple[int, int]] = [
+    (1727777078, 1),  # ID (int)
+    (1306988130, 1),  # Shape/Type (int)
+    (2908731896, 2),  # Radius (float)
+    (2255678011, 2),  # Param2 / Angle / Duration (float)
+]
+
 # Константы формата BioWare GFF V4.0 G2DA V0.2 (по спецификации g2da.py)
 _G2DA_COLUMN_HASH = 10001
 _G2DA_COLUMN_LIST = 10002

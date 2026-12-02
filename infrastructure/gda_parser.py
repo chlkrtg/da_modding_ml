@@ -514,3 +514,42 @@ def load_guitypes_list() -> list[dict[str, int]]:
             )
     rows_out.sort(key=lambda x: x["id"])
     return rows_out
+
+
+@lru_cache(maxsize=1)
+def load_persistent_map() -> dict[int, dict[str, Any]]:
+    """Загружает справочник областей действия
+    {id: {'shape_type', 'radius', 'param_2'}} из persistent.*."""
+    files = _find_all_gda_tables("persistent", sub_folder="persistent")
+    result: dict[int, dict[str, Any]] = {}
+
+    for path in files:
+        try:
+            df = _read_gda_table(path)
+        except Exception:
+            continue
+        if df.empty or len(df.columns) < 3:
+            continue
+
+        cols = list(df.columns)
+        id_col = "ID" if "ID" in df.columns else cols[0]
+        type_col = "SHAPE" if "SHAPE" in df.columns else cols[1]
+        rad_col = "$AD5FB9F8" if "$AD5FB9F8" in df.columns else cols[2]
+        p2_col = "$8672EA3B" if "$8672EA3B" in df.columns else (cols[3] if len(cols) > 3 else None)
+
+        df[id_col] = pd.to_numeric(df[id_col], errors="coerce").fillna(-1).astype(int)
+        df[type_col] = pd.to_numeric(df[type_col], errors="coerce").fillna(1).astype(int)
+        df[rad_col] = pd.to_numeric(df[rad_col], errors="coerce").fillna(0.0).astype(float)
+        if p2_col:
+            df[p2_col] = pd.to_numeric(df[p2_col], errors="coerce").fillna(0.0).astype(float)
+
+        for _, r in df.iterrows():
+            aid = int(r[id_col])
+            if aid > 0:
+                result[aid] = {
+                    "id": aid,
+                    "shape_type": int(r[type_col]),
+                    "radius": round(float(r[rad_col]), 2),
+                    "param_2": round(float(r[p2_col]), 2) if p2_col else 0.0,
+                }
+    return result

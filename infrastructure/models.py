@@ -315,3 +315,38 @@ class CharacterModel(Base):
             "equipped_items": self.equipped_items or {},
             "source_save": self.source_save,
         }
+
+
+class UserPersistentModel(Base):
+    """Пользовательские области действия (persistent.gda) по модулям."""
+
+    __tablename__ = "user_persistent"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    module_uid: Mapped[str] = mapped_column(
+        String(128),
+        default="campaign",
+        nullable=False,
+        index=True,
+    )
+    persistent_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    shape_type: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    radius: Mapped[float] = mapped_column(Float, default=3.0, nullable=False)
+    param_2: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.persistent_id,
+            "db_id": self.id,
+            "module_uid": self.module_uid,
+            "shape_type": self.shape_type,
+            "radius": self.radius,
+            "param_2": self.param_2,
+            "is_custom": True,
+        }

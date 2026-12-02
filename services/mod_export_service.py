@@ -12,9 +12,15 @@ from sqlalchemy import select
 from infrastructure.db import SessionLocal
 from infrastructure.gda_parser import (
     load_passive_abilities_map,
+    load_persistent_map,
     load_properties_map,
 )
-from infrastructure.models import ModModuleModel, UserAbilityModel, UserPassiveModel
+from infrastructure.models import (
+    ModModuleModel,
+    UserAbilityModel,
+    UserPassiveModel,
+    UserPersistentModel,
+)
 from infrastructure.tlk_parser import load_tlk_strings
 from infrastructure.tlk_writer import build_tlk_bytes
 
@@ -81,6 +87,62 @@ def get_passives_dictionary(user_id: int, module_uid: str) -> dict[str, dict[str
         for r in rows:
             result[str(r.passive_id)] = _describe(
                 int(r.passive_id), int(r.property_id), float(r.modifier), True
+            )
+    return result
+
+
+_PERSISTENT_SHAPE_NAMES: dict[int, str] = {
+    1: "Круг / Сфера",
+    2: "Сектор / Конус",
+    3: "Луч / Линия",
+}
+
+
+def get_persistent_dictionary(user_id: int, module_uid: str) -> dict[str, dict[str, Any]]:
+    """Объединяет базовые области persistent.gda и пользовательские из user_persistent."""
+    base_persistent = load_persistent_map()
+
+    def _describe(
+        aid: int, shape_type: int, radius: float, param_2: float = 0.0, is_custom: bool = False
+    ) -> dict[str, Any]:
+        shape_name = _PERSISTENT_SHAPE_NAMES.get(shape_type, f"Форма #{shape_type}")
+        rad_str = f"{radius:g}"
+        return {
+            "id": aid,
+            "shape_type": shape_type,
+            "radius": radius,
+            "param_2": param_2,
+            "shape_name": shape_name,
+            "summary": f"{shape_name} · {rad_str} м",
+            "is_custom": is_custom,
+        }
+
+    result: dict[str, dict[str, Any]] = {}
+    for aid, adata in base_persistent.items():
+        result[str(aid)] = _describe(
+            aid,
+            int(adata.get("shape_type") or 1),
+            float(adata.get("radius") or 0.0),
+            float(adata.get("param_2") or 0.0),
+            False,
+        )
+
+    with SessionLocal() as session:
+        rows = list(
+            session.scalars(
+                select(UserPersistentModel).where(
+                    UserPersistentModel.user_id == user_id,
+                    UserPersistentModel.module_uid == module_uid,
+                )
+            ).all()
+        )
+        for r in rows:
+            result[str(r.persistent_id)] = _describe(
+                int(r.persistent_id),
+                int(r.shape_type),
+                float(r.radius),
+                float(r.param_2),
+                True,
             )
     return result
 
@@ -209,6 +271,16 @@ def build_module_export_files(
                 .order_by(UserPassiveModel.passive_id.asc())
             ).all()
         )
+        mod_persistent = list(
+            session.scalars(
+                select(UserPersistentModel)
+                .where(
+                    UserPersistentModel.user_id == user_id,
+                    UserPersistentModel.module_uid == uid,
+                )
+                .order_by(UserPersistentModel.persistent_id.asc())
+            ).all()
+        )
 
     if "manifest" in selected_parts:
         files["manifest.xml"] = build_manifest_xml(mod, publisher).encode("utf-8")
@@ -254,6 +326,7 @@ def build_module_export_files(
         ABI_BASE_GDA_COLUMNS,
         GUITYPES_GDA_COLUMNS,
         PASSIVE_ABILITIES_GDA_COLUMNS,
+        PERSISTENT_GDA_COLUMNS,
         build_g2da_bytes,
     )
 
@@ -341,6 +414,8 @@ def build_module_export_files(
                     "cooldown": float(ab.cooldown),
                     "float_1": float(ab.float_1),
                     "float_2": float(ab.float_2),
+                    "aoe_primary": int(raw.get("aoe_primary") or 0),
+                    "aoe_secondary": int(raw.get("aoe_secondary") or 0),
                 }
             )
             row_vals: list[Any] = []
@@ -382,6 +457,25 @@ def build_module_export_files(
         files[f"passive_abilities_{uid}.gda"] = build_g2da_bytes(
             PASSIVE_ABILITIES_GDA_COLUMNS, passive_rows
         )
+
+    if "persistent" in selected_parts:
+        merged_persistent: dict[int, tuple[int, float, float]] = {}
+        for aid, adata in load_persistent_map().items():
+            merged_persistent[int(aid)] = (
+                int(adata.get("shape_type") or 1),
+                float(adata.get("radius") or 0.0),
+                float(adata.get("param_2") or 0.0),
+            )
+        for up in mod_persistent:
+            merged_persistent[int(up.persistent_id)] = (
+                int(up.shape_type),
+                float(up.radius),
+                float(up.param_2),
+            )
+        persistent_rows: list[list[Any]] = [
+            [aid, vals[0], vals[1], vals[2]] for aid, vals in sorted(merged_persistent.items())
+        ]
+        files["persistent.gda"] = build_g2da_bytes(PERSISTENT_GDA_COLUMNS, persistent_rows)
 
     return files
 

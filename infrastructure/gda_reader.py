@@ -23,7 +23,7 @@ _KNOWN_GDA_COLUMN_NAMES: tuple[str, ...] = (
     "upgrade_3",
     "upgrade_4",
     "flags",
-    "type_category",
+    "SHAPE" "type_category",
     "type_use",
     "Cost",
     "cooldown",

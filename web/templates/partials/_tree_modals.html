@@ -43,7 +43,8 @@
                     <span class="da-export-path">{{ active_module.uid }}/manifest.xml</span>
                 </div>
                 <div class="da-export-preview">
-                    UID: {{ active_module.uid.upper() }} · ExtendedModuleUID="campaign_base" · v{{ active_module.version or '1.0' }}
+                    UID: {{ active_module.uid.upper() }} · ExtendedModuleUID="campaign_base" · v{{ active_module.version
+                    or '1.0' }}
                 </div>
             </div>
 
@@ -79,6 +80,18 @@
                 </div>
                 <div id="exportPreviewPassives" class="da-export-preview">Загрузка списка...</div>
             </div>
+
+            <div class="da-export-card">
+                <div class="da-export-card-head">
+                    <label class="da-export-check-row mb-0">
+                        <input type="checkbox" class="da-export-part" value="persistent">
+                        <span><strong>persistent.gda</strong> — области и радиусы (полная таблица)</span>
+                    </label>
+                    <span class="da-export-path">core/data/gda/persistent.gda</span>
+                </div>
+                <div id="exportPreviewPersistent" class="da-export-preview">Загрузка списка...</div>
+            </div>
+
 
             <div class="da-export-card">
                 <div class="da-export-card-head">

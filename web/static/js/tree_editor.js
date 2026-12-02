@@ -32,6 +32,8 @@ const STAT_LABELS = {
 for (let idx = 1; idx <= 12; idx++) {
     STAT_LABELS["passive_" + idx] = "Пассивный эффект passive_" + idx;
 }
+STAT_LABELS["aoe_primary"] = "Основная область (aoe_primary)";
+STAT_LABELS["aoe_secondary"] = "Доп. область (aoe_secondary)";
 const STAT_ORDER = Object.keys(STAT_LABELS);
 
 if (topEditBtn) {
@@ -105,16 +107,26 @@ function formatStatValue(key, val) {
         const pInfo = PASSIVES_MAP[String(val)];
         return pInfo ? (val + " (" + pInfo.summary + ")") : String(val);
     }
+    if ((key === "aoe_primary" || key === "aoe_secondary") && Number(val) > 0) {
+        const aInfo = PERSISTENT_MAP[String(val)];
+        return aInfo ? (val + " (" + aInfo.summary + ")") : String(val);
+    }
     return String(val);
 }
 
 function buildBaseStats(d) {
-    if (d.base_stats && Object.keys(d.base_stats).length > 0) return d.base_stats;
-    const fallback = {};
-    STAT_ORDER.forEach((k) => {
-        if (d[k] !== undefined && Number(d[k]) !== 0) fallback[k] = d[k];
+    const res = (d.base_stats && Object.keys(d.base_stats).length > 0) ? {...d.base_stats} : {};
+    if (Object.keys(res).length === 0) {
+        STAT_ORDER.forEach((k) => {
+            if (d[k] !== undefined && Number(d[k]) !== 0) res[k] = d[k];
+        });
+    }
+    const raw = d.raw_fields || {};
+    ["aoe_primary", "aoe_secondary"].forEach((aoeKey) => {
+        const val = Number(raw[aoeKey] || d[aoeKey] || 0);
+        if (val > 0) res[aoeKey] = val;
     });
-    return fallback;
+    return res;
 }
 
 function renderStatsHtml(currentStats, baseStats, isUpgradedMode) {
@@ -284,11 +296,25 @@ function openAbilityInspector(data) {
         '</div>'
         : "";
 
+    const rawF = data.raw_fields || {};
+    const calcEffectiveAoe = (withUpgrades) => {
+        let totalAoe = Number(rawF.aoe_primary || 0);
+        if (withUpgrades) {
+            for (let u = 1; u <= 4; u++) {
+                const uid = Number(rawF["upgrade_" + u] || 0);
+                if (uid > 0 && NODES_BY_ID[String(uid)]) {
+                    const uRaw = NODES_BY_ID[String(uid)].raw_fields || {};
+                    totalAoe += Number(uRaw.aoe_primary || 0);
+                }
+            }
+        }
+        return totalAoe;
+    };
+
     const descHtml = data.description
         ? '<div id="abilityDescBox" class="da-insp-desc">' + renderDescriptionHtml(data.description, data) + '</div>'
         : "";
 
-    const rawF = data.raw_fields || {};
     const linkedUpgrades = [];
     for (let uIdx = 1; uIdx <= 4; uIdx++) {
         const upId = Number(rawF["upgrade_" + uIdx] || 0);
@@ -341,14 +367,25 @@ function openAbilityInspector(data) {
             const descBox = document.getElementById("abilityDescBox");
             const statsBox = document.getElementById("inspStatsContainer");
             if (upCheck.checked) {
-                const upgradedDataView = {...data, base_stats: upStats};
+                const effectiveUpStats = {...upStats};
+                ["aoe_primary", "aoe_secondary"].forEach((aoeKey) => {
+                    let sumAoe = Number(baseStats[aoeKey] || 0);
+                    for (let u = 1; u <= 4; u++) {
+                        const uid = Number(rawF["upgrade_" + u] || 0);
+                        if (uid > 0 && NODES_BY_ID[String(uid)]) {
+                            const uRaw = NODES_BY_ID[String(uid)].raw_fields || {};
+                            sumAoe += Number(uRaw[aoeKey] || 0);
+                        }
+                    }
+                    if (sumAoe > 0) effectiveUpStats[aoeKey] = sumAoe;
+                });
+                const upgradedDataView = {...data, base_stats: effectiveUpStats};
                 if (descBox) descBox.innerHTML = renderDescriptionHtml(data.description, upgradedDataView, true);
-                if (statsBox) statsBox.innerHTML = renderStatsHtml(upStats, baseStats, true);
+                if (statsBox) statsBox.innerHTML = renderStatsHtml(effectiveUpStats, baseStats, true);
             } else {
                 if (descBox) descBox.innerHTML = renderDescriptionHtml(data.description, data, false);
                 if (statsBox) statsBox.innerHTML = renderStatsHtml(baseStats, baseStats, false);
             }
-
         });
     }
 }
@@ -482,6 +519,30 @@ function openAbilityEditor(data, pendingX, pendingY) {
         );
     }
     passiveGridHtml.push('</div>');
+
+    const aoePriVal = Number(raw.aoe_primary || 0);
+    const aoeSecVal = Number(raw.aoe_secondary || 0);
+    const describeAoe = (val) => {
+        if (!val) return "—";
+        const info = PERSISTENT_MAP[String(val)];
+        return info ? info.summary : ("ID " + val);
+    };
+    const aoeGridHtml = [
+        '<div class="da-editor-section-title" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+        '<span>Область действия (persistent.gda)</span>' +
+        '<div style="display:flex;gap:6px;">' +
+        '<button type="button" id="browsePersistentBtn" class="da-nav-btn py-0 px-2" style="font-size:0.75rem;">Справочник</button>' +
+        '<button type="button" id="createCustomPersistentBtn" class="da-nav-btn py-0 px-2" style="font-size:0.75rem;">+ Своя область</button>' +
+        '</div>' +
+        '</div>',
+        '<div class="da-editor-grid-2">',
+        '<div><label class="da-gothic-label">aoe_primary <span id="edAoePriHint" style="color:#8ecae6;">(' + escAttr(describeAoe(aoePriVal)) + ')</span></label>' +
+        '<input type="number" step="1" id="edAoePrimary" class="da-gothic-input" value="' + aoePriVal + '"></div>',
+        '<div><label class="da-gothic-label">aoe_secondary <span id="edAoeSecHint" style="color:#8ecae6;">(' + escAttr(describeAoe(aoeSecVal)) + ')</span></label>' +
+        '<input type="number" step="1" id="edAoeSecondary" class="da-gothic-input" value="' + aoeSecVal + '"></div>',
+        '</div>'
+    ];
+
     inspectorContent.innerHTML = [
         '<div class="da-editor-form">',
         '<div class="da-editor-section-title">Основные сведения</div>',
@@ -540,6 +601,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
         floatGridHtml.join(""),
         intGridHtml.join(""),
         passiveGridHtml.join(""),
+        aoeGridHtml.join(""),
 
         '<div><label class="da-gothic-label">Описание (' + descStrrefHint + ')</label>',
         '<textarea id="edDesc" rows="3" class="da-gothic-textarea" style="resize: vertical; min-height: 250px;">' + escAttr(data.description) + '</textarea></div>',
@@ -745,6 +807,213 @@ function openAbilityEditor(data, pendingX, pendingY) {
 
             document.getElementById("passiveSearchInput").addEventListener("input", renderCatalog);
             document.getElementById("passiveOnlyCustomCheck").addEventListener("change", renderCatalog);
+            renderCatalog();
+
+            modal.style.zIndex = "20000";
+            modal.style.display = "flex";
+        });
+    }
+
+    const syncAoeHint = (inpId, hintId, isPri) => {
+        const inp = document.getElementById(inpId);
+        const hint = document.getElementById(hintId);
+        if (!inp || !hint) return;
+        inp.addEventListener("input", () => {
+            const v = parseInt(inp.value, 10) || 0;
+            if ((data.is_upgrade || Number(data.type_use) === 4) && Number(data.req_1) > 0) {
+                const pNode = NODES_BY_ID[String(data.req_1)];
+                const pBase = Number((pNode && pNode.raw_fields && pNode.raw_fields[isPri ? "aoe_primary" : "aoe_secondary"]) || 0);
+                const sumId = pBase + v;
+                const sumInfo = PERSISTENT_MAP[String(sumId)];
+                hint.textContent = v === 0
+                    ? "(—)"
+                    : ("(" + pBase + "+" + v + "=" + sumId + (sumInfo ? (" · " + sumInfo.summary) : "") + ")");
+                return;
+            }
+            const info = PERSISTENT_MAP[String(v)];
+            hint.textContent = info ? ("(" + info.summary + ")") : (v > 0 ? ("(ID " + v + ")") : "(—)");
+        });
+    };
+    syncAoeHint("edAoePrimary", "edAoePriHint", true);
+    syncAoeHint("edAoeSecondary", "edAoeSecHint", false);
+
+    const createPersistentBtn = document.getElementById("createCustomPersistentBtn");
+    if (createPersistentBtn) {
+        createPersistentBtn.addEventListener("click", () => {
+            const modal = document.getElementById("daGothicModal");
+            const titleEl = document.getElementById("daModalTitle");
+            const msgEl = document.getElementById("daModalMessage");
+            const inputsEl = document.getElementById("daModalInputs");
+            const okBtn = document.getElementById("daModalOkBtn");
+            const cancelBtn = document.getElementById("daModalCancelBtn");
+            const closeBtn = document.getElementById("daModalCloseBtn");
+
+            titleEl.textContent = "Новая область действия (persistent.gda)";
+            msgEl.textContent = "Укажите форму, радиус (в метрах) и при необходимости точный ID (для сложения с улучшением):";
+            okBtn.textContent = "Создать и назначить";
+
+            inputsEl.style.display = "flex";
+            inputsEl.innerHTML =
+                '<div><label class="da-gothic-label">Форма области (shape_type)</label>' +
+                '<select id="newPersShapeSelect" class="da-gothic-select">' +
+                '<option value="1">1 — Круг / Сфера</option>' +
+                '<option value="2">2 — Сектор / Конус</option>' +
+                '<option value="3">3 — Луч / Линия</option>' +
+                '</select></div>' +
+                '<div><label class="da-gothic-label">Радиус (в метрах, напр. 5.0)</label>' +
+                '<input type="number" step="0.5" id="newPersRadiusInput" class="da-gothic-input" value="5"></div>' +
+                '<div><label class="da-gothic-label">Точный ID (0 = авто 900001+)</label>' +
+                '<input type="number" step="1" id="newPersIdInput" class="da-gothic-input" value="0"></div>' +
+                '<div><label class="da-gothic-label">Назначить в поле</label>' +
+                '<select id="newPersTargetSelect" class="da-gothic-select">' +
+                '<option value="edAoePrimary">aoe_primary</option>' +
+                '<option value="edAoeSecondary">aoe_secondary</option>' +
+                '</select></div>';
+
+            modal.style.zIndex = "20000";
+            modal.style.display = "flex";
+
+            const closeModal = () => {
+                modal.style.display = "none";
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+                closeBtn.onclick = null;
+            };
+            cancelBtn.onclick = closeModal;
+            closeBtn.onclick = closeModal;
+
+            okBtn.onclick = async () => {
+                const shapeType = parseInt(document.getElementById("newPersShapeSelect").value, 10) || 1;
+                const radius = parseFloat(document.getElementById("newPersRadiusInput").value) || 0;
+                const persistentId = parseInt(document.getElementById("newPersIdInput").value, 10) || 0;
+                const targetId = document.getElementById("newPersTargetSelect").value;
+
+                const resp = await fetch("/api/modules/" + encodeURIComponent(ACTIVE_MODULE_UID) + "/persistent", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
+                    body: JSON.stringify({shape_type: shapeType, radius, persistent_id: persistentId})
+                });
+                const res = await resp.json();
+                closeModal();
+                if (!resp.ok || !res.persistent) return;
+
+                PERSISTENT_MAP[String(res.persistent.id)] = res.persistent;
+                const inpEl = document.getElementById(targetId);
+                if (inpEl) {
+                    inpEl.value = String(res.persistent.id);
+                    inpEl.dispatchEvent(new Event("input", {bubbles: true}));
+                    isEditorDirty = true;
+                }
+            };
+        });
+    }
+
+    const browsePersistentBtn = document.getElementById("browsePersistentBtn");
+    if (browsePersistentBtn) {
+        browsePersistentBtn.addEventListener("click", () => {
+            const modal = document.getElementById("daGothicModal");
+            const modalBox = modal.querySelector(".da-gothic-modal-box");
+            const titleEl = document.getElementById("daModalTitle");
+            const msgEl = document.getElementById("daModalMessage");
+            const inputsEl = document.getElementById("daModalInputs");
+            const okBtn = document.getElementById("daModalOkBtn");
+            const cancelBtn = document.getElementById("daModalCancelBtn");
+            const closeBtn = document.getElementById("daModalCloseBtn");
+
+            if (modalBox) modalBox.classList.add("da-gothic-modal-box--wide");
+            titleEl.textContent = "Справочник областей действия (persistent.gda)";
+            msgEl.textContent = "Нажмите на область, чтобы подставить её ID в выбранное поле:";
+            okBtn.style.display = "none";
+            cancelBtn.textContent = "Закрыть";
+
+            inputsEl.style.display = "flex";
+            inputsEl.innerHTML =
+                '<div class="da-passive-toolbar">' +
+                '<input type="text" id="persSearchInput" class="da-gothic-input" placeholder="Поиск по ID, форме или радиусу...">' +
+                '<select id="persTargetFieldSelect" class="da-gothic-select">' +
+                '<option value="edAoePrimary">В aoe_primary</option>' +
+                '<option value="edAoeSecondary">В aoe_secondary</option>' +
+                '</select>' +
+                '</div>' +
+                '<label class="da-export-check-row da-passive-filter-row">' +
+                '<input type="checkbox" id="persOnlyCustomCheck">' +
+                '<span>Показать только мои области (модуля)</span>' +
+                '</label>' +
+                '<div id="persCatalogList" class="da-passive-catalog-list"></div>';
+
+            const closeCatalog = () => {
+                modal.style.display = "none";
+                if (modalBox) modalBox.classList.remove("da-gothic-modal-box--wide");
+                okBtn.style.display = "";
+                cancelBtn.textContent = "Отмена";
+                cancelBtn.onclick = null;
+                closeBtn.onclick = null;
+            };
+            cancelBtn.onclick = closeCatalog;
+            closeBtn.onclick = closeCatalog;
+
+            const renderCatalog = () => {
+                const q = (document.getElementById("persSearchInput").value || "").trim().toLowerCase();
+                const onlyCustom = document.getElementById("persOnlyCustomCheck").checked;
+                const listEl = document.getElementById("persCatalogList");
+                const items = Object.values(PERSISTENT_MAP)
+                    .filter((p) => {
+                        if (onlyCustom && !p.is_custom) return false;
+                        if (!q) return true;
+                        return String(p.id).includes(q) || String(p.summary || "").toLowerCase().includes(q);
+                    })
+                    .sort((a, b) => Number(b.is_custom) - Number(a.is_custom) || Number(a.id) - Number(b.id))
+                    .slice(0, 150);
+
+                if (!items.length) {
+                    listEl.innerHTML = '<div class="text-da-muted small">Ничего не найдено.</div>';
+                    return;
+                }
+
+                listEl.innerHTML = items.map((p) =>
+                    '<div class="da-export-card da-passive-item">' +
+                    '<div class="da-passive-item-body" data-pick-pers="' + p.id + '">' +
+                    '<strong class="text-gold">ID ' + p.id + '</strong> — ' + escAttr(p.summary) +
+                    (p.is_custom ? ' <span class="da-passive-custom-badge">[МОЯ]</span>' : '') +
+                    '</div>' +
+                    (p.is_custom
+                        ? '<button type="button" class="da-nav-btn py-0 px-2 text-danger" data-del-pers="' + p.id + '">✕</button>'
+                        : '') +
+                    '</div>'
+                ).join("");
+
+                listEl.querySelectorAll("[data-pick-pers]").forEach((row) => {
+                    row.addEventListener("click", () => {
+                        const aid = row.dataset.pickPers;
+                        const targetField = document.getElementById("persTargetFieldSelect").value;
+                        const inpEl = document.getElementById(targetField);
+                        if (inpEl) {
+                            inpEl.value = aid;
+                            inpEl.dispatchEvent(new Event("input", {bubbles: true}));
+                            isEditorDirty = true;
+                        }
+                        closeCatalog();
+                    });
+                });
+
+                listEl.querySelectorAll("[data-del-pers]").forEach((delBtn) => {
+                    delBtn.addEventListener("click", async (ev) => {
+                        ev.stopPropagation();
+                        const aid = delBtn.dataset.delPers;
+                        const resp = await fetch(
+                            "/api/modules/" + encodeURIComponent(ACTIVE_MODULE_UID) + "/persistent/" + aid,
+                            {method: "DELETE", headers: {"X-CSRFToken": csrfToken}}
+                        );
+                        if (resp.ok) {
+                            delete PERSISTENT_MAP[aid];
+                            renderCatalog();
+                        }
+                    });
+                });
+            };
+
+            document.getElementById("persSearchInput").addEventListener("input", renderCatalog);
+            document.getElementById("persOnlyCustomCheck").addEventListener("change", renderCatalog);
             renderCatalog();
 
             modal.style.zIndex = "20000";
@@ -985,7 +1254,6 @@ function openAbilityEditor(data, pendingX, pendingY) {
         });
     }
 
-
     document.getElementById("saveAbilityBtn").addEventListener("click", async () => {
         const shapeVal = document.getElementById("edShape").value;
         const typeUseMap = {active: 1, modal: 2, passive: 3, upgrade: 4, root: 3};
@@ -1007,6 +1275,11 @@ function openAbilityEditor(data, pendingX, pendingY) {
             const uSel = document.getElementById("edUpgrade" + uIdx);
             if (uSel) extraRaw["upgrade_" + uIdx] = parseInt(uSel.value, 10) || 0;
         }
+
+        const edAoePri = document.getElementById("edAoePrimary");
+        const edAoeSec = document.getElementById("edAoeSecondary");
+        extraRaw.aoe_primary = edAoePri ? (parseInt(edAoePri.value, 10) || 0) : 0;
+        extraRaw.aoe_secondary = edAoeSec ? (parseInt(edAoeSec.value, 10) || 0) : 0;
 
         const body = {
             module_uid: ACTIVE_MODULE_UID,

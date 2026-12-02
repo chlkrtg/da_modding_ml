@@ -424,6 +424,7 @@ function populateExportPreview() {
     const modNodes = Object.values(NODES_BY_ID).filter((n) => n && n.in_module_db);
     const customRoots = modNodes.filter((n) => n.is_custom && n.shape === "root");
     const customPassives = Object.values(PASSIVES_MAP).filter((p) => p && p.is_custom);
+    const customPersistent = Object.values(PERSISTENT_MAP).filter((p) => p && p.is_custom);
 
     const abiBox = document.getElementById("exportPreviewAbi");
     if (abiBox) {
@@ -445,6 +446,15 @@ function populateExportPreview() {
         pasBox.textContent = customPassives.length
             ? (customPassives.length + " шт.: " + customPassives.map((p) => p.summary + " [ID " + p.id + "]").join(", "))
             : "0 пользовательских пассивок";
+    }
+
+    const persBox = document.getElementById("exportPreviewPersistent");
+    if (persBox) {
+        const totalRows = Object.keys(PERSISTENT_MAP).length;
+        persBox.textContent = customPersistent.length
+            ? ("Полная таблица (" + totalRows + " строк, включая " + customPersistent.length + " новых: " +
+                customPersistent.map((p) => p.summary + " [ID " + p.id + "]").join(", ") + ")")
+            : ("Полная таблица (" + totalRows + " базовых строк; отметьте при создании/правке областей)");
     }
 
     const strBox = document.getElementById("exportPreviewStrings");
