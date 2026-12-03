@@ -238,18 +238,30 @@ function bindNodeInteractions(nodeEl) {
     nodeEl.addEventListener("pointerup", (e) => finishNodeDrag(e, false));
     nodeEl.addEventListener("pointercancel", (e) => finishNodeDrag(e, true));
 
-    nodeEl.addEventListener("click", (e) => {
+        nodeEl.addEventListener("click", async (e) => {
         if (hasDragged || dragNodeMoved) {
             dragNodeMoved = false;
             return;
         }
-        const parentCard = nodeEl.closest(".da-school-card");
-        if (!isLocked && parentCard) focusOnSchool(parentCard);
         e.stopPropagation();
-        document.querySelectorAll(".da-node").forEach((n) => n.classList.remove("selected"));
-        nodeEl.classList.add("selected");
         const data = NODES_BY_ID[nodeEl.dataset.nodeId];
         if (!data) return;
+
+        if (isEditorDirty && selectedAbilityData && String(selectedAbilityData.id) !== String(data.id)) {
+            const okSwitch = await openGothicDialog({
+                title: "Несохранённые изменения",
+                message: "В редакторе способности «" + selectedAbilityData.name + "» есть несохранённые правки. Переключиться без сохранения?",
+                okText: "Переключить без сохранения",
+                danger: true
+            });
+            if (!okSwitch) return;
+            isEditorDirty = false;
+        }
+
+        const parentCard = nodeEl.closest(".da-school-card");
+        if (!isLocked && parentCard) focusOnSchool(parentCard);
+        document.querySelectorAll(".da-node").forEach((n) => n.classList.remove("selected"));
+        nodeEl.classList.add("selected");
         if (inspDragToggle && inspDragToggle.checked) {
             openAbilityEditor(data);
         } else {

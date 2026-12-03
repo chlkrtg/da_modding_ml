@@ -404,3 +404,146 @@ function bindPersistentEditorTools(data) {
         });
     }
 }
+function bindFillByAnalogyTool(currentData, onAfterApply) {
+    const btn = document.getElementById("fillByAnalogyBtn");
+    if (!btn) return;
+
+    btn.addEventListener("click", () => {
+        const modal = document.getElementById("daGothicModal");
+        const modalBox = modal.querySelector(".da-gothic-modal-box");
+        const titleEl = document.getElementById("daModalTitle");
+        const msgEl = document.getElementById("daModalMessage");
+        const inputsEl = document.getElementById("daModalInputs");
+        const okBtn = document.getElementById("daModalOkBtn");
+        const cancelBtn = document.getElementById("daModalCancelBtn");
+        const closeBtn = document.getElementById("daModalCloseBtn");
+
+        const shapeSel = document.getElementById("edShape");
+        const targetShape = shapeSel ? shapeSel.value : currentData.shape;
+        const shapeNames = {
+            active: "активных",
+            passive: "пассивных",
+            modal: "модальных",
+            upgrade: "улучшений",
+            root: "корневых"
+        };
+
+        if (modalBox) modalBox.classList.add("da-gothic-modal-box--wide");
+        titleEl.textContent = "Заполнить по аналогии (" + (shapeNames[targetShape] || targetShape) + ")";
+        msgEl.textContent = "Выберите способность того же типа из кампании или модуля, чтобы скопировать её механику и шаблон описания:";
+        okBtn.style.display = "none";
+        cancelBtn.textContent = "Закрыть";
+
+        inputsEl.style.display = "flex";
+        inputsEl.innerHTML =
+            '<div class="da-passive-toolbar">' +
+            '<input type="text" id="analogySearchInput" class="da-gothic-input" placeholder="Поиск по названию, Label или ID...">' +
+            '</div>' +
+            '<div style="display:flex;gap:14px;flex-wrap:wrap;">' +
+            '<label class="da-export-check-row da-passive-filter-row"><input type="checkbox" id="analogyCopyDescCheck" checked><span>Копировать шаблон описания</span></label>' +
+            '<label class="da-export-check-row da-passive-filter-row"><input type="checkbox" id="analogyCopyPassivesCheck" checked><span>Копировать пассивки и области</span></label>' +
+            '<label class="da-export-check-row da-passive-filter-row"><input type="checkbox" id="analogyCopyIconCheck"><span>Копировать иконку</span></label>' +
+            '</div>' +
+            '<div id="analogyCatalogList" class="da-passive-catalog-list"></div>';
+
+        const closeModal = () => {
+            modal.style.display = "none";
+            if (modalBox) modalBox.classList.remove("da-gothic-modal-box--wide");
+            okBtn.style.display = "";
+            cancelBtn.textContent = "Отмена";
+            cancelBtn.onclick = null;
+            closeBtn.onclick = null;
+        };
+        cancelBtn.onclick = closeModal;
+        closeBtn.onclick = closeModal;
+
+        const isSameCategory = (nd) => {
+            if (String(nd.id) === String(currentData.id)) return false;
+            const ndIsUp = Boolean(nd.is_upgrade || nd.shape === "upgrade" || Number(nd.type_use) === 4);
+            if (targetShape === "upgrade") return ndIsUp;
+            if (ndIsUp) return false;
+            return String(nd.shape) === String(targetShape);
+        };
+
+        const renderList = () => {
+            const q = (document.getElementById("analogySearchInput").value || "").trim().toLowerCase();
+            const listEl = document.getElementById("analogyCatalogList");
+            const items = Object.values(NODES_BY_ID)
+                .filter((nd) => {
+                    if (!isSameCategory(nd)) return false;
+                    if (!q) return true;
+                    return String(nd.id).includes(q) ||
+                        String(nd.name || "").toLowerCase().includes(q) ||
+                        String(nd.label || "").toLowerCase().includes(q);
+                })
+                .sort((a, b) => Number(a.id) - Number(b.id));
+
+            if (!items.length) {
+                listEl.innerHTML = '<div class="text-da-muted small">Подходящих способностей не найдено.</div>';
+                return;
+            }
+
+            listEl.innerHTML = items.map((nd) => {
+                const subInfo = [
+                    nd.cost ? ("Cost: " + nd.cost) : "",
+                    nd.cooldown ? ("CD: " + nd.cooldown + "с") : "",
+                    nd.float_1 ? ("float_1: " + nd.float_1) : ""
+                ].filter(Boolean).join(" · ");
+                return '<div class="da-export-card da-passive-item">' +
+                    '<div class="da-passive-item-body" data-pick-analogy="' + nd.id + '">' +
+                    '<strong class="text-gold">' + escAttr(nd.name) + '</strong> ' +
+                    '<span class="text-da-muted small">(' + escAttr(nd.label) + ' · ID ' + nd.id + ')</span>' +
+                    (subInfo ? ('<div class="small" style="color:#8ecae6;">' + escAttr(subInfo) + '</div>') : '') +
+                    '</div></div>';
+            }).join("");
+
+            listEl.querySelectorAll("[data-pick-analogy]").forEach((row) => {
+                row.addEventListener("click", () => {
+                    const tpl = NODES_BY_ID[row.dataset.pickAnalogy];
+                    if (!tpl) return;
+                    const tplRaw = tpl.raw_fields || {};
+                    const tplBase = tpl.base_stats || {};
+                    const pick = (k) => (tplBase[k] !== undefined ? tplBase[k] : (tplRaw[k] !== undefined ? tplRaw[k] : (tpl[k] ?? 0)));
+
+                    const setVal = (elId, v) => {
+                        const el = document.getElementById(elId);
+                        if (el) {
+                            el.value = String(v);
+                            el.dispatchEvent(new Event("input", {bubbles: true}));
+                        }
+                    };
+
+                    setVal("edCost", pick("cost"));
+                    setVal("edCd", pick("cooldown"));
+                    setVal("edLvl", tpl.prereq_level || 0);
+                    setVal("edInv", tpl.prereq_investment || 0);
+
+                    for (let i = 1; i <= 12; i++) setVal("edFloat" + i, pick("float_" + i));
+                    for (let i = 1; i <= 3; i++) setVal("edInt" + i, pick("int_" + i));
+
+                    if (document.getElementById("analogyCopyPassivesCheck").checked) {
+                        for (let i = 1; i <= 10; i++) setVal("edPassive" + i, pick("passive_" + i));
+                        setVal("edAoePrimary", Number(tplRaw.aoe_primary || 0));
+                        setVal("edAoeSecondary", Number(tplRaw.aoe_secondary || 0));
+                    }
+                    if (document.getElementById("analogyCopyDescCheck").checked && tpl.description) {
+                        setVal("edDesc", tpl.description);
+                    }
+                    if (document.getElementById("analogyCopyIconCheck").checked && tpl.icon) {
+                        setVal("edIcon", tpl.icon);
+                    }
+
+                    isEditorDirty = true;
+                    if (typeof onAfterApply === "function") onAfterApply(tpl);
+                    closeModal();
+                });
+            });
+        };
+
+        document.getElementById("analogySearchInput").addEventListener("input", renderList);
+        renderList();
+
+        modal.style.zIndex = "20000";
+        modal.style.display = "flex";
+    });
+}

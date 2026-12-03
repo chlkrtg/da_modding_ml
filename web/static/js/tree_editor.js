@@ -1,5 +1,7 @@
 /** Редактор способностей (abi_base, связи, улучшения upgrade_1..4, сброс и сохранение) */
 
+/* global bindPassivesEditorTools, bindPersistentEditorTools, bindFillByAnalogyTool */
+
 function openAbilityEditor(data, pendingX, pendingY) {
     selectedAbilityData = data;
     if (inspectorToolbar) inspectorToolbar.style.display = "flex";
@@ -155,7 +157,10 @@ function openAbilityEditor(data, pendingX, pendingY) {
 
     inspectorContent.innerHTML = [
         '<div class="da-editor-form">',
-        '<div class="da-editor-section-title">Основные сведения</div>',
+        '<div class="da-editor-section-title" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+        '<span>Основные сведения</span>' +
+        '<button type="button" id="fillByAnalogyBtn" class="da-nav-btn py-0 px-2" style="font-size:0.75rem;">Заполнить по аналогии</button>' +
+        '</div>',
         '<div class="da-editor-grid-2">',
         '<div><label class="da-gothic-label">Название (' + nameStrrefHint + ')</label>',
         '<input type="text" id="edName" class="da-gothic-input" value="' + escAttr(data.name) + '"></div>',
@@ -172,7 +177,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
         '<option value="passive"' + ((!data.is_upgrade && Number(data.type_use) !== 4 && data.shape === "passive") ? " selected" : "") + '>Круг (пассивная)</option>',
         '<option value="modal"' + ((!data.is_upgrade && Number(data.type_use) !== 4 && data.shape === "modal") ? " selected" : "") + '>Многоугольник (модальная)</option>',
         '<option value="upgrade"' + ((data.is_upgrade || Number(data.type_use) === 4 || data.shape === "upgrade") ? " selected" : "") + '>Улучшение</option>',
-        '<option value="root"' + ((!data.is_upgrade && Number(data.type_use) !== 4 && data.shape === "root") ? " selected" : "") + '>Корень школы</option>',
+        '<option value="root" disabled' + ((!data.is_upgrade && Number(data.type_use) !== 4 && data.shape === "root") ? " selected" : "") + '>Корень школы</option>',
         '</select></div>',
         '</div>',
 
@@ -233,28 +238,82 @@ function openAbilityEditor(data, pendingX, pendingY) {
     bindPersistentEditorTools(data);
 
     const createUpgradeBtn = document.getElementById("createUpgradeBtn");
-    if (createUpgradeBtn) {
-        const updateCreateUpgradeState = () => {
-            let hasFreeSlot = false;
-            for (let uIdx = 1; uIdx <= 4; uIdx++) {
-                const sEl = document.getElementById("edUpgrade" + uIdx);
-                if (sEl && Number(sEl.value) === 0) {
-                    hasFreeSlot = true;
-                    break;
-                }
-            }
-            createUpgradeBtn.disabled = !hasFreeSlot;
-            createUpgradeBtn.style.opacity = hasFreeSlot ? "1" : "0.45";
-            createUpgradeBtn.style.cursor = hasFreeSlot ? "pointer" : "not-allowed";
-            createUpgradeBtn.title = hasFreeSlot ? "" : "Заняты все 4 слота улучшений (upgrade_1..4)";
-        };
-        updateCreateUpgradeState();
+    const edShapeSelect = document.getElementById("edShape");
+
+    const syncShapeAndUpgradesState = () => {
+        const selfIsUpgrade = Boolean(data.is_upgrade || Number(data.type_use) === 4);
+        const selfIsRoot = Boolean(
+            data.shape === "root" ||
+            String(data.label || "").endsWith("_ROOT") ||
+            Number((data.raw_fields || {}).gui_type_id || 0) > 0
+        );
+        if ((selfIsUpgrade || selfIsRoot) && edShapeSelect) {
+            edShapeSelect.value = selfIsUpgrade ? "upgrade" : "root";
+            edShapeSelect.disabled = true;
+            edShapeSelect.style.opacity = "0.65";
+            edShapeSelect.title = selfIsUpgrade
+                ? "Форму существующего улучшения изменить нельзя"
+                : "Форму корневого узла ветки изменить нельзя";
+        }
+        let hasAnyUpgrade = false;
+        let hasFreeSlot = false;
         for (let uIdx = 1; uIdx <= 4; uIdx++) {
             const sEl = document.getElementById("edUpgrade" + uIdx);
-            if (sEl) sEl.addEventListener("change", updateCreateUpgradeState);
+            if (!sEl) continue;
+            if (Number(sEl.value) > 0) hasAnyUpgrade = true;
+            else hasFreeSlot = true;
+        }
+        if (!hasAnyUpgrade) {
+            hasAnyUpgrade = Object.values(NODES_BY_ID).some(
+                (n) => (n.is_upgrade || Number(n.type_use) === 4) && Number(n.req_1) === Number(data.id)
+            );
         }
 
+        const currentShape = edShapeSelect ? edShapeSelect.value : data.shape;
+        const canHoldUpgrades = currentShape === "active" || currentShape === "modal";
+
+                if (!selfIsUpgrade && !selfIsRoot && edShapeSelect) {
+            Array.from(edShapeSelect.options).forEach((opt) => {
+                if (opt.value === "upgrade" || opt.value === "root") {
+                    opt.disabled = true;
+                } else if (opt.value === "passive") {
+                    opt.disabled = hasAnyUpgrade;
+                }
+            });
+            edShapeSelect.title = hasAnyUpgrade
+                ? "Нельзя перевести в пассивную: сначала отвяжите или удалите улучшения (upgrade_1..4)"
+                : "";
+        }
+
+        for (let uIdx = 1; uIdx <= 4; uIdx++) {
+            const sEl = document.getElementById("edUpgrade" + uIdx);
+            if (sEl) {
+                sEl.disabled = !canHoldUpgrades;
+                sEl.style.opacity = canHoldUpgrades ? "1" : "0.45";
+            }
+        }
+        if (createUpgradeBtn) {
+            const allowCreate = canHoldUpgrades && hasFreeSlot;
+            createUpgradeBtn.disabled = !allowCreate;
+            createUpgradeBtn.style.opacity = allowCreate ? "1" : "0.45";
+            createUpgradeBtn.style.cursor = allowCreate ? "pointer" : "not-allowed";
+            createUpgradeBtn.title = !canHoldUpgrades
+                ? "Пассивная способность не может иметь улучшений"
+                : (hasFreeSlot ? "" : "Заняты все 4 слота улучшений (upgrade_1..4)");
+        }
+    };
+
+    bindFillByAnalogyTool(data, () => syncShapeAndUpgradesState());
+    syncShapeAndUpgradesState();
+    if (edShapeSelect) edShapeSelect.addEventListener("change", syncShapeAndUpgradesState);
+    for (let uIdx = 1; uIdx <= 4; uIdx++) {
+        const sEl = document.getElementById("edUpgrade" + uIdx);
+        if (sEl) sEl.addEventListener("change", syncShapeAndUpgradesState);
+    }
+
+    if (createUpgradeBtn) {
         createUpgradeBtn.addEventListener("click", async () => {
+            if (edShapeSelect && edShapeSelect.value !== "active" && edShapeSelect.value !== "modal") return;
             let targetSlot = 0;
             for (let uIdx = 1; uIdx <= 4; uIdx++) {
                 const sEl = document.getElementById("edUpgrade" + uIdx);
@@ -346,8 +405,26 @@ function openAbilityEditor(data, pendingX, pendingY) {
                     sEl.appendChild(opt);
                 }
             }
+
+            const updatedRaw = {...(data.raw_fields || {})};
+            for (let uIdx = 1; uIdx <= 4; uIdx++) {
+                const sEl = document.getElementById("edUpgrade" + uIdx);
+                if (sEl) updatedRaw["upgrade_" + uIdx] = parseInt(sEl.value, 10) || 0;
+            }
+            data.raw_fields = updatedRaw;
+            NODES_BY_ID[data.id] = data;
+
+            await fetch("/api/tree/ability/" + data.id, {
+                method: "PUT",
+                headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
+                body: JSON.stringify({
+                    module_uid: ACTIVE_MODULE_UID,
+                    raw_fields: updatedRaw
+                })
+            });
+
             isEditorDirty = true;
-            updateCreateUpgradeState();
+            syncShapeAndUpgradesState();
         });
     }
 
@@ -484,8 +561,10 @@ function openAbilityEditor(data, pendingX, pendingY) {
         }
         for (let uIdx = 1; uIdx <= 4; uIdx++) {
             const uSel = document.getElementById("edUpgrade" + uIdx);
-            if (uSel) extraRaw["upgrade_" + uIdx] = parseInt(uSel.value, 10) || 0;
+            const uid = uSel ? (parseInt(uSel.value, 10) || 0) : 0;
+            extraRaw["upgrade_" + uIdx] = (uid > 0 && NODES_BY_ID[String(uid)] && !pendingDeletes.has(uid)) ? uid : 0;
         }
+
 
         const edAoePri = document.getElementById("edAoePrimary");
         const edAoeSec = document.getElementById("edAoeSecondary");

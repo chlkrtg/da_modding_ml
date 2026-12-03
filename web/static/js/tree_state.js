@@ -95,8 +95,11 @@ async function saveAllPendingChanges() {
             headers: {"X-CSRFToken": csrfToken}
         })
     );
-    const responses = await Promise.all([...coordReqs, ...deleteReqs]);
-    if (responses.some((r) => !r.ok)) return false;
+    const coordResponses = await Promise.all(coordReqs);
+    if (coordResponses.some((r) => !r.ok)) return false;
+
+    const delResponses = await Promise.all(deleteReqs);
+    if (delResponses.some((r) => !r.ok && r.status !== 404)) return false;
 
     pendingDeletes.forEach((delId) => {
         const el = document.querySelector('.da-node[data-node-id="' + delId + '"]');
@@ -109,6 +112,7 @@ async function saveAllPendingChanges() {
     createdInSession.clear();
     return true;
 }
+
 
 window.addEventListener("beforeunload", (e) => {
     if (hasUnsavedChanges()) {

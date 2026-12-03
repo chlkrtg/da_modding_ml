@@ -878,6 +878,26 @@ def api_mutate_tree_ability(ability_id: int) -> Response | tuple[Response, int]:
                 session.delete(target)
             else:
                 target.is_deleted = True
+
+            if not reset_override:
+                mod_rows = list(
+                    session.scalars(
+                        select(UserAbilityModel).where(
+                            UserAbilityModel.user_id == current_user.id,
+                            UserAbilityModel.module_uid == module_uid,
+                        )
+                    ).all()
+                )
+                for row in mod_rows:
+                    rf = dict(row.raw_fields or {})
+                    changed = False
+                    for u_idx in range(1, 5):
+                        if int(rf.get(f"upgrade_{u_idx}") or 0) == ability_id:
+                            rf[f"upgrade_{u_idx}"] = 0
+                            changed = True
+                    if changed:
+                        row.raw_fields = rf
+
             session.commit()
             invalidate_user_trees_cache(current_user.id)
 
@@ -902,6 +922,30 @@ def api_mutate_tree_ability(ability_id: int) -> Response | tuple[Response, int]:
                 }
             )
 
+        new_shape = str(payload.get("shape") or target.shape).strip()
+        raw_type_use = payload.get("type_use")
+        new_type_use = int(raw_type_use if raw_type_use is not None else (target.type_use or 0))
+
+        if (target.is_upgrade or int(target.type_use or 0) == 4) and (
+            new_shape != "upgrade" or new_type_use != 4
+        ):
+            return jsonify({"error": "Нельзя изменить форму существующего улучшения"}), 400
+
+        is_root_node = (
+            target.shape == "root"
+            or target.label.endswith("_ROOT")
+            or int((target.raw_fields or {}).get("gui_type_id") or 0) > 0
+        )
+        if is_root_node and new_shape != "root":
+            return jsonify({"error": "Нельзя изменить форму корневого узла ветки"}), 400
+
+        if not (target.is_upgrade or int(target.type_use or 0) == 4) and (
+            new_shape == "upgrade" or new_type_use == 4
+        ):
+            return jsonify({"error": "Нельзя превратить обычную способность в улучшение"}), 400
+        if not is_root_node and new_shape == "root":
+            return jsonify({"error": "Нельзя превратить обычную способность в корень школы"}), 400
+
         for text_field in ("name", "label", "description", "icon", "shape"):
             if text_field in payload and payload[text_field] is not None:
                 setattr(target, text_field, str(payload[text_field]).strip())
@@ -923,6 +967,7 @@ def api_mutate_tree_ability(ability_id: int) -> Response | tuple[Response, int]:
         new_shape = str(payload.get("shape") or target.shape).strip()
         raw_type_use = payload.get("type_use")
         new_type_use = int(raw_type_use if raw_type_use is not None else (target.type_use or 0))
+
         has_upgrades = any(int(merged_raw.get(f"upgrade_{idx}") or 0) > 0 for idx in range(1, 5))
         if has_upgrades and (new_shape in ("passive", "root") or new_type_use == 3):
             return jsonify(

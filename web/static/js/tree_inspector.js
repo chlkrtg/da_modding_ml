@@ -53,6 +53,20 @@ if (topDeleteBtn) {
                 if (Number(nd.req_1) === delId) nd.req_1 = 0;
                 if (Number(nd.req_2) === delId) nd.req_2 = 0;
             }
+            // Очищаем слоты upgrade_1..4 у родительской способности
+            if (nd.raw_fields) {
+                let clearedParent = false;
+                for (let u = 1; u <= 4; u++) {
+                    if (Number(nd.raw_fields["upgrade_" + u]) === delId) {
+                        nd.raw_fields["upgrade_" + u] = 0;
+                        clearedParent = true;
+                    }
+                }
+                if (clearedParent) {
+                    nd.has_upgrades = [1, 2, 3, 4].some((u) => Number(nd.raw_fields["upgrade_" + u]) > 0);
+                    if (!nd.has_upgrades) nd.upgraded_stats = {};
+                }
+            }
         });
 
         deletedSnapshots[delId] = {node: {...selectedAbilityData}, brokenReqs};
@@ -146,6 +160,7 @@ function renderStatsHtml(currentStats, baseStats, isUpgradedMode) {
         }).join("") +
         '</div>';
 }
+
 function renderDescriptionHtml(rawDesc, abilityData = selectedAbilityData, isUpgradedView = false) {
     if (!rawDesc) return "";
     const rawF = (abilityData && abilityData.raw_fields) || {};
@@ -207,7 +222,8 @@ function renderDescriptionHtml(rawDesc, abilityData = selectedAbilityData, isUpg
         const upId = Number(rawF["upgrade_" + idx] || 0);
         if (upId > 0) {
             if (!isUpgradedView) return "";
-            const upNode = NODES_BY_ID[String(upId)];
+            const explicitId = Number(rawF["upgrade_" + idx] || 0);
+            const upNode = explicitId > 0 ? NODES_BY_ID[String(explicitId)] : null;
             if (!upNode || !upNode.description) return "";
             const copyableLines = String(upNode.description)
                 .split(/\r?\n/)
@@ -256,6 +272,59 @@ function renderDescriptionHtml(rawDesc, abilityData = selectedAbilityData, isUpg
     }
     return dedupedLines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
+
+function findLinkedUpgradeNodes(data) {
+    const rawF = data.raw_fields || {};
+    const ids = new Set();
+    for (let u = 1; u <= 4; u++) {
+        const uid = Number(rawF["upgrade_" + u] || 0);
+        if (uid > 0 && NODES_BY_ID[String(uid)]) ids.add(String(uid));
+    }
+    Object.values(NODES_BY_ID).forEach((nd) => {
+        if ((nd.is_upgrade || Number(nd.type_use) === 4) && Number(nd.req_1) === Number(data.id)) {
+            ids.add(String(nd.id));
+        }
+    });
+    return Array.from(ids).map((id) => NODES_BY_ID[id]).filter(Boolean);
+}
+
+function computeLiveUpgradedStats(data, baseStats) {
+    const linkedUps = findLinkedUpgradeNodes(data);
+    if (!linkedUps.length) {
+        return (data.upgraded_stats && Object.keys(data.upgraded_stats).length > 0)
+            ? {...data.upgraded_stats}
+            : {};
+    }
+    const merged = {...baseStats};
+    linkedUps.forEach((up) => {
+        const uBase = buildBaseStats(up);
+        const uRaw = up.raw_fields || {};
+        if (uBase.cost !== undefined || uRaw.cost !== undefined) {
+            merged.cost = Math.max(0, Number(merged.cost || 0) + Number(uBase.cost ?? uRaw.cost ?? 0));
+        }
+        if (uBase.cooldown !== undefined || uRaw.cooldown !== undefined) {
+            merged.cooldown = Math.max(0, Number(merged.cooldown || 0) + Number(uBase.cooldown ?? uRaw.cooldown ?? 0));
+        }
+        for (let fi = 1; fi <= 12; fi++) {
+            const fk = "float_" + fi;
+            const addV = Number(uBase[fk] ?? uRaw[fk] ?? 0);
+            if (Math.abs(addV) > 1e-9) {
+                merged[fk] = Math.round((Number(merged[fk] || 0) + addV) * 100) / 100;
+            }
+        }
+        for (let ii = 1; ii <= 3; ii++) {
+            const ik = "int_" + ii;
+            const addI = Number(uBase[ik] ?? uRaw[ik] ?? 0);
+            if (addI !== 0) merged[ik] = Number(merged[ik] || 0) + addI;
+        }
+        ["aoe_primary", "aoe_secondary"].forEach((aoeKey) => {
+            const addAoe = Number(uRaw[aoeKey] || uBase[aoeKey] || 0);
+            if (addAoe > 0) merged[aoeKey] = Number(merged[aoeKey] || 0) + addAoe;
+        });
+    });
+    return merged;
+}
+
 function openAbilityInspector(data) {
     selectedAbilityData = data;
     if (inspectorToolbar) inspectorToolbar.style.display = "flex";
@@ -264,7 +333,10 @@ function openAbilityInspector(data) {
     balanceResultBox.innerHTML = "";
 
     const baseStats = buildBaseStats(data);
-    const upStats = data.upgraded_stats || {};
+    const linkedUpgradeNodes = findLinkedUpgradeNodes(data);
+    const upStats = computeLiveUpgradedStats(data, baseStats);
+    const hasUpgrades = linkedUpgradeNodes.length > 0 || Boolean(data.has_upgrades || Object.keys(upStats).length > 0);
+
 
     const reqItems = [];
     if (data.prereq_level > 0) {
@@ -274,7 +346,6 @@ function openAbilityInspector(data) {
         reqItems.push('<span class="da-req-pill">Вложено очков: <strong>' + data.prereq_investment + '</strong></span>');
     }
 
-    const hasUpgrades = Boolean(data.has_upgrades || (upStats && Object.keys(upStats).length > 0));
     const upgradeToggleHtml = hasUpgrades
         ? '<label class="da-upgrade-toggle">' +
         '<input type="checkbox" id="withUpgradesCheck">' +
