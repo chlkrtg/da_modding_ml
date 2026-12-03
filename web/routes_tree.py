@@ -673,6 +673,19 @@ def api_delete_tree_school() -> Response | tuple[Response, int]:
     return jsonify({"deleted": True, "school_prefix": school_prefix})
 
 
+def _defaults_for_shape(shape: str, type_use: int) -> tuple[int, int]:
+    """Возвращает (type_cost, type_category) по форме и type_use способности в DA2."""
+    if shape == "root":
+        return 0, 3
+    if shape == "upgrade" or type_use == 4:
+        return 0, 5
+    if shape == "active" or type_use == 1:
+        return 1, 2
+    if shape == "modal" or type_use == 2:
+        return 0, 1
+    return 0, 1  # passive
+
+
 @tree_bp.route("/api/tree/ability", methods=["POST"], endpoint="api_add_tree_ability")
 @login_required
 def api_add_tree_ability() -> Response | tuple[Response, int]:
@@ -709,6 +722,7 @@ def api_add_tree_ability() -> Response | tuple[Response, int]:
     float_1 = float(payload.get("float_1", 1.5))
     float_2 = float(payload.get("float_2", 1.0))
 
+    t_cost, t_cat = _defaults_for_shape(shape, type_use)
     raw_fields: dict[str, Any] = dict(payload.get("raw_fields") or {})
     raw_fields.update(
         {
@@ -717,6 +731,9 @@ def api_add_tree_ability() -> Response | tuple[Response, int]:
             "$1ABD6665": 6204881
             if shape == "upgrade"
             else (6201461 if shape == "passive" else 6201951),
+            "$C04C7DA3": t_cost,
+            "type_cost": t_cost,
+            "type_category": t_cat,
             "type_use": type_use,
             "Cost": cost,
             "cooldown": cooldown,
@@ -897,16 +914,33 @@ def api_mutate_tree_ability(ability_id: int) -> Response | tuple[Response, int]:
             if float_field in payload and payload[float_field] is not None:
                 setattr(target, float_field, float(payload[float_field]))
 
-        merged_raw = dict(target.raw_fields or {})
         incoming_raw = payload.get("raw_fields")
+        merged_raw = dict(target.raw_fields or {})
         if isinstance(incoming_raw, dict):
             for rk, rv in incoming_raw.items():
                 merged_raw[str(rk)] = rv
 
+        new_shape = str(payload.get("shape") or target.shape).strip()
+        raw_type_use = payload.get("type_use")
+        new_type_use = int(raw_type_use if raw_type_use is not None else (target.type_use or 0))
+        has_upgrades = any(int(merged_raw.get(f"upgrade_{idx}") or 0) > 0 for idx in range(1, 5))
+        if has_upgrades and (new_shape in ("passive", "root") or new_type_use == 3):
+            return jsonify(
+                {"error": "Нельзя сделать способность пассивной, пока к ней привязаны улучшения"}
+            ), 400
+
+        target.is_upgrade = target.shape == "upgrade" or int(target.type_use) == 4
+        t_cost, t_cat = _defaults_for_shape(target.shape, int(target.type_use))
         merged_raw.update(
             {
                 "Label": target.label,
                 "icon": target.icon,
+                "$1ABD6665": 6204881
+                if target.is_upgrade
+                else (6201461 if target.shape == "passive" else 6201951),
+                "$C04C7DA3": t_cost,
+                "type_category": t_cat,
+                "type_use": int(target.type_use),
                 "Cost": target.cost,
                 "cooldown": target.cooldown,
                 "float_1": target.float_1,

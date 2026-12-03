@@ -306,6 +306,15 @@ def build_module_export_files(
             desc_id = next_strref
             next_strref += 1
 
+        if ab.shape == "root" or ab.label.endswith("_ROOT"):
+            def_cost_type, def_cat = 0, 3
+        elif ab.is_upgrade or ab.shape == "upgrade" or int(ab.type_use) == 4:
+            def_cost_type, def_cat = 0, 5
+        elif ab.shape == "active" or int(ab.type_use) == 1:
+            def_cost_type, def_cat = 1, 2
+        else:
+            def_cost_type, def_cat = 0, 1
+
         strref_by_ability[int(ab.ability_id)] = (name_id, desc_id)
         strings_entries.append((name_id, ab.name))
         strings_entries.append((desc_id, ab.description))
@@ -410,6 +419,12 @@ def build_module_export_files(
                     "$AFE104A2": float(ab.x),
                     "$B6FA35E3": float(ab.y),
                     "type_use": int(ab.type_use),
+                    "$C04C7DA3": int(
+                        val if (val := raw.get("$C04C7DA3")) is not None else def_cost_type
+                    ),
+                    "type_category": 3
+                    if (ab.shape == "root" or ab.label.endswith("_ROOT"))
+                    else int(raw.get("type_category") or def_cat),
                     "Cost": float(ab.cost),
                     "cooldown": float(ab.cooldown),
                     "float_1": float(ab.float_1),
