@@ -196,8 +196,8 @@ def build_g2da_bytes(
         if not clean_text:
             return 0xFFFFFFFF
         offset = _align_end(4)
-        encoded = clean_text.encode("utf-16-le")
-        data_section.extend(struct.pack("<I", len(clean_text)))
+        encoded = (clean_text + "\x00").encode("utf-16-le")
+        data_section.extend(struct.pack("<I", len(clean_text) + 1))
         data_section.extend(encoded)
         return offset
 
