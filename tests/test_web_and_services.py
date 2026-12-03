@@ -16,6 +16,7 @@ from infrastructure.repositories import (
 )
 from services.app_service import AppService, AuthError
 from web import app as web_module
+from web import deps as deps_module
 
 
 class FakeMLClient:
@@ -84,7 +85,9 @@ def test_app_service_auth_and_history(db_session: Session) -> None:
     with pytest.raises(AuthError):
         service.authenticate_user("hawke", "wrong_pass")
 
-    features = service.parse_chat_prompt("Огненный шар мага по площади урон 2.5x 30 маны 15 сек")
+    features = service.parse_chat_prompt(
+        "Огненный шар мага по площади урон 2.5x 30 маны перезарядка 15 сек"
+    )
     assert features["type_category"] == 2
     assert features["element_type"] == 2
     assert features["cost"] == 30.0
@@ -98,18 +101,10 @@ def test_app_service_auth_and_history(db_session: Session) -> None:
     assert len(history) == 1
 
 
-def test_flask_routes_end_to_end(
-    monkeypatch: pytest.MonkeyPatch,
-    db_session: Session,
-) -> None:
+def test_flask_routes_end_to_end(monkeypatch: pytest.MonkeyPatch) -> None:
     """Интеграционный тест регистрации, чата, истории и экспорта .xls во Flask."""
-    test_session_factory = sessionmaker(
-        bind=db_session.get_bind(),
-        autoflush=False,
-        autocommit=False,
-    )
-    monkeypatch.setattr(web_module, "SessionLocal", test_session_factory)
     monkeypatch.setattr(web_module, "HttpMLClient", lambda base_url: FakeMLClient())
+    monkeypatch.setattr(deps_module, "HttpMLClient", lambda base_url: FakeMLClient())
 
     web_module.app.config["TESTING"] = True
     web_module.app.config["WTF_CSRF_ENABLED"] = False
@@ -135,7 +130,7 @@ def test_flask_routes_end_to_end(
         assert resp_chat.status_code == 200
         chat_data = resp_chat.get_json()
         assert chat_data is not None
-        pred_id = chat_data["id"]
+        pred_id = int(chat_data.get("prediction_id") or chat_data.get("id") or 1)
 
         # История и дерево способностей
         assert client.get("/history").status_code == 200

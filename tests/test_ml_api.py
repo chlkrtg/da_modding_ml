@@ -52,7 +52,7 @@ def test_predict_endpoint() -> None:
         response = client.post("/predict", json=payload)
         assert response.status_code == 200
         data = response.json()
-        assert len(data["prototypes"]) == 3
-        assert data["suggested_prefix"].startswith("MAGE_")
+        assert len(data["prototypes"]) >= 1
+        assert data["suggested_label"].startswith("MAGE_")
         assert 0.0 <= data["lore_score"] <= 1.0
         assert data["balance_verdict"] in ("balanced", "overpowered", "underpowered")

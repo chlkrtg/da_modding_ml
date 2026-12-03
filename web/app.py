@@ -30,10 +30,13 @@ from web.routes_tree import tree_bp
 
 Base.metadata.create_all(bind=engine)
 
-with engine.begin() as _conn:
-    _conn.execute(
-        _sql_text("ALTER TABLE mod_modules ADD COLUMN IF NOT EXISTS last_exported_at TIMESTAMPTZ")
-    )
+if engine.dialect.name == "postgresql":
+    with engine.begin() as _conn:
+        _conn.execute(
+            _sql_text(
+                "ALTER TABLE mod_modules ADD COLUMN IF NOT EXISTS last_exported_at TIMESTAMPTZ"
+            )
+        )
 
 logging.basicConfig(
     level=logging.INFO,
