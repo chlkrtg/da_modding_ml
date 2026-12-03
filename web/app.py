@@ -26,6 +26,7 @@ from services.app_service import AuthError
 from web.deps import ML_API_URL, get_app_service, logger
 from web.forms import AbilityForm, AuthForm
 from web.routes_chat import chat_bp
+from web.routes_modules import modules_bp
 from web.routes_tree import tree_bp
 
 Base.metadata.create_all(bind=engine)
@@ -45,6 +46,7 @@ logging.basicConfig(
 
 app = Flask(__name__, template_folder="templates")
 app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "dev-dragon-age-secret-key-change-me")
+app.register_blueprint(modules_bp)
 
 csrf = CSRFProtect(app)
 login_manager = LoginManager(app)
@@ -81,7 +83,7 @@ app.add_url_rule(
 app.add_url_rule(
     "/api/modules/<uid>/export",
     endpoint="api_export_module",
-    view_func=app.view_functions["tree_bp.api_export_module"],
+    view_func=app.view_functions["modules_bp.api_export_module"],
     methods=["POST"],
 )
 

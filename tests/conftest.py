@@ -19,6 +19,7 @@ import domain.ability_tree as ability_tree_mod
 import infrastructure.db as db_mod
 import services.mod_export_service as export_mod
 import web.deps as deps_mod
+import web.routes_modules as routes_modules_mod
 import web.routes_tree as routes_tree_mod
 from infrastructure.db import Base
 from infrastructure.models import UserModel
@@ -38,6 +39,7 @@ routes_tree_mod.SessionLocal = TestSessionLocal  # type: ignore[attr-defined]
 ability_tree_mod.SessionLocal = TestSessionLocal  # type: ignore[attr-defined]
 ability_tree_mod._seed_user_abilities_worker = lambda user_id: None
 export_mod.SessionLocal = TestSessionLocal  # type: ignore[attr-defined]
+routes_modules_mod.SessionLocal = TestSessionLocal  # type: ignore[attr-defined]
 
 
 from web.app import app  # noqa: E402
