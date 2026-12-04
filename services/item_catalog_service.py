@@ -9,9 +9,12 @@ from typing import Any
 
 import pandas as pd
 
-from infrastructure.gda_reader import read_gda_to_dataframe
-from infrastructure.gff4_io import DA2_SAVE_STAT_INDEX_MAP
-from infrastructure.tlk_parser import load_tlk_strings
+from infrastructure.bioware import (
+    DA2_SAVE_STAT_INDEX_MAP,
+    load_tlk_strings,
+    parse_uti_item,
+    read_gda_to_dataframe,
+)
 
 ITEMS_GDA_DIR = Path(__file__).resolve().parents[1] / "data" / "gda" / "items"
 
@@ -292,7 +295,6 @@ def _run_uti_sync_for_user(
     """Выполняет пакетную синхронизацию .uti файлов в БД пользователя."""
     from sqlalchemy import select
 
-    from infrastructure.gff4_io import parse_uti_item
     from infrastructure.models import EquipmentItemModel
 
     existing_by_tag = {

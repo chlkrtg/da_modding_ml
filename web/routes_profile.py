@@ -11,8 +11,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.wrappers import Response as WerkzeugResponse
 
 from domain.ability_tree import CLASS_META
+from infrastructure.bioware import DA2_STAT_NAMES, parse_das_save
 from infrastructure.db import SessionLocal
-from infrastructure.gff4_io import DA2_STAT_NAMES, parse_das_save
 from infrastructure.models import (
     CharacterModel,
     EquipmentItemModel,

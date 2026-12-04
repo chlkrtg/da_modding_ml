@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 
 from domain.ability import Ability
-from infrastructure.gda_parser import parse_xls
+from infrastructure.bioware import parse_xls
 from infrastructure.xls_generator import generate_xlsx
 
 

@@ -9,16 +9,19 @@ from flask_login import current_user, login_required
 from sqlalchemy import select
 
 from domain.ability_tree import CLASS_META
+from infrastructure.bioware import (
+    load_passive_abilities_map,
+    load_properties_map,
+    load_tlk_strings,
+    parse_uti_item,
+)
 from infrastructure.db import SessionLocal
-from infrastructure.gda_parser import load_passive_abilities_map, load_properties_map
-from infrastructure.gff4_io import parse_uti_item
 from infrastructure.models import (
     CharacterModel,
     EquipmentItemModel,
     ModModuleModel,
     UserAbilityModel,
 )
-from infrastructure.tlk_parser import load_tlk_strings
 
 gear_bp = Blueprint("gear_bp", __name__)
 

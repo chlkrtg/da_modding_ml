@@ -9,20 +9,26 @@ from xml.sax.saxutils import escape
 
 from sqlalchemy import select
 
-from infrastructure.db import SessionLocal
-from infrastructure.gda_parser import (
+from infrastructure.bioware import (
+    ABI_BASE_GDA_COLUMNS,
+    GUITYPES_GDA_COLUMNS,
+    PASSIVE_ABILITIES_GDA_COLUMNS,
+    PERSISTENT_GDA_COLUMNS,
+    build_g2da_bytes,
+    build_tlk_bytes,
     load_passive_abilities_map,
     load_persistent_map,
     load_properties_map,
+    load_tlk_strings,
 )
+from infrastructure.bioware.gda import _find_all_gda_tables
+from infrastructure.db import SessionLocal
 from infrastructure.models import (
     ModModuleModel,
     UserAbilityModel,
     UserPassiveModel,
     UserPersistentModel,
 )
-from infrastructure.tlk_parser import load_tlk_strings
-from infrastructure.tlk_writer import build_tlk_bytes
 
 
 def get_properties_catalog() -> list[dict[str, Any]]:
@@ -217,8 +223,6 @@ def _read_gda_template_schema(
     """Читает точные заголовки и 2-ю строку типов BioWare из эталонной .xlsx таблицы на сервере."""
     import pandas as pd
 
-    from infrastructure.gda_parser import _find_all_gda_tables
-
     files = _find_all_gda_tables(prefix, sub_folder=sub_folder)
     if files:
         try:
@@ -330,14 +334,6 @@ def build_module_export_files(
         uid_lower = uid.lower()
         files[f"{uid_lower}_c_ru-ru.tlk"] = tlk_bytes
         files[f"{uid_lower}_c_en-us.tlk"] = tlk_bytes
-
-    from infrastructure.gda_writer import (
-        ABI_BASE_GDA_COLUMNS,
-        GUITYPES_GDA_COLUMNS,
-        PASSIVE_ABILITIES_GDA_COLUMNS,
-        PERSISTENT_GDA_COLUMNS,
-        build_g2da_bytes,
-    )
 
     if "abi" in selected_parts:
         columns, type_row = _read_gda_template_schema(

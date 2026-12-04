@@ -9,9 +9,12 @@ from typing import Any
 
 from flask.testing import FlaskClient
 
-from infrastructure.gda_reader import read_gda_to_dataframe
-from infrastructure.gda_writer import ABI_BASE_GDA_COLUMNS, build_g2da_bytes
-from infrastructure.tlk_writer import build_tlk_bytes
+from infrastructure.bioware import (
+    ABI_BASE_GDA_COLUMNS,
+    build_g2da_bytes,
+    build_tlk_bytes,
+    read_gda_to_dataframe,
+)
 
 
 def _create_module_and_school(

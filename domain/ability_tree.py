@@ -8,13 +8,14 @@ from typing import Any
 import pandas as pd
 from sqlalchemy import insert, select
 
-from infrastructure.db import Base, SessionLocal, engine
-from infrastructure.gda_parser import load_abi_base_df, load_guitypes_list
-from infrastructure.models import UserAbilityModel
-from infrastructure.tlk_parser import (
+from infrastructure.bioware import (
     format_da2_description,
+    load_abi_base_df,
+    load_guitypes_list,
     load_tlk_strings,
 )
+from infrastructure.db import Base, SessionLocal, engine
+from infrastructure.models import UserAbilityModel
 
 CLASS_META: dict[str, dict[str, Any]] = {
     "mage": {"title": "Маг", "prefix": "MAGE_", "id_min": 300000, "id_max": 399999},

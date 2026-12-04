@@ -1,21 +1,20 @@
-"""Парсер .xml-файлов локализации Dragon Age II (<tlk><string id="...">...</string></tlk>)."""
+"""Чтение .xml словарей локализации (<tlk>) и бинарная компиляция GFF V4.0 TLK V0.2 (.tlk)."""
 
 from __future__ import annotations
 
 import html
 import re
+import struct
 import xml.etree.ElementTree as ET
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from infrastructure.gda_parser import load_passive_abilities_map, load_properties_map
-
 
 @lru_cache(maxsize=1)
 def load_tlk_strings() -> dict[int, str]:
     """Читает все .xml файлы формата <tlk> из папки data/ и кэширует словарь {id: text}."""
-    base_dir = Path(__file__).resolve().parent.parent
+    base_dir = Path(__file__).resolve().parents[2]
     data_dir = base_dir / "data"
     strings: dict[int, str] = {}
 
@@ -43,9 +42,9 @@ def format_da2_description(raw_text: str, stats: dict[str, Any]) -> str:
     if not raw_text:
         return ""
 
-    text = raw_text
+    from infrastructure.bioware.gda import load_passive_abilities_map, load_properties_map
 
-    text = re.sub(r"(?m)^\s*(?:10|13)\s*$", "", text)
+    text = re.sub(r"(?m)^\s*(?:10|13)\s*$", "", raw_text)
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
 
     def _fmt_num(val: Any) -> str:
@@ -62,7 +61,6 @@ def format_da2_description(raw_text: str, stats: dict[str, Any]) -> str:
         except (TypeError, ValueError):
             return "0"
 
-    # 1. Собираем теги, чьи значения в stats равны 0, чтобы скрыть соответствующие строки/абзацы
     zero_patterns: list[str] = []
     alias_to_float = {
         1: r"<damage\s*/?>",
@@ -91,7 +89,6 @@ def format_da2_description(raw_text: str, stats: dict[str, Any]) -> str:
         filtered_lines = [line for line in text.splitlines() if not combined_zero_re.search(line)]
         text = "\n".join(filtered_lines)
 
-    # 2. Подставляем ненулевые значения
     replacements: dict[str, str] = {
         r"<damage\s*/?>": f"{_fmt_num(stats.get('float_1', 0))}x",
         r"<force\s*/?>": _fmt_num(stats.get("float_2", 0)),
@@ -135,7 +132,6 @@ def format_da2_description(raw_text: str, stats: dict[str, Any]) -> str:
             )
             replacements[rf"<passive{i}\s*/?>"] = full_passive
         else:
-            # У служебных пассивных триггеров без имени характеристики убираем строку целиком
             text = re.sub(
                 rf"(?m)^(?:<[^>]+>|\s)*<passive{i}\s*/?>\s*$\n?",
                 "",
@@ -168,6 +164,8 @@ def format_da2_description(raw_text: str, stats: dict[str, Any]) -> str:
 
 def resolve_ability_passives(stats: dict[str, Any]) -> list[str]:
     """Динамически формирует строки пассивных бонусов ('Сила: +3', 'Скорость атаки: +10%')."""
+    from infrastructure.bioware.gda import load_passive_abilities_map, load_properties_map
+
     tlk = load_tlk_strings()
     passives_map = load_passive_abilities_map()
     props_map = load_properties_map()
@@ -207,3 +205,76 @@ def resolve_ability_passives(stats: dict[str, Any]) -> list[str]:
         resolved.append(f"{prop_name}: {sign}{num_str}")
 
     return resolved
+
+
+def build_tlk_bytes(entries: list[tuple[int, str]]) -> bytes:
+    """Компилирует список (strref_id, text) в бинарный формат BioWare GFF V4.0 TLK V0.2 PC."""
+    sorted_entries = sorted(entries, key=lambda x: int(x[0]))
+    data_section = bytearray()
+
+    def _align_end(align: int = 4) -> int:
+        offset = len(data_section)
+        rem = offset % align
+        if rem:
+            pad = align - rem
+            data_section.extend(b"\xff" * pad)
+            offset += pad
+        return offset
+
+    def _allocate(size: int, align: int = 4) -> int:
+        offset = _align_end(align)
+        data_section.extend(b"\xff" * size)
+        return offset
+
+    def _write_ecstring(text: str) -> int:
+        if not text:
+            return 0xFFFFFFFF
+        offset = _align_end(4)
+        text_z = text if text.endswith("\x00") else (text + "\x00")
+        encoded = text_z.encode("utf-16-le")
+        data_section.extend(struct.pack("<I", len(text_z)))
+        data_section.extend(encoded)
+        return offset
+
+    _allocate(4, 4)
+
+    count = len(sorted_entries)
+    if count == 0:
+        struct.pack_into("<I", data_section, 0, 0xFFFFFFFF)
+    else:
+        list_addr = _align_end(4)
+        struct.pack_into("<I", data_section, 0, list_addr)
+        data_section.extend(struct.pack("<I", count))
+        elem_offset = _allocate(count * 8, 1)
+
+        for str_id, text in sorted_entries:
+            str_addr = _write_ecstring(text)
+            struct.pack_into("<II", data_section, elem_offset, int(str_id) & 0xFFFFFFFF, str_addr)
+            elem_offset += 8
+
+    fields_bytes = (
+        struct.pack("<III", 19001, (0xC000 << 16) | 1, 0)
+        + struct.pack("<III", 19002, 4, 0)
+        + struct.pack("<III", 19003, 14, 4)
+    )
+
+    struct_offset = 28
+    field_offset = struct_offset + 2 * 16
+    data_offset = field_offset + len(fields_bytes)
+
+    structs_bytes = struct.pack("<4sIII", b"TLK ", 1, field_offset, 4) + struct.pack(
+        "<4sIII", b"STRN", 2, field_offset + 12, 8
+    )
+
+    header_bytes = struct.pack(
+        "<4s4s4s4s4sII",
+        b"GFF ",
+        b"V4.0",
+        b"PC  ",
+        b"TLK ",
+        b"V0.2",
+        2,
+        data_offset,
+    )
+
+    return header_bytes + structs_bytes + fields_bytes + bytes(data_section)
