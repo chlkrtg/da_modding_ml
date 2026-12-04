@@ -71,44 +71,6 @@ GEAR_STAT_FIELDS: tuple[tuple[str, str], ...] = (
 )
 
 
-def _guess_slot_from_base_item(base_item_id: int) -> str:
-    """Определяет слот куклы по BaseItem ID из DA2 .uti."""
-    if 1500 <= base_item_id < 1600:
-        return "off_hand"
-    if 1000 <= base_item_id < 2000:
-        return "main_hand"
-    if 2100 <= base_item_id < 2200:
-        return "helm"
-    if 2200 <= base_item_id < 2300:
-        return "gloves"
-    if 2300 <= base_item_id < 2400:
-        return "boots"
-    if 2000 <= base_item_id < 3000:
-        return "armor"
-    if 3100 <= base_item_id < 3200:
-        return "belt"
-    if 3200 <= base_item_id < 3300:
-        return "amulet"
-    if 3000 <= base_item_id < 4000:
-        return "ring_1"
-    return "main_hand"
-
-
-def _extract_stats_from_uti_properties(props: list[dict[str, Any]]) -> dict[str, float]:
-    """Преобразует свойства PropertiesList из .uti в словарь бонусов характеристик."""
-    props_dict = load_properties_map()
-    bonuses: dict[str, float] = {}
-    for prop in props:
-        pid = int(prop.get("property_id") or 0)
-        val = float(prop.get("cost_value") or prop.get("param1_value") or 0.0)
-        pinfo = props_dict.get(pid)
-        if pinfo and val != 0:
-            stat_key = str(pinfo.get("stat") or "")
-            if stat_key:
-                bonuses[stat_key] = bonuses.get(stat_key, 0.0) + val
-    return bonuses
-
-
 def _build_passive_bonuses_for_user(
     session: Any, user_id: int, module_uid: str
 ) -> dict[int, dict[str, float]]:
