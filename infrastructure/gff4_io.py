@@ -631,6 +631,8 @@ def _parse_gff3_uti_bytes(blob: bytes) -> dict[str, Any]:
         _list_idx_cnt,
     ) = struct.unpack_from("<4s4s12I", blob, 0)
 
+    # В Dragon Age II GFF V3.2 длина каждой записи в таблице
+    # меток — 32 байта (в отличие от 16 в NWN)
     labels: list[str] = []
     for i in range(label_cnt):
         off = label_off + i * 16
@@ -719,7 +721,7 @@ def _parse_gff3_uti_bytes(blob: bytes) -> dict[str, Any]:
         if f_cnt == 1:
             k, v = _read_gff3_field(data_or_idx)
             return {k: v}
-        idx_pos = field_idx_off + data_or_idx * 4
+        idx_pos = field_idx_off + data_or_idx
         if idx_pos + f_cnt * 4 > len(blob):
             return {}
         f_indices = struct.unpack_from(f"<{f_cnt}I", blob, idx_pos)

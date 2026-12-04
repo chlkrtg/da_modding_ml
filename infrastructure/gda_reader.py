@@ -85,6 +85,27 @@ _KNOWN_GDA_COLUMN_NAMES: tuple[str, ...] = (
     "Health",
     "Mana",
     "Stamina",
+    # itm_base.gda / item_materials.gda / item_properties.gda
+    "DefaultIcon",
+    "EquippableSlots",
+    "istwohanded",
+    "powerscale",
+    "costmodifier",
+    "Group",
+    "TINTFILE",
+    "guicolor",
+    "Type",
+    "effect",
+    "Int0",
+    "Int1",
+    "Float0",
+    "Float1",
+    "ScalingVector",
+    "BaseCost",
+    "BaseDuration",
+    "IsNegative",
+    "ProcChance",
+    "propertyflags",
 )
 
 

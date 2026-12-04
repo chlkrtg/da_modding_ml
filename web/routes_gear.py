@@ -176,6 +176,10 @@ def gear_page() -> str:
         )
         chars_data = [c.to_dict() for c in chars]
 
+        from services.item_catalog_service import sync_user_items_from_server
+
+        sync_user_items_from_server(session, current_user.id)
+
         items = list(
             session.scalars(
                 select(EquipmentItemModel)
@@ -305,46 +309,95 @@ def api_mutate_gear_item(item_id: int) -> Response | tuple[Response, int]:
 @gear_bp.route("/api/gear/items/import-uti", methods=["POST"], endpoint="api_import_uti_item")
 @login_required
 def api_import_uti_item() -> Response | tuple[Response, int]:
-    """Импортирует предмет из бинарного файла Dragon Age II (.uti)."""
-    uploaded = request.files.get("uti_file")
-    if uploaded is None or not uploaded.filename:
-        return jsonify({"error": "Выберите файл предмета (.uti)"}), 400
+    """Импортирует один или несколько предметов из файлов Dragon Age II (.uti / .xml) в БД."""
+    uploaded_files = [f for f in request.files.getlist("uti_file") if f and f.filename]
+    if not uploaded_files:
+        return jsonify({"error": "Выберите хотя бы один файл предмета (.uti)"}), 400
 
-    raw_bytes = uploaded.read()
-    try:
-        parsed = parse_uti_item(raw_bytes)
-    except Exception as exc:
-        return jsonify({"error": f"Не удалось разобрать .uti: {exc}"}), 400
+    from services.item_catalog_service import resolve_uti_presentation
 
     tlk = load_tlk_strings()
-    name_strref = int(parsed.get("name_strref") or 0)
-    desc_strref = int(parsed.get("desc_strref") or 0)
-    item_name = (
-        str(parsed.get("name") or "").strip()
-        or tlk.get(name_strref, "")
-        or str(parsed.get("tag") or parsed.get("resref") or uploaded.filename)
-    )
-    item_desc = str(parsed.get("description") or "").strip() or tlk.get(desc_strref, "")
-    slot = _guess_slot_from_base_item(int(parsed.get("base_item") or 0))
-    stat_bonuses = _extract_stats_from_uti_properties(parsed.get("properties") or [])
+    imported_items: list[dict[str, Any]] = []
+    errors: list[str] = []
 
     with SessionLocal() as session:
-        item = EquipmentItemModel(
-            user_id=current_user.id,
-            item_tag=str(parsed.get("tag") or parsed.get("resref") or "imported_uti"),
-            name=item_name,
-            slot=slot,
-            item_type=f"uti_base_{parsed.get('base_item', 0)}",
-            class_restriction="all",
-            level_req=1,
-            icon="ico_1h_sword_1",
-            description=item_desc,
-            stats=stat_bonuses,
-            raw_fields=parsed,
-        )
-        session.add(item)
-        session.commit()
-        session.refresh(item)
-        result = item.to_dict()
+        existing_by_tag = {
+            row.item_tag: row
+            for row in session.scalars(
+                select(EquipmentItemModel).where(EquipmentItemModel.user_id == current_user.id)
+            ).all()
+            if row.item_tag
+        }
 
-    return jsonify({"item": result})
+        for uploaded in uploaded_files:
+            raw_bytes = uploaded.read()
+            try:
+                parsed = parse_uti_item(raw_bytes)
+            except Exception as exc:
+                errors.append(f"{uploaded.filename}: {exc}")
+                continue
+
+            resolved = resolve_uti_presentation(parsed)
+            parsed["base_type_name"] = resolved["base_type_name"]
+            parsed["material_name"] = resolved["material_name"]
+            parsed["material_color"] = resolved["material_color"]
+            parsed["display_lines"] = resolved["display_lines"]
+
+            name_strref = int(parsed.get("name_strref") or 0)
+            desc_strref = int(parsed.get("desc_strref") or 0)
+            tag_val = str(
+                parsed.get("tag") or parsed.get("resref") or uploaded.filename or ""
+            ).strip()
+
+            item_name = (
+                str(parsed.get("name") or "").strip()
+                or tlk.get(name_strref, "")
+                or tag_val
+                or str(resolved["base_type_name"])
+            )
+            item_desc = str(parsed.get("description") or "").strip() or tlk.get(desc_strref, "")
+
+            existing = existing_by_tag.get(tag_val)
+            if existing is not None:
+                existing.name = item_name
+                existing.slot = resolved["slot"]
+                existing.item_type = resolved["base_type_name"]
+                existing.level_req = int(parsed.get("level") or 1)
+                existing.icon = resolved["icon"]
+                existing.description = item_desc
+                existing.stats = resolved["stat_bonuses"]
+                existing.raw_fields = parsed
+                session.flush()
+                imported_items.append(existing.to_dict())
+            else:
+                item = EquipmentItemModel(
+                    user_id=current_user.id,
+                    item_tag=tag_val or "imported_uti",
+                    name=item_name,
+                    slot=resolved["slot"],
+                    item_type=resolved["base_type_name"],
+                    class_restriction="all",
+                    level_req=int(parsed.get("level") or 1),
+                    icon=resolved["icon"],
+                    description=item_desc,
+                    stats=resolved["stat_bonuses"],
+                    raw_fields=parsed,
+                )
+                session.add(item)
+                session.flush()
+                if tag_val:
+                    existing_by_tag[tag_val] = item
+                imported_items.append(item.to_dict())
+
+        session.commit()
+
+    if not imported_items and errors:
+        return jsonify({"error": "; ".join(errors)}), 400
+
+    return jsonify(
+        {
+            "items": imported_items,
+            "item": imported_items[0] if imported_items else None,
+            "errors": errors,
+        }
+    )

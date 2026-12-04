@@ -246,3 +246,8 @@
     font-size: 0.82rem;
     line-height: 1.45;
 }
+
+.da-equip-slot.selected-slot {
+    border-color: #f7d98c;
+    box-shadow: 0 0 12px rgba(247, 217, 140, 0.5);
+}

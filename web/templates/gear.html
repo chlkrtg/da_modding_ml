@@ -24,10 +24,6 @@
 
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <select id="gearHeroSelect" class="da-gothic-select" style="min-width:190px;"></select>
-            <label class="da-nav-btn da-btn-gold mb-0" style="cursor:pointer;">
-                Импорт .uti
-                <input type="file" id="utiFileInput" accept=".uti,.xml" style="display:none;">
-            </label>
             <a href="{{ url_for('profile_page') }}" class="da-nav-btn">Профиль</a>
             <a href="{{ url_for('index') }}" class="da-nav-btn">Назад</a>
         </div>
@@ -47,7 +43,7 @@
                 <div class="da-slot-col">
                     <div class="da-equip-slot" data-slot="main_hand"><span
                             class="da-slot-placeholder">Правая рука</span></div>
-                                        <div class="da-equip-slot" data-slot="helm"><span class="da-slot-placeholder">Шлем</span></div>
+                    <div class="da-equip-slot" data-slot="helm"><span class="da-slot-placeholder">Шлем</span></div>
                     <div class="da-equip-slot" data-slot="gloves"><span class="da-slot-placeholder">Перчатки</span>
                     </div>
                     <div class="da-equip-slot" data-slot="armor"><span class="da-slot-placeholder">Доспех</span></div>
@@ -92,12 +88,13 @@
         </div>
         <!-- Правая колонка: полный список предметов из БД с фильтрацией по категориям -->
         <div class="da-inv-panel">
-            <div class="da-inv-header">
+            <div class="da-inv-header gap-2">
                 <span class="text-gold text-uppercase" id="invCategoryTitle"
                       style="letter-spacing:0.08em;">Все предметы</span>
-                <span class="small text-da-muted" id="invCountLabel">0 / 50</span>
+                <input type="text" id="invSearchInput" class="da-gothic-input py-1 px-2" placeholder="Поиск предмета..."
+                       style="max-width:210px;font-size:0.82rem;">
+                <span class="small text-da-muted" id="invCountLabel">0</span>
             </div>
-
             <div id="invItemsList" class="da-inv-list"></div>
 
             <div class="d-flex justify-content-between align-items-center mt-3 pt-2"
@@ -117,6 +114,7 @@
     const CSRF_TOKEN = stageEl.dataset.csrf;
     let characters = JSON.parse(stageEl.dataset.characters || "[]");
     let items = JSON.parse(stageEl.dataset.items || "[]");
+    let activeSlotFilter = null;
     const PASSIVE_BONUSES = JSON.parse(stageEl.dataset.passives || "{}");
     const STAT_FIELDS = JSON.parse(stageEl.dataset.statFields || "[]");
     const preselectedChar = Number(stageEl.dataset.selectedChar || 0);
@@ -138,6 +136,32 @@
         ring_1: "Кольцо 1",
         ring_2: "Кольцо 2"
     };
+
+    const SLOT_FALLBACK_ICONS = {
+        main_hand: "ico_1h_sword_2",
+        off_hand: "ico_shield_2",
+        armor: "ico_armor_medium_2",
+        helm: "ico_helm_medium_2",
+        gloves: "ico_gloves_medium_2",
+        boots: "ico_boots_med_2",
+        belt: "ico_belt_2",
+        amulet: "ico_amulet_2",
+        ring_1: "ico_ring_2",
+        ring_2: "ico_ring_2"
+    };
+
+    function iconUrl(rawIcon, slot = "main_hand") {
+        let clean = String(rawIcon || "").replace(/\.(dds|png)$/i, "").trim();
+        if (!clean || clean.toLowerCase().startsWith("prty_seb")) {
+            clean = SLOT_FALLBACK_ICONS[slot] || "ico_1h_sword_2";
+        } else {
+            clean = clean
+                .replace("ico_chest_", "ico_armor_")
+                .replace("ico_armor_heavy_", "ico_armor_Heavy_");
+        }
+        return `/static/img/${clean}.png`;
+    }
+
 
     function getSlotCategory(slot) {
         if (slot === "main_hand" || slot === "off_hand") return "weapon";
@@ -167,30 +191,26 @@
             return;
         }
         const raw = item.raw_fields || {};
-        const baseItem = raw.base_item ?? "—";
-        const mat = raw.material ?? "—";
+        const typeLabel = raw.base_type_name || item.item_type || SLOT_LABELS[item.slot] || item.slot;
+        const matLabel = raw.material_name || "";
+        const matColor = raw.material_color || "#c94a38";
         const lvl = raw.level ?? item.level_req ?? 1;
-        const props = Array.isArray(raw.properties) ? raw.properties : [];
+        const lines = Array.isArray(raw.display_lines) ? raw.display_lines : [];
 
         let propsHtml = "";
-        if (props.length) {
-            propsHtml = props.map((p) =>
-                `<div>PropertyID: <b>${p.property_id}</b> (Power: ${p.power ?? 1})</div>`
-            ).join("");
+        if (lines.length) {
+            propsHtml = lines.map((line) => `<div>${line}</div>`).join("");
         } else if (item.stats && Object.keys(item.stats).length) {
-            propsHtml = Object.entries(item.stats).map(([k, v]) =>
-                `<div>${k}: +${v}</div>`
-            ).join("");
+            propsHtml = Object.entries(item.stats).map(([k, v]) => `<div>+${v} ${k}</div>`).join("");
         } else {
             propsHtml = `<div class="text-da-muted">Свойства не заданы</div>`;
         }
 
         tt.innerHTML = `
         <div class="da-gear-tooltip-title">${item.name}</div>
-        <div class="da-gear-tooltip-sub">${SLOT_LABELS[item.slot] || item.slot} · BaseItem: ${baseItem}</div>
-        <div class="da-gear-tooltip-mat">Material: ${mat} · Уровень: ${lvl}</div>
+        <div class="da-gear-tooltip-sub">${typeLabel} · Уровень ${lvl}</div>
+        ${matLabel ? `<div class="da-gear-tooltip-mat" style="color:${matColor};">${matLabel}</div>` : ""}
         <div class="da-gear-tooltip-stats">
-            <div>Tag: <code>${item.item_tag || "—"}</code></div>
             ${propsHtml}
             ${item.description ? `<div class="mt-2 small text-da-muted">${item.description}</div>` : ""}
         </div>
@@ -225,7 +245,7 @@
             const item = itemId ? items.find((it) => it.id === itemId) : null;
             if (item) {
                 slotEl.classList.add("equipped");
-                slotEl.innerHTML = `<img src="/static/img/${item.icon || "ico_1h_sword_1"}.png" onerror="this.src='/static/img/ico_1h_sword_1.png'" alt="">`;
+                slotEl.innerHTML = `<img src="${iconUrl(item.icon, item.slot)}" onerror="this.src='/static/img/ico_1h_sword_1.png'" alt="">`;
                 slotEl.onmouseenter = (e) => showItemTooltip(item, e);
                 slotEl.onmousemove = moveItemTooltip;
                 slotEl.onmouseleave = hideItemTooltip;
@@ -242,7 +262,17 @@
                 slotEl.onmouseenter = null;
                 slotEl.onmousemove = null;
                 slotEl.onmouseleave = null;
-                slotEl.onclick = null;
+                slotEl.onclick = () => {
+                    activeSlotFilter = (activeSlotFilter === sKey) ? null : sKey;
+                    document.querySelectorAll(".da-equip-slot").forEach((el) => el.classList.remove("selected-slot"));
+                    if (activeSlotFilter) {
+                        slotEl.classList.add("selected-slot");
+                        document.getElementById("invCategoryTitle").textContent = "Слот: " + SLOT_LABELS[sKey];
+                    } else {
+                        document.getElementById("invCategoryTitle").textContent = "Все предметы";
+                    }
+                    renderInventoryList();
+                };
             }
         });
 
@@ -288,21 +318,26 @@
         const ch = getActiveChar();
         const equippedIds = new Set(Object.values((ch && ch.equipped_items) || {}).map(Number));
 
-        const filtered = items.filter((it) =>
-            activeCategory === "all" || getSlotCategory(it.slot) === activeCategory
-        );
-        document.getElementById("invCountLabel").textContent = filtered.length + " / 50";
-
-        if (!filtered.length) {
-            listEl.innerHTML = '<div class="text-da-muted small py-4 text-center">В этой категории пока нет предметов. Нажмите «Импорт .uti» сверху.</div>';
-            return;
-        }
+        const query = (document.getElementById("invSearchInput")?.value || "").trim().toLowerCase();
+        const filtered = items.filter((it) => {
+            if (activeSlotFilter) {
+                const normSlot = (activeSlotFilter === "ring_2") ? "ring_1" : activeSlotFilter;
+                if (it.slot !== normSlot) return false;
+            } else if (activeCategory !== "all" && getSlotCategory(it.slot) !== activeCategory) {
+                return false;
+            }
+            if (query && !(it.name || "").toLowerCase().includes(query) && !(it.item_tag || "").toLowerCase().includes(query)) {
+                return false;
+            }
+            return true;
+        });
+        document.getElementById("invCountLabel").textContent = String(filtered.length);
 
         listEl.innerHTML = filtered.map((it) => {
             const isEq = equippedIds.has(it.id);
             const stars = Math.min(5, Math.max(1, Math.ceil(((it.raw_fields && it.raw_fields.level) || it.level_req || 1) / 4)));
             return `<div class="da-inv-row ${isEq ? "is-equipped" : ""}" data-item-id="${it.id}">
-            <div class="da-inv-icon"><img src="/static/img/${it.icon || "ico_1h_sword_1"}.png" onerror="this.src='/static/img/ico_1h_sword_1.png'" alt=""></div>
+            <div class="da-inv-icon"><img src="${iconUrl(it.icon, it.slot)}" onerror="this.src='/static/img/ico_1h_sword_1.png'" alt=""></div>
             <div>
                 <div class="${isEq ? "text-gold" : "text-light"}" style="font-weight:600;">${it.name}</div>
                 <div class="small text-da-muted">${SLOT_LABELS[it.slot] || it.slot} · ${it.item_tag || ""}</div>
@@ -358,6 +393,8 @@
         if (!tab) return;
         document.querySelectorAll("#gearCategoryTabs .da-cat-tab").forEach((t) => t.classList.remove("active"));
         tab.classList.add("active");
+        activeSlotFilter = null;
+        document.querySelectorAll(".da-equip-slot").forEach((el) => el.classList.remove("selected-slot"));
         activeCategory = tab.dataset.cat;
         document.getElementById("invCategoryTitle").textContent = tab.textContent;
         renderInventoryList();
@@ -369,25 +406,7 @@
         renderInventoryList();
     });
 
-    document.getElementById("utiFileInput").addEventListener("change", async (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const fd = new FormData();
-        fd.append("uti_file", file);
-        const resp = await fetch("/api/gear/items/import-uti", {
-            method: "POST",
-            headers: {"X-CSRFToken": CSRF_TOKEN},
-            body: fd
-        });
-        const data = await resp.json();
-        if (resp.ok && data.item) {
-            items.unshift(data.item);
-            renderInventoryList();
-        } else {
-            alert(data.error || "Ошибка импорта .uti");
-        }
-        e.target.value = "";
-    });
+    document.getElementById("invSearchInput").addEventListener("input", renderInventoryList);
 
     document.getElementById("saveEquipBtn").addEventListener("click", async () => {
         const hero = getActiveChar();
