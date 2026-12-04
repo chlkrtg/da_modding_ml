@@ -1,0 +1,106 @@
+/* Стили страницы Профиля и Героев (/profile) */
+
+.da-profile-wrap {
+    max-width: 1380px;
+    margin: 0 auto;
+    padding: 20px 24px 48px;
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 22px;
+}
+
+@media (max-width: 980px) {
+    .da-profile-wrap {
+        grid-template-columns: 1fr;
+    }
+}
+
+.da-profile-card {
+    background: rgba(15, 11, 10, 0.92);
+    border: 1px solid #4a3525;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.75);
+    padding: 18px 20px;
+    margin-bottom: 18px;
+}
+
+.da-profile-title {
+    color: #e6c67c;
+    font-family: "Cinzel", "Myriad Pro", serif;
+    font-size: 1.05rem;
+    letter-spacing: 0.06em;
+    border-bottom: 1px solid #3c2a1e;
+    padding-bottom: 8px;
+    margin-bottom: 14px;
+    text-transform: uppercase;
+}
+
+.da-stat-summary-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.da-stat-pill {
+    background: rgba(30, 21, 17, 0.85);
+    border: 1px solid #3a291d;
+    padding: 10px;
+    text-align: center;
+}
+
+.da-stat-pill strong {
+    display: block;
+    color: #f2d58b;
+    font-size: 1.25rem;
+}
+
+.da-stat-pill span {
+    color: #a8998c;
+    font-size: 0.78rem;
+}
+
+.da-char-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    border: 1px solid #3b2a1e;
+    background: rgba(24, 17, 14, 0.85);
+    cursor: pointer;
+    margin-bottom: 8px;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.da-char-item:hover,
+.da-char-item.active {
+    border-color: #d4af37;
+    background: rgba(54, 34, 22, 0.9);
+}
+
+.da-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 10px;
+}
+
+.da-stat-field {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: rgba(22, 16, 13, 0.85);
+    border: 1px solid #36261b;
+    padding: 6px 10px;
+}
+
+.da-stat-field label {
+    color: #d6c8bc;
+    font-size: 0.82rem;
+    margin: 0;
+}
+
+.da-stat-field input {
+    width: 82px;
+    text-align: right;
+    padding: 3px 6px;
+}

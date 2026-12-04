@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+{% block title %}Профиль и Герои — Dragon Age II Modding Suite{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center pt-3 pb-1 px-4" style="max-width:1380px;margin:0 auto;">
+    <div class="d-flex align-items-center gap-2">
+        <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt=""
+             style="height:54px;filter:brightness(0) invert(0.88) sepia(0.3);">
+        <span class="da-title mb-0"
+              style="font-size:1.45rem;color:#f7d98c;letter-spacing:0.14em;">Профиль и Герои</span>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('tree_page') }}" class="da-nav-btn">Древо способностей</a>
+        <a href="{{ url_for('index') }}" class="da-nav-btn">В меню</a>
+    </div>
+</div>
+<div class="da-profile-wrap" id="profileStage" data-characters='{{ characters | tojson | safe }}'>
+    <!-- Левая колонка: Аккаунт, Импорт .das, Список героев -->
+    <div>
+        <div class="da-profile-card">
+            <div class="da-profile-title">Учётная запись</div>
+            <div class="mb-2"><span class="text-da-muted">Игрок:</span> <strong class="text-gold">{{
+                current_user.username }}</strong></div>
+            <div class="da-stat-summary-grid">
+                <div class="da-stat-pill"><strong>{{ summary.mods_count }}</strong><span>Модулей</span></div>
+                <div class="da-stat-pill"><strong>{{ summary.custom_abilities_count }}</strong><span>Способностей</span>
+                </div>
+                <div class="da-stat-pill"><strong>{{ summary.characters_count }}</strong><span>Персонажей</span></div>
+                <div class="da-stat-pill"><strong>{{ summary.items_count }}</strong><span>Предметов</span></div>
+            </div>
+            <form method="post" action="{{ url_for('change_password') }}" class="d-flex flex-column gap-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="password" name="old_password" class="da-gothic-input" placeholder="Текущий пароль"
+                       required>
+                <input type="password" name="new_password" class="da-gothic-input"
+                       placeholder="Новый пароль (от 6 симв.)" required>
+                <input type="password" name="confirm_password" class="da-gothic-input"
+                       placeholder="Повторите новый пароль" required>
+                <button type="submit" class="da-nav-btn w-100 mt-1">Сменить пароль</button>
+            </form>
+        </div>
+
+        <div class="da-profile-card">
+            <div class="da-profile-title">Импорт сохранения (.das)</div>
+            <p class="small text-da-muted mb-2">
+                Загрузите файл сохранения Dragon Age II (<code>.das</code>) — система извлечёт Хоука, все 59
+                характеристик (включая резисты) и изученные умения.
+            </p>
+            <form id="dasImportForm" class="d-flex flex-column gap-2">
+                <input type="file" id="dasFileInput" accept=".das" class="da-gothic-input" required>
+                <label class="da-export-check-row small">
+                    <input type="checkbox" id="dasIncludeCompanions">
+                    <span>Импортировать также спутников отряда</span>
+                </label>
+                <button type="submit" class="da-nav-btn da-btn-gold w-100">Загрузить сохранение</button>
+            </form>
+            <div id="dasImportStatus" class="small mt-2"></div>
+        </div>
+
+        <div class="da-profile-card">
+            <div class="da-profile-title d-flex justify-content-between align-items-center">
+                <span>Мои герои</span>
+                <button type="button" id="newHeroBtn" class="da-nav-btn py-0 px-2" style="font-size:0.78rem;">+
+                    Создать
+                </button>
+            </div>
+            <div id="heroListContainer"></div>
+        </div>
+    </div>
+    <!-- Правая колонка: Карточка и 59 характеристик выбранного героя -->
+    <div>
+        <div id="heroEditorEmpty" class="da-profile-card text-center py-5">
+            <div class="text-gold mb-2" style="font-size:1.1rem;">Нет выбранного персонажа</div>
+            <div class="text-da-muted small mb-3">Создайте героя вручную или импортируйте сохранение .das слева.</div>
+            <button type="button" id="emptyCreateHeroBtn" class="da-nav-btn da-btn-gold">+ Создать первого героя
+            </button>
+        </div>
+
+        <div id="heroEditorCard" class="da-profile-card" style="display:none;">
+            <div class="da-profile-title d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span id="heroCardHeader">Параметры персонажа</span>
+                <div class="d-flex gap-2">
+                    <a id="openInGearBtn" href="{{ url_for('index') }}" class="da-nav-btn py-1 px-2"
+                       style="font-size:0.82rem;">Открыть в снаряжении</a>
+                    <button type="button" id="deleteHeroBtn" class="da-nav-btn da-btn-danger py-1 px-2"
+                            style="font-size:0.82rem;">Удалить
+                    </button>
+                    <button type="button" id="saveHeroBtn" class="da-nav-btn da-btn-gold py-1 px-3"
+                            style="font-size:0.82rem;">Сохранить изменения
+                    </button>
+                </div>
+            </div>
+
+            <div class="row g-2 mb-3">
+                <div class="col-md-5">
+                    <label class="small text-da-muted">Имя персонажа</label>
+                    <input type="text" id="heroNameInput" class="da-gothic-input w-100">
+                </div>
+                <div class="col-md-4">
+                    <label class="small text-da-muted">Класс</label>
+                    <select id="heroClassSelect" class="da-gothic-select w-100">
+                        {% for ckey, cmeta in class_meta.items() %}
+                        <option value="{{ ckey }}">{{ cmeta.title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="small text-da-muted">Уровень</label>
+                    <input type="number" id="heroLevelInput" min="1" max="50" class="da-gothic-input w-100">
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div id="heroMetaInfo" class="small text-da-muted"></div>
+                <label class="da-export-check-row small" style="cursor:pointer;">
+                    <input type="checkbox" id="includeEffectsToggle" checked>
+                    <span class="text-gold">С учётом эффектов и снаряжения</span>
+                </label>
+            </div>
+            {% for group_title, fields in stat_groups %}
+            <div class="da-editor-section-title mt-3">{{ group_title }}</div>
+            <div class="da-stats-grid mb-2">
+                {% for stat_key, stat_label in fields %}
+                <div class="da-stat-field">
+                    <label for="stat_{{ stat_key }}">{{ stat_label }}</label>
+                    <input type="number" step="any" id="stat_{{ stat_key }}" data-stat-key="{{ stat_key }}"
+                           class="da-gothic-input">
+                </div>
+                {% endfor %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script>
+    const INITIAL_CHARACTERS = JSON.parse(document.getElementById("profileStage").dataset.characters || "[]");
+    const CLASS_LABELS = {warrior: "Воин", mage: "Маг", rogue: "Разбойник"};
+    const CSRF_TOKEN = "{{ csrf_token() }}";
+
+    let characters = [...INITIAL_CHARACTERS];
+    let activeCharId = characters.length ? characters[0].id : null;
+
+    function renderHeroList() {
+        const box = document.getElementById("heroListContainer");
+        if (!characters.length) {
+            box.innerHTML = '<div class="text-da-muted small">Список героев пока пуст.</div>';
+            document.getElementById("heroEditorEmpty").style.display = "";
+            document.getElementById("heroEditorCard").style.display = "none";
+            return;
+        }
+        box.innerHTML = characters.map((ch) => {
+            const clsName = CLASS_LABELS[ch.class_key] || ch.class_key;
+            const isAct = ch.id === activeCharId ? " active" : "";
+            return `<div class="da-char-item${isAct}" data-char-id="${ch.id}">
+            <div>
+                <strong class="text-gold">${ch.name}</strong>
+                <div class="small text-da-muted">${clsName} · Ур. ${ch.level}</div>
+            </div>
+            <span class="small text-da-muted">${(ch.learned_abilities || []).length} ум.</span>
+        </div>`;
+        }).join("");
+
+        box.querySelectorAll("[data-char-id]").forEach((el) => {
+            el.addEventListener("click", () => {
+                activeCharId = Number(el.dataset.charId);
+                renderHeroList();
+                loadHeroIntoEditor();
+            });
+        });
+    }
+
+    function loadHeroIntoEditor() {
+        const ch = characters.find((c) => c.id === activeCharId);
+        if (!ch) return;
+        document.getElementById("heroEditorEmpty").style.display = "none";
+        document.getElementById("heroEditorCard").style.display = "";
+
+        document.getElementById("heroNameInput").value = ch.name || "";
+        document.getElementById("heroClassSelect").value = ch.class_key || "mage";
+        document.getElementById("heroLevelInput").value = ch.level || 1;
+        document.getElementById("heroMetaInfo").textContent =
+            "Источник: " + (ch.source_save || "вручную") +
+            " · Изучено умений: " + (ch.learned_abilities || []).length;
+
+        const withEffects = document.getElementById("includeEffectsToggle").checked;
+        const attrs = ch.attributes || {};
+        document.querySelectorAll("[data-stat-key]").forEach((inp) => {
+            const k = inp.dataset.statKey;
+            const entry = attrs[k];
+            let val = 0;
+            if (entry && typeof entry === "object") {
+                const baseV = Number(entry.base ?? 0);
+                const modV = Number(entry.modifier ?? 0);
+                val = withEffects ? (baseV + modV) : baseV;
+            } else {
+                val = Number(entry ?? 0);
+            }
+            inp.value = val;
+        });
+    }
+    document.getElementById("includeEffectsToggle").addEventListener("change", loadHeroIntoEditor);
+
+
+    async function createHero() {
+        const resp = await fetch("/api/profile/characters", {
+            method: "POST",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF_TOKEN},
+            body: JSON.stringify({name: "Новый Хоук", class_key: "mage", level: 1})
+        });
+        const data = await resp.json();
+        if (resp.ok && data.character) {
+            characters.unshift(data.character);
+            activeCharId = data.character.id;
+            renderHeroList();
+            loadHeroIntoEditor();
+        }
+    }
+
+    document.getElementById("newHeroBtn").addEventListener("click", createHero);
+    document.getElementById("emptyCreateHeroBtn").addEventListener("click", createHero);
+
+    document.getElementById("saveHeroBtn").addEventListener("click", async () => {
+        if (!activeCharId) return;
+        const statsPayload = {};
+        document.querySelectorAll("[data-stat-key]").forEach((inp) => {
+            statsPayload[inp.dataset.statKey] = parseFloat(inp.value) || 0;
+        });
+        const resp = await fetch("/api/profile/characters/" + activeCharId, {
+            method: "PUT",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF_TOKEN},
+            body: JSON.stringify({
+                name: document.getElementById("heroNameInput").value,
+                class_key: document.getElementById("heroClassSelect").value,
+                level: parseInt(document.getElementById("heroLevelInput").value, 10) || 1,
+                stats: statsPayload
+            })
+        });
+        const data = await resp.json();
+        if (resp.ok && data.character) {
+            const idx = characters.findIndex((c) => c.id === activeCharId);
+            if (idx >= 0) characters[idx] = data.character;
+            renderHeroList();
+            const btn = document.getElementById("saveHeroBtn");
+            btn.textContent = "Сохранено ✓";
+            setTimeout(() => {
+                btn.textContent = "Сохранить изменения";
+            }, 1400);
+        }
+    });
+
+    document.getElementById("deleteHeroBtn").addEventListener("click", async () => {
+        if (!activeCharId) return;
+        const resp = await fetch("/api/profile/characters/" + activeCharId, {
+            method: "DELETE",
+            headers: {"X-CSRFToken": CSRF_TOKEN}
+        });
+        if (resp.ok) {
+            characters = characters.filter((c) => c.id !== activeCharId);
+            activeCharId = characters.length ? characters[0].id : null;
+            renderHeroList();
+            if (activeCharId) loadHeroIntoEditor();
+        }
+    });
+
+    document.getElementById("dasImportForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fileInp = document.getElementById("dasFileInput");
+        const statusEl = document.getElementById("dasImportStatus");
+        if (!fileInp.files.length) return;
+        statusEl.textContent = "Чтение бинарного сохранения...";
+        const fd = new FormData();
+        fd.append("save_file", fileInp.files[0]);
+        fd.append("include_companions", document.getElementById("dasIncludeCompanions").checked ? "1" : "0");
+
+        const resp = await fetch("/api/profile/characters/import-das", {
+            method: "POST",
+            headers: {"X-CSRFToken": CSRF_TOKEN},
+            body: fd
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+            statusEl.innerHTML = '<span class="text-danger">' + (data.error || "Ошибка импорта") + '</span>';
+            return;
+        }
+        characters = [...(data.characters || []), ...characters];
+        if (characters.length) activeCharId = characters[0].id;
+        renderHeroList();
+        loadHeroIntoEditor();
+        statusEl.innerHTML = '<span class="text-gold">Импортировано героев: ' + (data.characters || []).length + '</span>';
+        fileInp.value = "";
+    });
+
+    renderHeroList();
+    if (activeCharId) loadHeroIntoEditor();
+</script>
+{% endblock %}

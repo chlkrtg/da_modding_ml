@@ -292,7 +292,7 @@ class CharacterModel(Base):
     name: Mapped[str] = mapped_column(String(128), nullable=False)
     class_key: Mapped[str] = mapped_column(String(16), default="mage", nullable=False)
     level: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
-    attributes: Mapped[dict[str, int]] = mapped_column(JsonType, default=dict, nullable=False)
+    attributes: Mapped[dict[str, Any]] = mapped_column(JsonType, default=dict, nullable=False)
     learned_abilities: Mapped[list[int]] = mapped_column(JsonType, default=list, nullable=False)
     equipped_items: Mapped[dict[str, Any]] = mapped_column(JsonType, default=dict, nullable=False)
     source_save: Mapped[str] = mapped_column(String(200), default="", nullable=False)

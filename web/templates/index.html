@@ -1,93 +1,104 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="da-stage" id="daStage">
-  <!-- НИЖНИЙ СЛОЙ: Главное меню -->
-  <div class="da-menu-screen">
-    <div class="da-menu-sky-glow"></div>
-    <div class="da-menu-cliffs"></div>
-    <div class="da-menu-light-rays"></div>
-    <div class="da-blood-smear"></div>
-    <div class="da-cracks-flash"></div>
-    <div class="da-menu-prow"></div>
+    <!-- НИЖНИЙ СЛОЙ: Главное меню -->
+    <div class="da-menu-screen">
+        <div class="da-menu-sky-glow"></div>
+        <div class="da-menu-cliffs"></div>
+        <div class="da-menu-light-rays"></div>
+        <div class="da-blood-smear"></div>
+        <div class="da-cracks-flash"></div>
+        <div class="da-menu-prow"></div>
 
-    <div class="da-menu-content">
-      <div class="d-flex align-items-center justify-content-end gap-3 mb-1">
-        <div>
-          <img src="{{ url_for('static', filename='img/startmenu_I11E.png') }}" alt="Dragon Age II" class="da-menu-logo-img">
-          <div class="da-game-sub" style="font-size: 2.3rem;">Modding ML Suite</div>
+        <div class="da-menu-content">
+            <div class="d-flex align-items-center justify-content-end gap-3 mb-1">
+                <div>
+                    <img src="{{ url_for('static', filename='img/startmenu_I11E.png') }}" alt="Dragon Age II"
+                         class="da-menu-logo-img">
+                    <div class="da-game-sub" style="font-size: 2.3rem;">Modding ML Suite</div>
+                </div>
+                <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt="Crest" class="da-menu-crest">
+            </div>
+
+            <ul class="da-menu-list">
+                {% if current_user.is_authenticated %}
+                <li><a href="{{ url_for('chat_page') }}" class="da-menu-link">Чат с моделью</a></li>
+                <li><a href="{{ url_for('tree_page') }}" class="da-menu-link">Дерево способностей ({{ history_count
+                    }})</a></li>
+                <li><a href="{{ url_for('profile_page') }}" class="da-menu-link">Профиль и Герои</a></li>
+                <li><a href="{{ url_for('history_page') }}" class="da-menu-link">История создания</a></li>
+                <li><a href="{{ url_for('logout') }}" class="da-menu-link text-danger">Выйти ({{ current_user.username
+                    }})</a></li>
+                {% else %}
+                <li><a href="{{ url_for('chat_page') }}" class="da-menu-link">Чат с моделью</a></li>
+                <li><a href="{{ url_for('tree_page') }}" class="da-menu-link">Дерево способностей</a></li>
+                <li><a href="{{ url_for('login') }}" class="da-menu-link">Войти в профиль</a></li>
+                <li><a href="{{ url_for('register') }}" class="da-menu-link">Создать профиль</a></li>
+                {% endif %}
+            </ul>
         </div>
-        <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt="Crest" class="da-menu-crest">
-      </div>
-
-      <ul class="da-menu-list">
-        {% if current_user.is_authenticated %}
-          <li><a href="{{ url_for('chat_page') }}" class="da-menu-link">Чат с моделью</a></li>
-          <li><a href="{{ url_for('tree_page') }}" class="da-menu-link">Дерево способностей ({{ history_count }})</a></li>
-          <li><a href="{{ url_for('history_page') }}" class="da-menu-link">История создания</a></li>
-          <li><a href="{{ url_for('logout') }}" class="da-menu-link text-danger">Выйти ({{ current_user.username }})</a></li>
-        {% else %}
-          <li><a href="{{ url_for('chat_page') }}" class="da-menu-link">Чат с моделью</a></li>
-          <li><a href="{{ url_for('tree_page') }}" class="da-menu-link">Дерево способностей</a></li>
-          <li><a href="{{ url_for('login') }}" class="da-menu-link">Войти в профиль</a></li>
-          <li><a href="{{ url_for('register') }}" class="da-menu-link">Создать профиль</a></li>
-        {% endif %}
-      </ul>
     </div>
-  </div>
 
-  <!-- ВЕРХНИЙ СЛОЙ: Заставка (Мужчина вверх, Женщина вниз) -->
-  <div class="da-splash-overlay" id="splashOverlay">
-    <div class="da-half-left"></div>
-    <div class="da-half-right"></div>
-    <div class="da-splash-center">
-      <img src="{{ url_for('static', filename='img/startmenu_I110.png') }}" alt="Dragon Age II" class="da-splash-logo-img" style="position: relative; z-index: 14;">
-      <div class="da-game-sub" style="position: relative; z-index: 14;">Modding ML Suite • Kirkwall Forge</div>
-      <div class="da-press-start" style="position: relative; z-index: 14;">Нажмите любую клавишу или кликните, чтобы продолжить</div>
+    <!-- ВЕРХНИЙ СЛОЙ: Заставка (Мужчина вверх, Женщина вниз) -->
+    <div class="da-splash-overlay" id="splashOverlay">
+        <div class="da-half-left"></div>
+        <div class="da-half-right"></div>
+        <div class="da-splash-center">
+            <img src="{{ url_for('static', filename='img/startmenu_I110.png') }}" alt="Dragon Age II"
+                 class="da-splash-logo-img" style="position: relative; z-index: 14;">
+            <div class="da-game-sub" style="position: relative; z-index: 14;">Modding ML Suite • Kirkwall Forge</div>
+            <div class="da-press-start" style="position: relative; z-index: 14;">Нажмите любую клавишу или кликните,
+                чтобы продолжить
+            </div>
+        </div>
     </div>
-  </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-  const stage = document.getElementById("daStage");
-  const overlay = document.getElementById("splashOverlay");
-  let opened = false;
+    const stage = document.getElementById("daStage");
+    const overlay = document.getElementById("splashOverlay");
+    let opened = false;
 
-  function openMenuStage() {
-    if (opened) return;
-    opened = true;
-    stage.classList.add("cracking");
-    stage.classList.add("opened");
-    sessionStorage.setItem("da2_menu_entered", "1");
-  }
+    function openMenuStage() {
+        if (opened) return;
+        opened = true;
+        stage.classList.add("cracking");
+        stage.classList.add("opened");
+        sessionStorage.setItem("da2_menu_entered", "1");
+    }
 
-  function preloadAndDecode(urls) {
-    return Promise.all(
-      urls.map((src) => {
-        const img = new Image();
-        img.src = src;
-        return img.decode ? img.decode().catch(() => {}) : new Promise((r) => { img.onload = r; img.onerror = r; });
-      })
-    );
-  }
+    function preloadAndDecode(urls) {
+        return Promise.all(
+            urls.map((src) => {
+                const img = new Image();
+                img.src = src;
+                return img.decode ? img.decode().catch(() => {
+                }) : new Promise((r) => {
+                    img.onload = r;
+                    img.onerror = r;
+                });
+            })
+        );
+    }
 
-  if (sessionStorage.getItem("da2_menu_entered") !== "1") {
-    const assets = [
-      "{{ url_for('static', filename='img/startmenu_IF1.png') }}",
-      "{{ url_for('static', filename='img/startmenu_IEE.png') }}",
-      "{{ url_for('static', filename='img/startmenu_I110.png') }}"
-    ];
+    if (sessionStorage.getItem("da2_menu_entered") !== "1") {
+        const assets = [
+            "{{ url_for('static', filename='img/startmenu_IF1.png') }}",
+            "{{ url_for('static', filename='img/startmenu_IEE.png') }}",
+            "{{ url_for('static', filename='img/startmenu_I110.png') }}"
+        ];
 
-    preloadAndDecode(assets).then(() => {
-      requestAnimationFrame(() => {
-        overlay.classList.add("ready");
-      });
-    });
+        preloadAndDecode(assets).then(() => {
+            requestAnimationFrame(() => {
+                overlay.classList.add("ready");
+            });
+        });
 
-    overlay.addEventListener("click", openMenuStage);
-    window.addEventListener("keydown", openMenuStage, { once: true });
-  }
+        overlay.addEventListener("click", openMenuStage);
+        window.addEventListener("keydown", openMenuStage, {once: true});
+    }
 </script>
 {% endblock %}
 

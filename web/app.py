@@ -27,6 +27,7 @@ from web.deps import ML_API_URL, get_app_service, logger
 from web.forms import AbilityForm, AuthForm
 from web.routes_chat import chat_bp
 from web.routes_modules import modules_bp
+from web.routes_profile import profile_bp
 from web.routes_tree import tree_bp
 
 Base.metadata.create_all(bind=engine)
@@ -56,8 +57,18 @@ login_manager.login_message_category = "warning"
 
 app.register_blueprint(chat_bp)
 app.register_blueprint(tree_bp)
+app.register_blueprint(profile_bp)
 
 # Сохраняем короткие имена эндпоинтов для совместимости с url_for() во всех шаблонах
+app.add_url_rule(
+    "/profile", endpoint="profile_page", view_func=app.view_functions["profile_bp.profile_page"]
+)
+app.add_url_rule(
+    "/profile/password",
+    endpoint="change_password",
+    view_func=app.view_functions["profile_bp.change_password"],
+    methods=["POST"],
+)
 app.add_url_rule(
     "/chat",
     endpoint="chat_page",
