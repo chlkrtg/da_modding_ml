@@ -1,0 +1,413 @@
+{% extends "base.html" %}
+{% block title %}Снаряжение и Калькулятор — Dragon Age II Modding Suite{% endblock %}
+
+{% block content %}
+<div class="da-gear-shell"
+     id="gearStage"
+     data-characters='{{ characters | tojson | safe }}'
+     data-items='{{ items | tojson | safe }}'
+     data-passives='{{ passive_bonuses | tojson | safe }}'
+     data-stat-fields='{{ gear_stat_fields | tojson | safe }}'
+     data-selected-char="{{ selected_char_id or '' }}"
+     data-csrf="{{ csrf_token() }}">
+
+    <!-- Верхняя панель: категории фильтрации, выбор героя, импорт .uti и навигация -->
+    <div class="da-gear-topbar">
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <div class="da-gear-cats" id="gearCategoryTabs">
+                <button type="button" class="da-cat-tab active" data-cat="all">Все</button>
+                <button type="button" class="da-cat-tab" data-cat="weapon">Оружие</button>
+                <button type="button" class="da-cat-tab" data-cat="armor">Снаряжение</button>
+                <button type="button" class="da-cat-tab" data-cat="accessory">Аксессуары</button>
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <select id="gearHeroSelect" class="da-gothic-select" style="min-width:190px;"></select>
+            <label class="da-nav-btn da-btn-gold mb-0" style="cursor:pointer;">
+                Импорт .uti
+                <input type="file" id="utiFileInput" accept=".uti,.xml" style="display:none;">
+            </label>
+            <a href="{{ url_for('profile_page') }}" class="da-nav-btn">Профиль</a>
+            <a href="{{ url_for('index') }}" class="da-nav-btn">Назад</a>
+        </div>
+    </div>
+
+    <!-- Основная раскладка: слева кукла и слоты, справа список предметов из БД -->
+    <div class="da-gear-main">
+        <!-- Левая колонка: кукла персонажа + сводка пересчитанных характеристик -->
+        <div class="da-doll-panel">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-gold text-uppercase" id="dollHeroTitle" style="letter-spacing:0.08em;">Персонаж</span>
+                <span class="small text-da-muted" id="dollHeroSub"></span>
+            </div>
+
+            <div class="da-doll-stage">
+                <!-- Левый столбец слотов (4 ячейки как на референсе) -->
+                <div class="da-slot-col">
+                    <div class="da-equip-slot" data-slot="main_hand"><span
+                            class="da-slot-placeholder">Правая рука</span></div>
+                                        <div class="da-equip-slot" data-slot="helm"><span class="da-slot-placeholder">Шлем</span></div>
+                    <div class="da-equip-slot" data-slot="gloves"><span class="da-slot-placeholder">Перчатки</span>
+                    </div>
+                    <div class="da-equip-slot" data-slot="armor"><span class="da-slot-placeholder">Доспех</span></div>
+                    <div class="da-equip-slot" data-slot="boots"><span class="da-slot-placeholder">Сапоги</span></div>
+                </div>
+
+                <!-- Центр: силуэт героя и кнопки -->
+                <div class="da-doll-center">
+                    <div class="da-doll-silhouette">
+                        <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt=""
+                             style="height:68px;opacity:0.65;filter:brightness(0) invert(0.85) sepia(0.35);">
+                        <div class="text-gold mt-3 small" id="dollCenterName">Выберите героя</div>
+                        <div class="text-da-muted mt-1" style="font-size:0.75rem;">
+                            Клик по предмету справа — надеть.<br>Клик по ячейке — снять.
+                        </div>
+                    </div>
+                    <button type="button" id="saveEquipBtn" class="da-nav-btn da-btn-gold w-100 mt-2">Сохранить
+                        экипировку героя
+                    </button>
+                </div>
+
+                <!-- Правый столбец слотов (6 ячеек) -->
+                <div class="da-slot-col">
+                    <div class="da-equip-slot" data-slot="off_hand"><span class="da-slot-placeholder">Левая рука</span>
+                    </div>
+                    <div class="da-equip-slot" data-slot="belt"><span class="da-slot-placeholder">Пояс</span></div>
+                    <div class="da-equip-slot" data-slot="amulet"><span class="da-slot-placeholder">Амулет</span></div>
+                    <div class="da-equip-slot" data-slot="ring_1"><span class="da-slot-placeholder">Кольцо 1</span>
+                    </div>
+                    <div class="da-equip-slot" data-slot="ring_2"><span class="da-slot-placeholder">Кольцо 2</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Калькулятор итоговых характеристик героя -->
+            <div class="mt-3 pt-2" style="border-top:1px solid #3c2a1e;">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-gold small text-uppercase" style="letter-spacing:0.06em;">Итоговые характеристики (база + вещи + пассивки)</span>
+                </div>
+                <div id="calcStatsGrid" class="row g-1 small"></div>
+            </div>
+        </div>
+        <!-- Правая колонка: полный список предметов из БД с фильтрацией по категориям -->
+        <div class="da-inv-panel">
+            <div class="da-inv-header">
+                <span class="text-gold text-uppercase" id="invCategoryTitle"
+                      style="letter-spacing:0.08em;">Все предметы</span>
+                <span class="small text-da-muted" id="invCountLabel">0 / 50</span>
+            </div>
+
+            <div id="invItemsList" class="da-inv-list"></div>
+
+            <div class="d-flex justify-content-between align-items-center mt-3 pt-2"
+                 style="border-top:1px solid #3c2a1e;">
+                <span class="small text-da-muted">Наведите на ячейку или предмет для просмотра полей .uti</span>
+                <a href="{{ url_for('index') }}" class="da-nav-btn px-4">Назад</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Всплывающий игровой тултип при наведении -->
+<div id="gearTooltip" class="da-gear-tooltip"></div>
+
+<script>
+    const stageEl = document.getElementById("gearStage");
+    const CSRF_TOKEN = stageEl.dataset.csrf;
+    let characters = JSON.parse(stageEl.dataset.characters || "[]");
+    let items = JSON.parse(stageEl.dataset.items || "[]");
+    const PASSIVE_BONUSES = JSON.parse(stageEl.dataset.passives || "{}");
+    const STAT_FIELDS = JSON.parse(stageEl.dataset.statFields || "[]");
+    const preselectedChar = Number(stageEl.dataset.selectedChar || 0);
+
+    let activeCharId = (preselectedChar && characters.some((c) => c.id === preselectedChar))
+        ? preselectedChar
+        : (characters.length ? characters[0].id : null);
+    let activeCategory = "all";
+
+    const SLOT_LABELS = {
+        main_hand: "Правая рука",
+        off_hand: "Левая рука",
+        helm: "Шлем",
+        armor: "Доспех",
+        gloves: "Перчатки",
+        boots: "Сапоги",
+        belt: "Пояс",
+        amulet: "Амулет",
+        ring_1: "Кольцо 1",
+        ring_2: "Кольцо 2"
+    };
+
+    function getSlotCategory(slot) {
+        if (slot === "main_hand" || slot === "off_hand") return "weapon";
+        if (slot === "helm" || slot === "armor" || slot === "gloves" || slot === "boots") return "armor";
+        return "accessory";
+    }
+
+    function getActiveChar() {
+        return characters.find((c) => c.id === activeCharId) || null;
+    }
+
+    function renderHeroSelector() {
+        const sel = document.getElementById("gearHeroSelect");
+        if (!characters.length) {
+            sel.innerHTML = '<option value="">Нет героев (создайте в Профиле)</option>';
+            return;
+        }
+        sel.innerHTML = characters.map((ch) =>
+            `<option value="${ch.id}" ${ch.id === activeCharId ? "selected" : ""}>${ch.name} (Ур. ${ch.level})</option>`
+        ).join("");
+    }
+
+    function showItemTooltip(item, evt) {
+        const tt = document.getElementById("gearTooltip");
+        if (!item) {
+            tt.style.display = "none";
+            return;
+        }
+        const raw = item.raw_fields || {};
+        const baseItem = raw.base_item ?? "—";
+        const mat = raw.material ?? "—";
+        const lvl = raw.level ?? item.level_req ?? 1;
+        const props = Array.isArray(raw.properties) ? raw.properties : [];
+
+        let propsHtml = "";
+        if (props.length) {
+            propsHtml = props.map((p) =>
+                `<div>PropertyID: <b>${p.property_id}</b> (Power: ${p.power ?? 1})</div>`
+            ).join("");
+        } else if (item.stats && Object.keys(item.stats).length) {
+            propsHtml = Object.entries(item.stats).map(([k, v]) =>
+                `<div>${k}: +${v}</div>`
+            ).join("");
+        } else {
+            propsHtml = `<div class="text-da-muted">Свойства не заданы</div>`;
+        }
+
+        tt.innerHTML = `
+        <div class="da-gear-tooltip-title">${item.name}</div>
+        <div class="da-gear-tooltip-sub">${SLOT_LABELS[item.slot] || item.slot} · BaseItem: ${baseItem}</div>
+        <div class="da-gear-tooltip-mat">Material: ${mat} · Уровень: ${lvl}</div>
+        <div class="da-gear-tooltip-stats">
+            <div>Tag: <code>${item.item_tag || "—"}</code></div>
+            ${propsHtml}
+            ${item.description ? `<div class="mt-2 small text-da-muted">${item.description}</div>` : ""}
+        </div>
+    `;
+        tt.style.display = "block";
+        moveItemTooltip(evt);
+    }
+
+    function moveItemTooltip(evt) {
+        const tt = document.getElementById("gearTooltip");
+        if (tt.style.display === "none") return;
+        const x = Math.min(window.innerWidth - 310, evt.clientX + 16);
+        const y = Math.min(window.innerHeight - 220, evt.clientY + 14);
+        tt.style.left = Math.max(8, x) + "px";
+        tt.style.top = Math.max(8, y) + "px";
+    }
+
+    function hideItemTooltip() {
+        document.getElementById("gearTooltip").style.display = "none";
+    }
+
+    function renderDollAndStats() {
+        const ch = getActiveChar();
+        document.getElementById("dollHeroTitle").textContent = ch ? ch.name : "Персонаж не выбран";
+        document.getElementById("dollHeroSub").textContent = ch ? ("Уровень " + ch.level) : "";
+        document.getElementById("dollCenterName").textContent = ch ? ch.name : "Нет героя";
+
+        const eq = (ch && ch.equipped_items) ? ch.equipped_items : {};
+        document.querySelectorAll(".da-equip-slot").forEach((slotEl) => {
+            const sKey = slotEl.dataset.slot;
+            const itemId = Number(eq[sKey] || 0);
+            const item = itemId ? items.find((it) => it.id === itemId) : null;
+            if (item) {
+                slotEl.classList.add("equipped");
+                slotEl.innerHTML = `<img src="/static/img/${item.icon || "ico_1h_sword_1"}.png" onerror="this.src='/static/img/ico_1h_sword_1.png'" alt="">`;
+                slotEl.onmouseenter = (e) => showItemTooltip(item, e);
+                slotEl.onmousemove = moveItemTooltip;
+                slotEl.onmouseleave = hideItemTooltip;
+                slotEl.onclick = () => {
+                    if (!ch) return;
+                    delete ch.equipped_items[sKey];
+                    hideItemTooltip();
+                    renderDollAndStats();
+                    renderInventoryList();
+                };
+            } else {
+                slotEl.classList.remove("equipped");
+                slotEl.innerHTML = `<span class="da-slot-placeholder">${SLOT_LABELS[sKey]}</span>`;
+                slotEl.onmouseenter = null;
+                slotEl.onmousemove = null;
+                slotEl.onmouseleave = null;
+                slotEl.onclick = null;
+            }
+        });
+
+        const totals = {};
+        const baseAttrs = (ch && ch.attributes) ? ch.attributes : {};
+        STAT_FIELDS.forEach(([k]) => {
+            const entry = baseAttrs[k];
+            totals[k] = (entry && typeof entry === "object") ? Number(entry.base ?? 0) : Number(entry ?? 0);
+        });
+
+        if (ch && Array.isArray(ch.learned_abilities)) {
+            ch.learned_abilities.forEach((abId) => {
+                const pBonus = PASSIVE_BONUSES[String(abId)];
+                if (pBonus) {
+                    Object.entries(pBonus).forEach(([sk, val]) => {
+                        totals[sk] = (totals[sk] || 0) + Number(val || 0);
+                    });
+                }
+            });
+        }
+
+        Object.values(eq).forEach((itemId) => {
+            const it = items.find((x) => x.id === Number(itemId));
+            if (it && it.stats) {
+                Object.entries(it.stats).forEach(([sk, val]) => {
+                    totals[sk] = (totals[sk] || 0) + Number(val || 0);
+                });
+            }
+        });
+
+        const grid = document.getElementById("calcStatsGrid");
+        grid.innerHTML = STAT_FIELDS.map(([k, label]) => {
+            const v = Math.round((totals[k] || 0) * 100) / 100;
+            return `<div class="col-6 d-flex justify-content-between px-2 py-1" style="border-bottom:1px solid rgba(58,41,29,0.5);">
+            <span class="text-da-muted">${label}</span>
+            <strong class="text-gold">${v}</strong>
+        </div>`;
+        }).join("");
+    }
+
+    function renderInventoryList() {
+        const listEl = document.getElementById("invItemsList");
+        const ch = getActiveChar();
+        const equippedIds = new Set(Object.values((ch && ch.equipped_items) || {}).map(Number));
+
+        const filtered = items.filter((it) =>
+            activeCategory === "all" || getSlotCategory(it.slot) === activeCategory
+        );
+        document.getElementById("invCountLabel").textContent = filtered.length + " / 50";
+
+        if (!filtered.length) {
+            listEl.innerHTML = '<div class="text-da-muted small py-4 text-center">В этой категории пока нет предметов. Нажмите «Импорт .uti» сверху.</div>';
+            return;
+        }
+
+        listEl.innerHTML = filtered.map((it) => {
+            const isEq = equippedIds.has(it.id);
+            const stars = Math.min(5, Math.max(1, Math.ceil(((it.raw_fields && it.raw_fields.level) || it.level_req || 1) / 4)));
+            return `<div class="da-inv-row ${isEq ? "is-equipped" : ""}" data-item-id="${it.id}">
+            <div class="da-inv-icon"><img src="/static/img/${it.icon || "ico_1h_sword_1"}.png" onerror="this.src='/static/img/ico_1h_sword_1.png'" alt=""></div>
+            <div>
+                <div class="${isEq ? "text-gold" : "text-light"}" style="font-weight:600;">${it.name}</div>
+                <div class="small text-da-muted">${SLOT_LABELS[it.slot] || it.slot} · ${it.item_tag || ""}</div>
+            </div>
+            <div class="da-stars">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</div>
+            <button type="button" class="da-nav-btn da-btn-danger py-0 px-2" data-del-id="${it.id}" title="Удалить">×</button>
+        </div>`;
+        }).join("");
+
+        listEl.querySelectorAll(".da-inv-row").forEach((row) => {
+            const id = Number(row.dataset.itemId);
+            const item = items.find((x) => x.id === id);
+            if (!item) return;
+
+            row.addEventListener("mouseenter", (e) => showItemTooltip(item, e));
+            row.addEventListener("mousemove", moveItemTooltip);
+            row.addEventListener("mouseleave", hideItemTooltip);
+            row.addEventListener("click", (e) => {
+                if (e.target.closest("[data-del-id]")) return;
+                const hero = getActiveChar();
+                if (!hero) return;
+                hero.equipped_items = hero.equipped_items || {};
+                if (Number(hero.equipped_items[item.slot]) === item.id) {
+                    delete hero.equipped_items[item.slot];
+                } else {
+                    hero.equipped_items[item.slot] = item.id;
+                }
+                renderDollAndStats();
+                renderInventoryList();
+            });
+        });
+
+        listEl.querySelectorAll("[data-del-id]").forEach((btn) => {
+            btn.addEventListener("click", async (e) => {
+                e.stopPropagation();
+                const delId = Number(btn.dataset.delId);
+                const resp = await fetch("/api/gear/items/" + delId, {
+                    method: "DELETE",
+                    headers: {"X-CSRFToken": CSRF_TOKEN}
+                });
+                if (resp.ok) {
+                    items = items.filter((x) => x.id !== delId);
+                    hideItemTooltip();
+                    renderDollAndStats();
+                    renderInventoryList();
+                }
+            });
+        });
+    }
+
+    document.getElementById("gearCategoryTabs").addEventListener("click", (e) => {
+        const tab = e.target.closest("[data-cat]");
+        if (!tab) return;
+        document.querySelectorAll("#gearCategoryTabs .da-cat-tab").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        activeCategory = tab.dataset.cat;
+        document.getElementById("invCategoryTitle").textContent = tab.textContent;
+        renderInventoryList();
+    });
+
+    document.getElementById("gearHeroSelect").addEventListener("change", (e) => {
+        activeCharId = Number(e.target.value) || null;
+        renderDollAndStats();
+        renderInventoryList();
+    });
+
+    document.getElementById("utiFileInput").addEventListener("change", async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const fd = new FormData();
+        fd.append("uti_file", file);
+        const resp = await fetch("/api/gear/items/import-uti", {
+            method: "POST",
+            headers: {"X-CSRFToken": CSRF_TOKEN},
+            body: fd
+        });
+        const data = await resp.json();
+        if (resp.ok && data.item) {
+            items.unshift(data.item);
+            renderInventoryList();
+        } else {
+            alert(data.error || "Ошибка импорта .uti");
+        }
+        e.target.value = "";
+    });
+
+    document.getElementById("saveEquipBtn").addEventListener("click", async () => {
+        const hero = getActiveChar();
+        if (!hero) return;
+        const resp = await fetch("/api/profile/characters/" + hero.id, {
+            method: "PUT",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF_TOKEN},
+            body: JSON.stringify({equipped_items: hero.equipped_items || {}})
+        });
+        if (resp.ok) {
+            const btn = document.getElementById("saveEquipBtn");
+            btn.textContent = "Экипировка сохранена ✓";
+            setTimeout(() => {
+                btn.textContent = "Сохранить экипировку героя";
+            }, 1400);
+        }
+    });
+
+    renderHeroSelector();
+    renderDollAndStats();
+    renderInventoryList();
+</script>
+{% endblock %}

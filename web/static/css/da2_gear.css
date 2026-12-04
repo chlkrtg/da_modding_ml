@@ -1,0 +1,248 @@
+/* Стили страницы Снаряжения и Калькулятора (/gear) в стиле инвентаря DA2 */
+
+.da-gear-shell {
+    max-width: 1460px;
+    margin: 0 auto;
+    padding: 16px 24px 36px;
+}
+
+.da-gear-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    border-bottom: 1px solid #4a3525;
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+}
+
+.da-gear-cats {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.da-cat-tab {
+    background: rgba(24, 16, 12, 0.9);
+    border: 1px solid #4b3626;
+    color: #b8a696;
+    padding: 6px 14px;
+    font-size: 0.88rem;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    transition: all 0.15s;
+}
+
+.da-cat-tab:hover,
+.da-cat-tab.active {
+    border-color: #e6c67c;
+    color: #f7d98c;
+    background: rgba(58, 36, 22, 0.95);
+}
+
+.da-gear-main {
+    display: grid;
+    grid-template-columns: 520px 1fr;
+    gap: 24px;
+    align-items: start;
+}
+
+@media (max-width: 1120px) {
+    .da-gear-main {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Левая панель: кукла персонажа с колонками слотов */
+.da-doll-panel {
+    background: radial-gradient(circle at 50% 45%, rgba(64, 42, 26, 0.45), rgba(12, 9, 8, 0.96) 72%);
+    border: 1px solid #4a3525;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+    padding: 18px;
+}
+
+.da-doll-stage {
+    display: grid;
+    grid-template-columns: 74px 1fr 74px;
+    gap: 12px;
+    align-items: center;
+    min-height: 410px;
+}
+
+.da-slot-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+}
+
+.da-equip-slot {
+    width: 68px;
+    height: 68px;
+    background: rgba(16, 12, 10, 0.92);
+    border: 2px solid #4d3928;
+    box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.9);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.12s;
+}
+
+.da-equip-slot:hover {
+    border-color: #e6c67c;
+    transform: scale(1.03);
+}
+
+.da-equip-slot.equipped {
+    border-color: #c89d3c;
+    background: rgba(42, 28, 18, 0.92);
+}
+
+.da-equip-slot img {
+    width: 54px;
+    height: 54px;
+    object-fit: contain;
+}
+
+.da-slot-placeholder {
+    font-size: 0.66rem;
+    color: #7c6b5d;
+    text-align: center;
+    line-height: 1.15;
+    padding: 2px;
+    text-transform: uppercase;
+}
+
+.da-doll-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    height: 100%;
+    padding: 8px 6px;
+}
+
+.da-doll-silhouette {
+    width: 190px;
+    height: 290px;
+    border: 1px solid rgba(90, 65, 44, 0.35);
+    background: radial-gradient(ellipse at center, rgba(212, 175, 55, 0.12) 0%, rgba(10, 8, 7, 0.2) 70%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 12px;
+}
+
+/* Правая панель: список предметов из БД */
+.da-inv-panel {
+    background: rgba(14, 10, 9, 0.94);
+    border: 1px solid #4a3525;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+    padding: 18px 20px;
+}
+
+.da-inv-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #3c2a1e;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+}
+
+.da-inv-list {
+    max-height: 440px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-right: 4px;
+}
+
+.da-inv-row {
+    display: grid;
+    grid-template-columns: 44px 1fr auto auto;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 10px;
+    background: rgba(24, 17, 13, 0.88);
+    border: 1px solid #3a291d;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.da-inv-row:hover {
+    border-color: #d4af37;
+    background: rgba(52, 33, 21, 0.92);
+}
+
+.da-inv-row.is-equipped {
+    border-left: 3px solid #f2d58b;
+}
+
+.da-inv-icon {
+    width: 40px;
+    height: 40px;
+    border: 1px solid #59412d;
+    background: #120d0b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.da-inv-icon img {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+}
+
+.da-stars {
+    color: #e6c67c;
+    font-size: 0.82rem;
+    letter-spacing: 1px;
+}
+
+/* Всплывающий тултип в стиле DA2 при наведении */
+.da-gear-tooltip {
+    position: fixed;
+    z-index: 9999;
+    width: 290px;
+    background: rgba(12, 9, 8, 0.97);
+    border: 1px solid #7c5c3e;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.92);
+    padding: 12px 14px;
+    pointer-events: none;
+    display: none;
+}
+
+.da-gear-tooltip-title {
+    color: #f7d98c;
+    font-weight: 700;
+    font-size: 0.98rem;
+    margin-bottom: 2px;
+}
+
+.da-gear-tooltip-sub {
+    color: #9e8f82;
+    font-size: 0.8rem;
+}
+
+.da-gear-tooltip-mat {
+    color: #c94a38;
+    font-size: 0.8rem;
+    margin-bottom: 8px;
+}
+
+.da-gear-tooltip-stats {
+    border-top: 1px solid #3a291d;
+    padding-top: 6px;
+    color: #e4d8cc;
+    font-size: 0.82rem;
+    line-height: 1.45;
+}

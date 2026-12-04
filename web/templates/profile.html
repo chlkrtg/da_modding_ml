@@ -175,6 +175,7 @@
         if (!ch) return;
         document.getElementById("heroEditorEmpty").style.display = "none";
         document.getElementById("heroEditorCard").style.display = "";
+        document.getElementById("openInGearBtn").href = "/gear?char=" + ch.id;
 
         document.getElementById("heroNameInput").value = ch.name || "";
         document.getElementById("heroClassSelect").value = ch.class_key || "mage";
