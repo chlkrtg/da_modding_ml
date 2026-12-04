@@ -7,6 +7,7 @@ import zipfile
 from typing import Any
 from xml.sax.saxutils import escape
 
+import pandas as pd
 from sqlalchemy import select
 
 from infrastructure.bioware import (
@@ -220,21 +221,39 @@ def build_manifest_xml(mod: ModModuleModel, publisher: str) -> str:
 def _read_gda_template_schema(
     prefix: str, sub_folder: str, fallback_cols: list[str], fallback_types: list[str]
 ) -> tuple[list[str], list[str]]:
-    """Читает точные заголовки и 2-ю строку типов BioWare из эталонной .xlsx таблицы на сервере."""
-    import pandas as pd
+    """Читает точные заголовки и типы BioWare из эталонной .gda или .xlsx таблицы на сервере."""
+    from infrastructure.bioware.gda import _read_gda_table
 
     files = _find_all_gda_tables(prefix, sub_folder=sub_folder)
-    if files:
+    for fpath in files:
         try:
-            raw_df = pd.read_excel(files[0], engine="openpyxl")
-            if not raw_df.empty and "ID" in raw_df.columns:
-                cols = list(raw_df.columns)
-                first_row = raw_df.iloc[0]
-                if str(first_row.get("ID", "")).strip().lower() == "int":
-                    types = [str(first_row.get(c, "int")).strip() for c in cols]
+            if fpath.suffix.lower() == ".gda":
+                df = _read_gda_table(fpath)
+                if not df.empty and "ID" in df.columns:
+                    cols = list(df.columns)
+                    spec_by_hash = {h: t for h, t in ABI_BASE_GDA_COLUMNS}
+                    from infrastructure.bioware.gda import _da2_col_crc32
+
+                    type_names = {0: "string", 1: "int", 2: "float", 3: "bool"}
+                    types: list[str] = []
+                    for c in cols:
+                        h = (
+                            int(c[1:], 16)
+                            if c.startswith("$") and len(c) == 9
+                            else _da2_col_crc32(c)
+                        )
+                        types.append(type_names.get(spec_by_hash.get(h, 1), "int"))
                     return cols, types
+            else:
+                raw_df = pd.read_excel(fpath, engine="openpyxl")
+                if not raw_df.empty and "ID" in raw_df.columns:
+                    cols = list(raw_df.columns)
+                    first_row = raw_df.iloc[0]
+                    if str(first_row.get("ID", "")).strip().lower() == "int":
+                        types = [str(first_row.get(c, "int")).strip() for c in cols]
+                        return cols, types
         except Exception:
-            pass
+            continue
     return fallback_cols, fallback_types
 
 

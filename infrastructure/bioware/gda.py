@@ -27,6 +27,7 @@ _KNOWN_GDA_COLUMN_NAMES: tuple[str, ...] = (
     "upgrade_3",
     "upgrade_4",
     "flags",
+    "namestrref",
     "SHAPE",
     "type_category",
     "type_use",

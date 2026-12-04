@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import pickle
 import re
 import struct
 import xml.etree.ElementTree as ET
@@ -11,17 +12,222 @@ from pathlib import Path
 from typing import Any
 
 
+def _build_v05_byte_lut(
+    tree_nodes: tuple[int, ...], root_pair: int
+) -> tuple[list[str], list[int], list[bool]]:
+    """Строит байтовую таблицу переходов (256 вариантов байта для каждого узла дерева Хаффмана)."""
+    num_pairs = len(tree_nodes) // 2
+    tree_len = len(tree_nodes)
+    lut_chars: list[str] = [""] * (num_pairs * 256)
+    lut_next: list[int] = [-1] * (num_pairs * 256)
+    lut_done: list[bool] = [False] * (num_pairs * 256)
+    _chr = chr
+
+    for state in range(num_pairs):
+        base_idx = state * 256
+        for byte_val in range(256):
+            node = state
+            emitted: list[str] = []
+            done = False
+            broken = False
+            for bit_i in range(8):
+                bit = (byte_val >> bit_i) & 1
+                arr_pos = (node << 1) + bit
+                if arr_pos >= tree_len:
+                    broken = True
+                    break
+                node = tree_nodes[arr_pos]
+                if node < 0:
+                    code_unit = ~node
+                    if code_unit == 0:
+                        done = True
+                        break
+                    emitted.append(_chr(code_unit & 0xFFFF))
+                    node = root_pair
+            if broken:
+                lut_next[base_idx + byte_val] = -1
+            elif done:
+                lut_chars[base_idx + byte_val] = "".join(emitted)
+                lut_next[base_idx + byte_val] = -1
+                lut_done[base_idx + byte_val] = True
+            else:
+                lut_chars[base_idx + byte_val] = "".join(emitted)
+                lut_next[base_idx + byte_val] = node
+
+    return lut_chars, lut_next, lut_done
+
+
+def _read_tlk_v05_huffman(blob: bytes, endian: str, data_offset: int) -> dict[int, str]:
+    """Быстро декодирует сжатый деревом Хаффмана словарь BioWare GFF V4.0 TLK V0.5 (HTLK/HSTR)."""
+    if data_offset + 12 > len(blob):
+        return {}
+    entries_rel, tree_rel, bits_rel = struct.unpack_from(f"{endian}III", blob, data_offset)
+    if (
+        entries_rel == 0xFFFFFFFF
+        or bits_rel == 0xFFFFFFFF
+        or tree_rel == 0xFFFFFFFF
+        or data_offset + entries_rel + 4 > len(blob)
+        or data_offset + bits_rel + 4 > len(blob)
+        or data_offset + tree_rel + 4 > len(blob)
+    ):
+        return {}
+
+    (entry_count,) = struct.unpack_from(f"{endian}I", blob, data_offset + entries_rel)
+    (tree_nodes_count,) = struct.unpack_from(f"{endian}I", blob, data_offset + tree_rel)
+    (bit_words_count,) = struct.unpack_from(f"{endian}I", blob, data_offset + bits_rel)
+
+    entries_start = data_offset + entries_rel + 4
+    tree_start = data_offset + tree_rel + 4
+    bits_start = data_offset + bits_rel + 4
+    bits_byte_len = bit_words_count * 4
+
+    if (
+        bits_start + bits_byte_len > len(blob)
+        or tree_start + tree_nodes_count * 4 > len(blob)
+        or entries_start + entry_count * 8 > len(blob)
+        or tree_nodes_count < 2
+    ):
+        return {}
+
+    tree_nodes = struct.unpack_from(f"{endian}{tree_nodes_count}i", blob, tree_start)
+    raw_pairs = struct.unpack_from(f"{endian}{entry_count * 2}I", blob, entries_start)
+    raw_bit_bytes = blob[bits_start : bits_start + bits_byte_len]
+    total_bits = bits_byte_len * 8
+    root_pair = (tree_nodes_count // 2) - 1
+
+    lut_chars, lut_next, lut_done = _build_v05_byte_lut(tree_nodes, root_pair)
+    _chr = chr
+    out: dict[int, str] = {}
+
+    for i in range(0, len(raw_pairs), 2):
+        str_id = int(raw_pairs[i])
+        bit_pos = int(raw_pairs[i + 1])
+        if bit_pos == 0xFFFFFFFF or bit_pos >= total_bits:
+            continue
+
+        chars: list[str] = []
+        cur_bit = bit_pos
+        node = root_pair
+        valid_end = False
+
+        # Дочитываем невыровненные начальные биты до границы байта
+        rem = (8 - (cur_bit & 7)) & 7
+        if rem:
+            b0 = raw_bit_bytes[cur_bit >> 3]
+            start_bit = cur_bit & 7
+            for b_off in range(start_bit, 8):
+                arr_pos = (node << 1) + ((b0 >> b_off) & 1)
+                if arr_pos >= tree_nodes_count:
+                    node = -1
+                    break
+                node = tree_nodes[arr_pos]
+                if node < 0:
+                    code_unit = ~node
+                    if code_unit == 0:
+                        valid_end = True
+                        break
+                    chars.append(_chr(code_unit & 0xFFFF))
+                    node = root_pair
+            cur_bit += rem
+
+        # Основной цикл по целым байтам через таблицу переходов
+        if not valid_end and node >= 0:
+            byte_idx = cur_bit >> 3
+            max_bytes = min(bits_byte_len, byte_idx + 2048)
+            while byte_idx < max_bytes:
+                idx = (node << 8) + raw_bit_bytes[byte_idx]
+                byte_idx += 1
+                chunk = lut_chars[idx]
+                if chunk:
+                    chars.append(chunk)
+                if lut_done[idx]:
+                    valid_end = True
+                    break
+                node = lut_next[idx]
+                if node < 0:
+                    break
+
+        if valid_end and chars:
+            text_val = "".join(chars).strip()
+            if text_val:
+                out[str_id] = text_val
+
+    return out
+
+
+def read_tlk_bytes(blob: bytes) -> dict[int, str]:
+    """Читает бинарный словарь локализации BioWare GFF V4.0 TLK V0.2 и V0.5 (.tlk)."""
+    if len(blob) < 28 or blob[:4] != b"GFF " or blob[12:16] != b"TLK ":
+        return {}
+    version = blob[4:8]
+    tlk_ver = blob[16:20]
+    endian = ">" if blob[8:12] == b"X360" else "<"
+    if version >= b"V4.1":
+        _struct_cnt, _str_cnt, _str_off, data_offset = struct.unpack_from(f"{endian}IIII", blob, 20)
+    else:
+        _struct_cnt, data_offset = struct.unpack_from(f"{endian}II", blob, 20)
+
+    if tlk_ver == b"V0.5":
+        return _read_tlk_v05_huffman(blob, endian, data_offset)
+
+    if data_offset + 4 > len(blob):
+        return {}
+    (list_rel,) = struct.unpack_from(f"{endian}I", blob, data_offset)
+    if list_rel == 0xFFFFFFFF or data_offset + list_rel + 4 > len(blob):
+        return {}
+
+    (entry_count,) = struct.unpack_from(f"{endian}I", blob, data_offset + list_rel)
+    cursor = data_offset + list_rel + 4
+    out: dict[int, str] = {}
+    for _ in range(entry_count):
+        if cursor + 8 > len(blob):
+            break
+        str_id, str_rel = struct.unpack_from(f"{endian}II", blob, cursor)
+        cursor += 8
+        if str_rel == 0xFFFFFFFF or data_offset + str_rel + 4 > len(blob):
+            continue
+        (char_len,) = struct.unpack_from(f"{endian}I", blob, data_offset + str_rel)
+        if char_len <= 0 or data_offset + str_rel + 4 + char_len * 2 > len(blob):
+            continue
+        raw_text = blob[data_offset + str_rel + 4 : data_offset + str_rel + 4 + char_len * 2]
+        text_val = raw_text.decode("utf-16-le", errors="replace").rstrip("\x00").strip()
+        if text_val:
+            out[int(str_id)] = text_val
+    return out
+
+
 @lru_cache(maxsize=1)
 def load_tlk_strings() -> dict[int, str]:
-    """Читает все .xml файлы формата <tlk> из папки data/ и кэширует словарь {id: text}."""
+    """Читает все .xml (<tlk>) и бинарные .tlk из data/ с дисковым кэшем."""
     base_dir = Path(__file__).resolve().parents[2]
     data_dir = base_dir / "data"
-    strings: dict[int, str] = {}
-
     if not data_dir.exists():
-        return strings
+        return {}
 
-    for xml_path in sorted(data_dir.rglob("*.xml")):
+    tlk_files = sorted(data_dir.rglob("*.tlk"))
+    xml_files = sorted(data_dir.rglob("*.xml"))
+    sig = tuple(
+        (str(p.relative_to(data_dir)), p.stat().st_size, p.stat().st_mtime_ns)
+        for p in (*tlk_files, *xml_files)
+    )
+
+    cache_path = data_dir / ".tlk_cache.pkl"
+    if cache_path.exists():
+        try:
+            cached = pickle.loads(cache_path.read_bytes())
+            if isinstance(cached, dict) and cached.get("sig") == sig:
+                return cached["strings"]
+        except Exception:
+            pass
+
+    strings: dict[int, str] = {}
+    for tlk_path in tlk_files:
+        try:
+            strings.update(read_tlk_bytes(tlk_path.read_bytes()))
+        except Exception:
+            continue
+
+    for xml_path in xml_files:
         try:
             tree = ET.parse(xml_path)
             root = tree.getroot()
@@ -33,6 +239,13 @@ def load_tlk_strings() -> dict[int, str]:
                     strings[int(raw_id)] = html.unescape(elem.text).strip()
         except Exception:
             continue
+
+    try:
+        cache_path.write_bytes(
+            pickle.dumps({"sig": sig, "strings": strings}, protocol=pickle.HIGHEST_PROTOCOL)
+        )
+    except Exception:
+        pass
 
     return strings
 

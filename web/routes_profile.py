@@ -20,6 +20,11 @@ from infrastructure.models import (
     UserAbilityModel,
     UserModel,
 )
+from services.item_catalog_service import (
+    UTI_SERVER_DIR,
+    _run_uti_sync_for_user,
+    resolve_uti_presentation,
+)
 
 profile_bp = Blueprint("profile_bp", __name__)
 
@@ -330,7 +335,100 @@ def api_import_das_character() -> Response | tuple[Response, int]:
             source_save=uploaded.filename,
         )
         session.add(main_char)
+
+        existing_count = (
+            session.query(EquipmentItemModel).filter_by(user_id=current_user.id).count()
+        )
+        if existing_count == 0 and UTI_SERVER_DIR.exists():
+            uti_files = sorted(
+                list(UTI_SERVER_DIR.rglob("*.uti")) + list(UTI_SERVER_DIR.rglob("*.xml"))
+            )
+            if uti_files:
+                max_mtime = max(p.stat().st_mtime for p in uti_files)
+                _run_uti_sync_for_user(
+                    session, current_user.id, uti_files, (len(uti_files), max_mtime)
+                )
+
+        all_user_items = list(
+            session.scalars(
+                select(EquipmentItemModel).where(EquipmentItemModel.user_id == current_user.id)
+            ).all()
+        )
+        items_by_key: dict[str, EquipmentItemModel] = {}
+        for row in all_user_items:
+            if row.item_tag:
+                items_by_key[row.item_tag.lower()] = row
+            raw_rf = row.raw_fields or {}
+            resref_rf = str(raw_rf.get("resref") or "").strip().lower()
+            if resref_rf:
+                items_by_key[resref_rf] = row
+
+        equipped_slots: dict[str, int] = {}
+        for idx_eq, raw_eq in enumerate(hero.get("equipped_raw") or []):
+            lookup_key = str(raw_eq.get("resref") or raw_eq.get("tag") or "").strip().lower()
+            base_item_row = items_by_key.get(lookup_key) if lookup_key else None
+
+            merged_raw: dict[str, Any] = (
+                dict(base_item_row.raw_fields or {}) if base_item_row else {}
+            )
+            for k, v in raw_eq.items():
+                if v not in (None, "", 0, [], {}):
+                    merged_raw[k] = v
+
+            resolved = resolve_uti_presentation(merged_raw)
+            slot_key = str(
+                raw_eq.get("slot_hint")
+                or (base_item_row.slot if base_item_row else None)
+                or resolved["slot"]
+                or "main_hand"
+            )
+
+            # Проверяем, совпадают ли параметры вещи в сейве с эталоном из БД
+            same_as_db = (
+                base_item_row is not None
+                and int(base_item_row.level_req or 1) == int(merged_raw.get("level") or 1)
+                and (base_item_row.raw_fields or {}).get("properties")
+                == merged_raw.get("properties")
+                and int((base_item_row.raw_fields or {}).get("material") or 0)
+                == int(merged_raw.get("material") or 0)
+            )
+
+            if base_item_row is not None and same_as_db:
+                item_row = base_item_row
+            else:
+                merged_raw["base_type_name"] = resolved["base_type_name"]
+                merged_raw["material_name"] = resolved["material_name"]
+                merged_raw["material_color"] = resolved["material_color"]
+                merged_raw["display_lines"] = resolved["display_lines"]
+
+                item_name = (
+                    (base_item_row.name if base_item_row else "")
+                    or lookup_key
+                    or str(resolved["base_type_name"])
+                )
+                item_row = EquipmentItemModel(
+                    user_id=current_user.id,
+                    item_tag=f"{lookup_key or 'save_item'}_save_{idx_eq}",
+                    name=item_name,
+                    slot=slot_key,
+                    item_type=resolved["base_type_name"],
+                    class_restriction="all",
+                    level_req=int(merged_raw.get("level") or hero["level"]),
+                    icon=resolved["icon"],
+                    description=(base_item_row.description if base_item_row else ""),
+                    stats=resolved["stat_bonuses"],
+                    raw_fields=merged_raw,
+                )
+                session.add(item_row)
+                session.flush()
+
+            if slot_key == "ring_1" and "ring_1" in equipped_slots:
+                slot_key = "ring_2"
+            equipped_slots[slot_key] = item_row.id
+
+        main_char.equipped_items = equipped_slots
         session.flush()
+
         created.append(main_char.to_dict())
 
         if include_companions:

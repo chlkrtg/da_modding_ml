@@ -28,6 +28,7 @@ from infrastructure.bioware.tlk import (
     build_tlk_bytes,
     format_da2_description,
     load_tlk_strings,
+    read_tlk_bytes,
     resolve_ability_passives,
 )
 from infrastructure.bioware.uti import parse_uti_item
@@ -58,4 +59,5 @@ __all__ = [
     "read_gff3_bytes",
     "read_gff4_bytes",
     "resolve_ability_passives",
+    "read_tlk_bytes",
 ]

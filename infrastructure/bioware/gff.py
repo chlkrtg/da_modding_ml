@@ -400,6 +400,8 @@ def read_gff3_bytes(blob: bytes) -> dict[str, Any]:
             if pos + 12 > len(blob):
                 return lbl, (0, "")
             tot_size, strref, str_cnt = struct.unpack_from("<III", blob, pos)
+            if strref == 0xFFFFFFFF:
+                strref = 0
             end_pos = min(len(blob), pos + 4 + tot_size)
             text_val = ""
             cur = pos + 12
@@ -426,6 +428,9 @@ def read_gff3_bytes(blob: bytes) -> dict[str, Any]:
                 return lbl, []
             s_indices = struct.unpack_from(f"<{lcnt}I", blob, pos + 4)
             return lbl, [_read_struct(si) for si in s_indices]
+        if ftype == 17:  # TLKString / StrRef напрямую в DA2 GFF V3.2
+            sref = 0 if data_or_off == 0xFFFFFFFF else int(data_or_off)
+            return lbl, (sref, "")
         return lbl, None
 
     def _read_struct(s_idx: int) -> dict[str, Any]:

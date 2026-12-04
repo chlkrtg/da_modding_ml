@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import struct
 from typing import Any
 
 from infrastructure.bioware.gff import (
@@ -11,6 +12,7 @@ from infrastructure.bioware.gff import (
     GFF_SAVEGAME_CREATURE_CLASS_ID,
     GFF_SAVEGAME_CREATURE_CLASS_RANK_LIST,
     GFF_SAVEGAME_CREATURE_STATS,
+    GFF_SAVEGAME_EQUIPMENT_ITEMS,
     GFF_SAVEGAME_META_NAME,
     GFF_SAVEGAME_MONEY,
     GFF_SAVEGAME_OBJECT_NAME,
@@ -23,6 +25,10 @@ from infrastructure.bioware.gff import (
     GFF_SAVEGAME_STATPROPERTY_CURRENT,
     GFF_SAVEGAME_STATPROPERTY_INDEX,
     GFF_SAVEGAME_STATPROPERTY_MODIFIER,
+    GFF_SCRIPTVARTABLE,
+    GFF_SCRIPTVARTABLE_NAME,
+    GFF_SCRIPTVARTABLE_VALUE,
+    GFF_TAG,
     GFF_TEMPLATERESREF,
     read_gff4_bytes,
 )
@@ -179,6 +185,66 @@ def parse_das_save(blob: bytes) -> dict[str, Any]:
         if isinstance(raw_ab, int) and raw_ab > 0:
             abilities.append(raw_ab)
 
+    _DAS_EQUIP_SLOT_BY_POS_X: dict[int, str] = {
+        0: "main_hand",
+        1: "off_hand",
+        4: "armor",
+        5: "helm",
+        6: "boots",
+        7: "gloves",
+        8: "belt",
+        9: "amulet",
+        10: "ring_1",
+        11: "ring_2",
+    }
+
+    equipped_raw: list[dict[str, Any]] = []
+    for eq_struct in player_char.get(GFF_SAVEGAME_EQUIPMENT_ITEMS) or []:
+        if not isinstance(eq_struct, dict):
+            continue
+
+        pos_vec = eq_struct.get(4)
+        slot_from_pos = ""
+        if isinstance(pos_vec, (list, tuple)) and len(pos_vec) >= 1:
+            slot_from_pos = _DAS_EQUIP_SLOT_BY_POS_X.get(int(round(float(pos_vec[0]))), "")
+
+        prop_ids = eq_struct.get(1013) or []
+        prop_powers_raw = eq_struct.get(1014) or []
+        eq_props: list[dict[str, Any]] = []
+        for idx_p, pid_raw in enumerate(prop_ids):
+            pid = int(pid_raw or 0)
+            if pid <= 0:
+                continue
+            pwr = 1.0
+            if idx_p < len(prop_powers_raw):
+                raw_bits = int(prop_powers_raw[idx_p] or 0)
+                if raw_bits != 0:
+                    pwr = float(struct.unpack("<f", struct.pack("<I", raw_bits & 0xFFFFFFFF))[0])
+            eq_props.append({"property_id": pid, "power": round(pwr, 4)})
+
+        var_table: dict[str, Any] = {}
+        for v in eq_struct.get(GFF_SCRIPTVARTABLE) or []:
+            if isinstance(v, dict):
+                vname = str(v.get(GFF_SCRIPTVARTABLE_NAME) or "").strip("\x00")
+                if vname:
+                    var_table[vname] = v.get(GFF_SCRIPTVARTABLE_VALUE)
+
+        tag_str = str(eq_struct.get(16222) or eq_struct.get(GFF_TAG) or "").strip("\x00")
+        resref_str = str(eq_struct.get(GFF_TEMPLATERESREF) or "").strip("\x00")
+
+        equipped_raw.append(
+            {
+                "tag": tag_str or resref_str,
+                "resref": resref_str,
+                "slot_hint": slot_from_pos,
+                "material": int(eq_struct.get(16230) or 0),
+                "level": int(eq_struct.get(16238) or level),
+                "cost": int(eq_struct.get(1001) or 0),
+                "properties": eq_props,
+                "var_table": var_table,
+            }
+        )
+
     companions: list[dict[str, Any]] = []
     for member in party_list.get(GFF_SAVEGAME_PARTYPOOLMEMBERS) or []:
         if not isinstance(member, dict):
@@ -210,6 +276,7 @@ def parse_das_save(blob: bytes) -> dict[str, Any]:
             "level": level,
             "experience": exp_val,
             "stats": hero_stats,
+            "equipped_raw": equipped_raw,
             "abilities": sorted(set(abilities)),
         },
         "money_copper": money_copper,

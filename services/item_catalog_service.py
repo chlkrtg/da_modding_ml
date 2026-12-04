@@ -36,13 +36,33 @@ def _get_existing_png_stems() -> dict[str, str]:
     return {p.stem.lower(): p.stem for p in STATIC_IMG_DIR.glob("*.png")}
 
 
+BASE_ID_TO_ICON_STEM: dict[int, str] = {
+    1000: "ico_1h_sword",
+    1001: "ico_2h_sword",
+    1100: "ico_dagger",
+    1101: "ico_longbow",
+    1102: "ico_crossbow",
+    1200: "ico_staff",
+    2000: "ico_armor_medium",
+    2100: "ico_helm_medium",
+    2200: "ico_gloves_medium",
+    2300: "ico_boots_med",
+    2400: "ico_shield",
+    2500: "ico_armor_medium",
+    3000: "ico_amulet",
+    3100: "ico_ring",
+    3200: "ico_belt",
+}
+
+
 def _resolve_existing_icon(
     raw_icon: str,
     slot: str = "main_hand",
     guicolor: int = 0,
     is_unique: bool = False,
+    base_item_id: int = 0,
 ) -> str:
-    """Подбирает иконку _0.._5 из web/static/img/ по guicolor материала или редкости."""
+    """Подбирает иконку _0.._5 из web/static/img/ по типу предмета, guicolor материала или редкости."""
     clean = (raw_icon.rsplit(".", 1)[0] if "." in raw_icon else raw_icon).strip()
     slot_stems = {
         "main_hand": "ico_1h_sword",
@@ -64,8 +84,10 @@ def _resolve_existing_icon(
     else:
         suffix = 5
 
+    default_stem = BASE_ID_TO_ICON_STEM.get(base_item_id) or slot_stems.get(slot, "ico_1h_sword")
+
     if not clean:
-        stem = slot_stems.get(slot, "ico_1h_sword")
+        stem = default_stem
     else:
         normalized = clean.replace("ico_chest_", "ico_armor_")
         stem = (
@@ -76,10 +98,15 @@ def _resolve_existing_icon(
 
     candidates = [
         f"{stem}_{suffix}",
-        f"{stem}_5",
+        f"{default_stem}_{suffix}",
         f"{stem}_2",
+        f"{default_stem}_2",
         f"{stem}_1",
+        f"{default_stem}_1",
+        f"{stem}_5",
+        f"{default_stem}_5",
         f"{stem}_0",
+        f"{default_stem}_0",
     ]
     existing_lower = _get_existing_png_stems()
     for cand in candidates:
@@ -90,8 +117,7 @@ def _resolve_existing_icon(
             if low_name.startswith(stem.lower()):
                 return real_stem
 
-    fallback_stem = slot_stems.get(slot, "ico_1h_sword")
-    return f"{fallback_stem}_{suffix}"
+    return f"{default_stem}_2"
 
 
 def _load_gda_table(stem: str) -> pd.DataFrame | None:
@@ -206,6 +232,36 @@ def resolve_uti_presentation(parsed: dict[str, Any]) -> dict[str, Any]:
     base_item_id = int(parsed.get("base_item") or 0)
     material_id = int(parsed.get("material") or 0)
     level = max(1, int(parsed.get("level") or 1))
+    slot_hint = str(parsed.get("slot_hint") or "").strip()
+
+    if base_item_id <= 0:
+        prop_ids_set = {int(p.get("property_id") or 0) for p in (parsed.get("properties") or [])}
+        if 5400 in prop_ids_set or 3002 in prop_ids_set:
+            base_item_id = 1200  # Посох
+        elif 5100 in prop_ids_set or 3000 in prop_ids_set:
+            base_item_id = 1001  # Двуручное оружие
+        elif 5200 in prop_ids_set or 3001 in prop_ids_set:
+            base_item_id = 1100  # Кинжал
+        elif 5300 in prop_ids_set or 3004 in prop_ids_set:
+            base_item_id = 1101  # Лук
+        elif 5000 in prop_ids_set:
+            base_item_id = 1000  # Одноручное оружие
+        elif 5600 in prop_ids_set or slot_hint == "amulet":
+            base_item_id = 3000  # Амулет
+        elif 5610 in prop_ids_set or slot_hint in ("ring_1", "ring_2"):
+            base_item_id = 3100  # Кольцо
+        elif 5620 in prop_ids_set or slot_hint == "belt":
+            base_item_id = 3200  # Пояс
+        elif slot_hint == "off_hand":
+            base_item_id = 2400  # Щит
+        elif slot_hint == "helm":
+            base_item_id = 2100  # Шлем
+        elif slot_hint == "gloves":
+            base_item_id = 2200  # Перчатки
+        elif slot_hint == "boots":
+            base_item_id = 2300  # Сапоги
+        elif any(p in prop_ids_set for p in (5500, 5501, 5502)) or slot_hint == "armor":
+            base_item_id = 2000  # Доспех
 
     base_info = base_map.get(base_item_id) or {}
     mat_info = mat_map.get(material_id) or {}
@@ -217,13 +273,22 @@ def resolve_uti_presentation(parsed: dict[str, Any]) -> dict[str, Any]:
         mat_info.get("label") or (f"Material #{material_id}" if material_id else "")
     )
     material_color = str(mat_info.get("color") or "#c94a38")
-    slot = str(base_info.get("slot") or "main_hand")
+    slot = slot_hint or str(base_info.get("slot") or "main_hand")
+    if slot == "ring_2":
+        slot = "ring_1"
+
     powerscale = float(base_info.get("powerscale") or 1.0)
 
     guicolor_int = int(mat_info.get("guicolor") or 0)
     is_unique = bool(int(parsed.get("unique") or 0))
     raw_icon = str(parsed.get("icon") or "").strip() or str(base_info.get("icon") or "")
-    icon = _resolve_existing_icon(raw_icon, slot=slot, guicolor=guicolor_int, is_unique=is_unique)
+    icon = _resolve_existing_icon(
+        raw_icon,
+        slot=slot,
+        guicolor=guicolor_int,
+        is_unique=is_unique,
+        base_item_id=base_item_id,
+    )
 
     stat_bonuses: dict[str, float] = {}
     display_lines: list[str] = []
@@ -297,6 +362,9 @@ def _run_uti_sync_for_user(
 
     from infrastructure.models import EquipmentItemModel
 
+    def _clean_str(val: Any, max_len: int = 250) -> str:
+        return str(val or "").replace("\x00", "").strip()[:max_len]
+
     existing_by_tag = {
         row.item_tag: row
         for row in session.scalars(
@@ -313,34 +381,45 @@ def _run_uti_sync_for_user(
         except Exception:
             continue
 
-        tag_val = str(parsed.get("tag") or parsed.get("resref") or fpath.stem).strip()
+        tag_val = _clean_str(parsed.get("tag") or parsed.get("resref") or fpath.stem, 120)
         if not tag_val:
             continue
 
         resolved = resolve_uti_presentation(parsed)
-        parsed["base_type_name"] = resolved["base_type_name"]
-        parsed["material_name"] = resolved["material_name"]
-        parsed["material_color"] = resolved["material_color"]
-        parsed["display_lines"] = resolved["display_lines"]
+        parsed["tag"] = _clean_str(parsed.get("tag"), 120)
+        parsed["resref"] = _clean_str(parsed.get("resref"), 120)
+        parsed["base_type_name"] = _clean_str(resolved["base_type_name"], 120)
+        parsed["material_name"] = _clean_str(resolved["material_name"], 120)
+        parsed["material_color"] = _clean_str(resolved["material_color"], 32)
+        parsed["display_lines"] = [_clean_str(x, 250) for x in resolved["display_lines"]]
+        parsed["name"] = _clean_str(parsed.get("name"), 250)
+        parsed["description"] = str(parsed.get("description") or "").replace("\x00", "").strip()
 
         name_strref = int(parsed.get("name_strref") or 0)
         desc_strref = int(parsed.get("desc_strref") or 0)
-        item_name = (
-            str(parsed.get("name") or "").strip()
-            or tlk.get(name_strref, "")
-            or tag_val
-            or str(resolved["base_type_name"])
+        item_name = _clean_str(
+            parsed["name"] or tlk.get(name_strref, "") or tag_val or parsed["base_type_name"],
+            250,
         )
-        item_desc = str(parsed.get("description") or "").strip() or tlk.get(desc_strref, "")
+        item_desc = (
+            str(parsed["description"] or tlk.get(desc_strref, "") or "").replace("\x00", "").strip()
+        )
+        item_slot = _clean_str(resolved["slot"], 32)
+        item_type = _clean_str(resolved["base_type_name"], 64)
+        item_icon = _clean_str(resolved["icon"], 120)
 
         existing_row = existing_by_tag.get(tag_val)
         if existing_row is not None:
-            if existing_row.icon != resolved["icon"] or existing_row.name != item_name:
+            if (
+                existing_row.icon != item_icon
+                or existing_row.name != item_name
+                or existing_row.description != item_desc
+            ):
                 existing_row.name = item_name
-                existing_row.slot = resolved["slot"]
-                existing_row.item_type = resolved["base_type_name"]
+                existing_row.slot = item_slot
+                existing_row.item_type = item_type
                 existing_row.level_req = int(parsed.get("level") or 1)
-                existing_row.icon = resolved["icon"]
+                existing_row.icon = item_icon
                 existing_row.description = item_desc
                 existing_row.stats = resolved["stat_bonuses"]
                 existing_row.raw_fields = parsed
@@ -351,11 +430,11 @@ def _run_uti_sync_for_user(
             user_id=user_id,
             item_tag=tag_val,
             name=item_name,
-            slot=resolved["slot"],
-            item_type=resolved["base_type_name"],
+            slot=item_slot,
+            item_type=item_type,
             class_restriction="all",
             level_req=int(parsed.get("level") or 1),
-            icon=resolved["icon"],
+            icon=item_icon,
             description=item_desc,
             stats=resolved["stat_bonuses"],
             raw_fields=parsed,

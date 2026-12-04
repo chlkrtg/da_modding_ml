@@ -29,17 +29,17 @@ document.addEventListener("DOMContentLoaded", () => {
         ring_2: "Кольцо 2"
     };
 
-    const SLOT_FALLBACK_ICONS = {
-        main_hand: "ico_1h_sword_2",
-        off_hand: "ico_shield_2",
-        armor: "ico_armor_medium_2",
-        helm: "ico_helm_medium_2",
-        gloves: "ico_gloves_medium_2",
-        boots: "ico_boots_med_2",
-        belt: "ico_belt_2",
-        amulet: "ico_amulet_2",
-        ring_1: "ico_ring_2",
-        ring_2: "ico_ring_2"
+        const SLOT_FALLBACK_ICONS = {
+        main_hand: "ico_1h_sword_5",
+        off_hand: "ico_shield_5",
+        armor: "ico_armor_medium_5",
+        helm: "ico_helm_medium_5",
+        gloves: "ico_gloves_medium_5",
+        boots: "ico_boots_med_5",
+        belt: "ico_belt_5",
+        amulet: "ico_amulet_5",
+        ring_1: "ico_ring_5",
+        ring_2: "ico_ring_5"
     };
 
     function iconUrl(rawIcon, slot = "main_hand") {
@@ -234,7 +234,6 @@ document.addEventListener("DOMContentLoaded", () => {
                     <div class="small text-da-muted">${SLOT_LABELS[it.slot] || it.slot} · ${it.item_tag || ""}</div>
                 </div>
                 <div class="da-stars">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</div>
-                <button type="button" class="da-nav-btn da-btn-danger da-inv-del-btn" data-del-id="${it.id}" title="Удалить">×</button>
             </div>`;
         }).join("");
 
@@ -247,7 +246,6 @@ document.addEventListener("DOMContentLoaded", () => {
             row.addEventListener("mousemove", moveItemTooltip);
             row.addEventListener("mouseleave", hideItemTooltip);
             row.addEventListener("click", (e) => {
-                if (e.target.closest("[data-del-id]")) return;
                 const hero = getActiveChar();
                 if (!hero) return;
                 hero.equipped_items = hero.equipped_items || {};
@@ -276,23 +274,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
                 renderDollAndStats();
                 renderInventoryList();
-            });
-        });
-
-        listEl.querySelectorAll("[data-del-id]").forEach((btn) => {
-            btn.addEventListener("click", async (e) => {
-                e.stopPropagation();
-                const delId = Number(btn.dataset.delId);
-                const resp = await fetch("/api/gear/items/" + delId, {
-                    method: "DELETE",
-                    headers: { "X-CSRFToken": CSRF_TOKEN }
-                });
-                if (resp.ok) {
-                    items = items.filter((x) => x.id !== delId);
-                    hideItemTooltip();
-                    renderDollAndStats();
-                    renderInventoryList();
-                }
             });
         });
     }
