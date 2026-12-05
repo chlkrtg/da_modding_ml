@@ -4,10 +4,7 @@
 {% block content %}
 <!-- Атмосферный приглушённый видеофон из загрузочных экранов DA2 -->
 <div class="da-video-bg-wrap" aria-hidden="true">
-    <video id="profileBgVideo" class="da-video-bg" autoplay loop muted playsinline
-           poster="{{ url_for('static', filename='img/startmenu_I11B.png') }}">
-        <source src="{{ url_for('static', filename='video/ls_cave.mp4') }}" type="video/mp4">
-    </video>
+    <video id="profileBgVideo" class="da-video-bg" autoplay loop muted playsinline preload="auto"></video>
     <div class="da-video-vignette"></div>
 </div>
 
@@ -23,10 +20,17 @@
         <div class="da-bg-switcher">
             <span class="small text-da-muted">Сцена фона:</span>
             <select id="bgSceneSelect" class="da-gothic-select da-bg-select">
-                <option value="ls_cave.mp4" selected>Пещера (ls_cave)</option>
-                <option value="ls_kirkwall.mp4">Киркволл</option>
                 <option value="ls_hightown.mp4">Верхний город</option>
+                <option value="ls_hanged_man.mp4">Висельник</option>
+                <option value="ls_wilderness.mp4" selected>Галлы</option>
+                <option value="ls_deep_roads.mp4">Глубинные тропы</option>
                 <option value="ls_gallows.mp4">Казематы</option>
+                <option value="ls_kirkwall.mp4">Киркволл</option>
+                <option value="ls_darktown.mp4">Клоака</option>
+                <option value="ls_mage_crisis.mp4" selected>Кризис</option>
+                <option value="ls_lowtown.mp4">Нижний город</option>
+                <option value="ls_cave.mp4" selected>Пещера</option>
+                <option value="ls_prologue.mp4" selected>Пролог</option>
                 <option value="none">Без видео</option>
             </select>
         </div>
@@ -79,27 +83,39 @@
                     <span class="small text-da-muted">▾</span>
                 </summary>
                 <div class="pt-2">
-                    <div class="da-stat-summary-grid">
-                        <div class="da-stat-pill"><strong>{{ summary.mods_count }}</strong><span>Модулей</span>
+                    <div class="da-stat-summary-grid" id="accountSummaryGrid">
+                        <div class="da-stat-pill" tabindex="0"
+                             data-tt-title="Модули пользователя"
+                             data-tt-lines='{{ summary.details["mods"] | tojson | safe }}'>
+                            <strong>{{ summary.mods_count }}</strong><span>Модулей</span>
                         </div>
-                        <div class="da-stat-pill"><strong>{{ summary.custom_abilities_count
-                            }}</strong><span>Способностей</span></div>
-                        <div class="da-stat-pill"><strong>{{ summary.characters_count
-                            }}</strong><span>Персонажей</span>
+                        <div class="da-stat-pill" tabindex="0"
+                             data-tt-title="Пользовательские способности"
+                             data-tt-lines='{{ summary.details["abilities"] | tojson | safe }}'>
+                            <strong>{{ summary.custom_abilities_count }}</strong><span>Способностей</span>
                         </div>
-                        <div class="da-stat-pill"><strong>{{ summary.items_count }}</strong><span>Предметов</span>
+                        <div class="da-stat-pill" tabindex="0"
+                             data-tt-title="Герои профиля"
+                             data-tt-lines='{{ summary.details["characters"] | tojson | safe }}'>
+                            <strong>{{ summary.characters_count }}</strong><span>Персонажей</span>
+                        </div>
+                        <div class="da-stat-pill" tabindex="0"
+                             data-tt-title="Каталог снаряжения"
+                             data-tt-lines='{{ summary.details["items"] | tojson | safe }}'>
+                            <strong>{{ summary.items_count }}</strong><span>Предметов</span>
                         </div>
                     </div>
-                    <form method="post" action="{{ url_for('change_password') }}" class="d-flex flex-column gap-2">
+                    <form id="changePasswordForm" method="post" action="{{ url_for('change_password') }}"
+                          class="d-flex flex-column gap-2">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="password" name="old_password" class="da-gothic-input"
-                               placeholder="Текущий пароль"
-                               required>
+                               placeholder="Текущий пароль" required>
                         <input type="password" name="new_password" class="da-gothic-input"
                                placeholder="Новый пароль (от 6 симв.)" required>
                         <input type="password" name="confirm_password" class="da-gothic-input"
                                placeholder="Повторите новый пароль" required>
                         <button type="submit" class="da-nav-btn w-100 mt-1">Сменить пароль</button>
+                        <div id="passwordChangeStatus" class="small mt-1"></div>
                     </form>
                 </div>
             </details>
@@ -124,7 +140,11 @@
 
                 <!-- Паспорт персонажа + кнопки действий справа -->
                 <div class="da-hero-passport mb-3">
-                    <div class="da-hero-emblem" id="heroClassEmblem">М</div>
+                    <div class="da-hero-emblem" id="heroClassEmblem"
+                         data-img-base="{{ url_for('static', filename='img/') }}">
+                        <img id="heroClassImg" src="{{ url_for('static', filename='img/ico_mage_class.png') }}"
+                             alt="Класс персонажа">
+                    </div>
                     <div class="da-passport-fields">
                         <div class="da-passport-field">
                             <label class="small text-da-muted">Имя</label>
@@ -146,23 +166,20 @@
                     <div class="da-passport-actions">
                         <a id="openInGearBtn" href="{{ url_for('gear_page') }}" class="da-nav-btn da-btn-compact">В
                             снаряжение</a>
+                        <button type="button" id="saveHeroBtn" class="da-nav-btn da-btn-gold da-btn-compact">Сохранить
+                        </button>
                         <button type="button" id="deleteHeroBtn" class="da-nav-btn da-btn-danger da-btn-compact">
                             Удалить
-                        </button>
-                        <button type="button" id="saveHeroBtn" class="da-nav-btn da-btn-gold da-btn-compact">Сохранить
                         </button>
                     </div>
                 </div>
 
-                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 pb-2"
-                     style="border-bottom:1px solid rgba(110,85,41,0.3);">
-                    <div class="da-hero-meta-bar">
-                        <div id="heroMetaInfo" class="small text-da-muted"></div>
-                        <label class="da-export-check-row small" style="cursor:pointer;">
-                            <input type="checkbox" id="includeEffectsToggle" checked>
-                            <span class="text-gold">С учётом эффектов и снаряжения</span>
-                        </label>
-                    </div>
+                <div class="da-hero-meta-bar">
+                    <div id="heroMetaInfo" class="small text-da-muted"></div>
+                    <label class="da-export-check-row small" style="cursor:pointer;">
+                        <input type="checkbox" id="includeEffectsToggle" checked>
+                        <span class="text-gold">С учётом эффектов и снаряжения</span>
+                    </label>
                 </div>
 
                 <!-- Вкладки категорий характеристик вместо длинного монолита -->
@@ -194,5 +211,6 @@
     </section>
 </div>
 
+<div id="profileStatTooltip" class="da-profile-tooltip" style="display:none;"></div>
 <script src="{{ url_for('static', filename='js/profile.js') }}"></script>
 {% endblock %}

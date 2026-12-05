@@ -275,6 +275,7 @@
     gap: 8px;
     height: 42px;
     padding: 0 12px;
+    font-size: 1.4rem;
     background: rgba(15, 11, 10, 0.88);
     border: 1px solid #59402b;
     box-sizing: border-box;
@@ -282,11 +283,19 @@
 
 .da-bg-select {
     width: auto;
-    min-width: 155px;
-    padding: 3px 8px;
-    font-size: 0.86rem;
-    background: transparent;
+    min-width: 170px;
+    padding: 4px 10px;
+    font-size: 0.9rem;
+    background-color: #140f0c;
+    color: #f5e6c4;
     border: none;
+    outline: none;
+    cursor: pointer;
+}
+
+.da-bg-select option {
+    background-color: #140f0c;
+    color: #f5e6c4;
 }
 
 .da-stat-summary-grid {
@@ -297,21 +306,61 @@
 }
 
 .da-stat-pill {
-    background: rgba(30, 21, 17, 0.85);
-    border: 1px solid #3a291d;
-    padding: 8px;
+    background: rgba(24, 17, 14, 0.88);
+    border: 1px solid #4a3524;
+    padding: 12px 10px;
     text-align: center;
+    cursor: help;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.da-profile-tooltip {
+    position: fixed;
+    z-index: 9999;
+    min-width: 260px;
+    max-width: 380px;
+    background: rgba(13, 10, 9, 0.97);
+    border: 1px solid #9c7838;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.94), inset 0 0 14px rgba(212, 175, 99, 0.15);
+    padding: 14px 18px;
+    pointer-events: none;
+    color: #e6dacd;
+    font-size: 1.02rem;
+    line-height: 1.45;
+}
+
+.da-profile-tooltip-title {
+    color: #f7d98c;
+    font-size: 1.1rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-bottom: 1px solid rgba(138, 106, 50, 0.45);
+    padding-bottom: 7px;
+    margin-bottom: 8px;
+}
+
+.da-profile-tooltip-line {
+    padding: 3px 0;
+    color: #dcd0c4;
+}
+
+.da-stat-pill:hover {
+    border-color: #d4af63;
+    background: rgba(54, 34, 21, 0.92);
 }
 
 .da-stat-pill strong {
     display: block;
-    color: #f2d58b;
-    font-size: 1.2rem;
+    color: #f7d98c;
+    font-size: 1.55rem;
+    line-height: 1.15;
+    margin-bottom: 4px;
 }
 
 .da-stat-pill span {
-    color: #a8998c;
-    font-size: 0.78rem;
+    color: #cbbba8;
+    font-size: 0.96rem;
+    letter-spacing: 0.03em;
 }
 
 .da-char-item {
@@ -341,6 +390,13 @@
     gap: 18px;
 }
 
+.da-hero-emblem img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 0 8px rgba(212, 70, 52, 0.55));
+}
+
 .da-hero-emblem {
     width: 116px;
     height: 116px;
@@ -365,7 +421,7 @@
 
 .da-passport-field {
     display: flex;
-    font-size:1.5rem;
+    font-size: 1.5rem;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
@@ -380,7 +436,7 @@
 .da-passport-field .da-gothic-select {
     flex: 1;
     height: 45px;
-    font-size:1.25rem;
+    font-size: 1.25rem;
 }
 
 .da-passport-actions {
@@ -645,5 +701,56 @@
     min-width: 156px !important;
     padding: 0 1.35rem !important;
     letter-spacing: 0.08em;
+}
+
+#heroEditorCard > .da-profile-title {
+    text-align: center;
+}
+
+#deleteHeroBtn {
+    margin-top: 6px;
+    border-color: rgba(155, 48, 42, 0.55);
+    color: #d4948e;
+}
+
+#deleteHeroBtn:hover,
+#deleteHeroBtn.is-confirming {
+    color: #ffdf8e;
+    filter: brightness(1.45) sepia(0.3) saturate(1.6) drop-shadow(0 0 10px rgba(128, 28, 24, 0.85));
+    transform: translateY(-1px);
+}
+
+/* Родная золотая стрелка abilities_IE1.png для выпадающих списков */
+.da-profile-topbar select.da-gothic-select,
+.da-profile-wrap select.da-gothic-select {
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: #140f0c;
+    color: #f5e6c4;
+    font-size: 1.15rem;
+    padding-right: 36px;
+    background-image: url("../img/abilities_IE1.png");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    background-size: 20px 20px;
+    cursor: pointer;
+}
+
+.da-profile-topbar select.da-gothic-select option,
+.da-profile-wrap select.da-gothic-select option {
+    background-color: #140f0c;
+    color: #f5e6c4;
+}
+
+/* Убираем системные белые стрелочки в числовых полях (27, 10, 33) и включаем тёмную схему контролов */
+.da-profile-wrap input[type="number"] {
+    color-scheme: dark;
+    -moz-appearance: textfield;
+}
+
+.da-profile-wrap input[type="number"]::-webkit-outer-spin-button,
+.da-profile-wrap input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
 }
 

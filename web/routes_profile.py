@@ -162,45 +162,78 @@ def profile_page() -> str:
         )
         chars_data = [c.to_dict() for c in chars]
 
+        mod_names = [
+            f"{m.title} ({m.uid})"
+            for m in session.scalars(
+                select(ModModuleModel).where(ModModuleModel.user_id == current_user.id)
+            ).all()
+        ]
+        custom_abs = session.scalars(
+            select(UserAbilityModel).where(
+                UserAbilityModel.user_id == current_user.id,
+                UserAbilityModel.is_custom.is_(True),
+            )
+        ).all()
+        ab_names = [f"{a.name or a.label} (ID {a.ability_id})" for a in custom_abs[:12]]
+        char_lines = [f"{c['name']} · {c['class_key']} (Ур. {c['level']})" for c in chars_data]
+
+        summary_data: dict[str, Any] = {
+            "mods_count": mods_count,
+            "custom_abilities_count": custom_abilities_count,
+            "characters_count": len(chars_data),
+            "items_count": items_count,
+            "details": {
+                "mods": mod_names if mod_names else ["Созданных модулей пока нет"],
+                "abilities": ab_names if ab_names else ["Пользовательских способностей пока нет"],
+                "characters": char_lines if char_lines else ["Персонажи ещё не созданы"],
+                "items": [
+                    f"Всего в каталоге: {items_count} шт.",
+                    "Синхронизировано из data/uti/ и .das",
+                ],
+            },
+        }
+
     return render_template(
         "profile.html",
         class_meta=CLASS_META,
         stat_groups=STAT_GROUPS,
         characters=chars_data,
-        summary={
-            "mods_count": mods_count,
-            "custom_abilities_count": custom_abilities_count,
-            "characters_count": len(chars_data),
-            "items_count": items_count,
-        },
+        summary=summary_data,
     )
 
 
 @profile_bp.route("/profile/password", methods=["POST"], endpoint="change_password")
 @login_required
-def change_password() -> WerkzeugResponse:
+def change_password() -> Response | WerkzeugResponse | tuple[Response, int]:
     """Смена пароля учётной записи пользователя."""
-    old_pass = str(request.form.get("old_password") or "")
-    new_pass = str(request.form.get("new_password") or "")
-    confirm_pass = str(request.form.get("confirm_password") or "")
+    wants_json = request.is_json or "application/json" in request.headers.get("Accept", "")
+    data = (request.get_json(silent=True) if request.is_json else request.form) or {}
+
+    old_pass = str(data.get("old_password") or "")
+    new_pass = str(data.get("new_password") or "")
+    confirm_pass = str(data.get("confirm_password") or "")
+
+    def _reply(
+        msg: str, ok: bool, status: int = 200
+    ) -> Response | WerkzeugResponse | tuple[Response, int]:
+        if wants_json:
+            return jsonify({"ok": ok, "message": msg}), status
+        flash(msg, "success" if ok else "danger")
+        return redirect(url_for("profile_page"))
 
     if len(new_pass) < 6:
-        flash("Новый пароль должен содержать не менее 6 символов.", "danger")
-        return redirect(url_for("profile_page"))
+        return _reply("Новый пароль должен содержать не менее 6 символов.", False, 400)
     if new_pass != confirm_pass:
-        flash("Новые пароли не совпадают.", "danger")
-        return redirect(url_for("profile_page"))
+        return _reply("Новые пароли не совпадают.", False, 400)
 
     with SessionLocal() as session:
         user_row = session.get(UserModel, current_user.id)
         if user_row is None or not check_password_hash(user_row.hashed_password, old_pass):
-            flash("Неверный текущий пароль.", "danger")
-            return redirect(url_for("profile_page"))
+            return _reply("Неверный текущий пароль.", False, 400)
         user_row.hashed_password = generate_password_hash(new_pass)
         session.commit()
 
-    flash("Пароль успешно обновлён.", "success")
-    return redirect(url_for("profile_page"))
+    return _reply("Пароль успешно обновлён.", True, 200)
 
 
 @profile_bp.route("/api/profile/characters", methods=["POST"], endpoint="api_create_character")

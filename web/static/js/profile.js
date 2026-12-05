@@ -8,6 +8,71 @@ document.addEventListener("DOMContentLoaded", () => {
     const CLASS_LABELS = {warrior: "Воин", mage: "Маг", rogue: "Разбойник"};
     let activeCharId = characters.length ? characters[0].id : null;
 
+    // Смена пароля с мгновенным уведомлением внутри карточки аккаунта
+    const pwdForm = document.getElementById("changePasswordForm");
+    const pwdStatus = document.getElementById("passwordChangeStatus");
+    if (pwdForm && pwdStatus) {
+        pwdForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            pwdStatus.innerHTML = '<span class="text-da-muted">Обновление пароля...</span>';
+            const fd = new FormData(pwdForm);
+            const payload = {
+                old_password: fd.get("old_password") || "",
+                new_password: fd.get("new_password") || "",
+                confirm_password: fd.get("confirm_password") || "",
+            };
+            try {
+                const resp = await fetch("/profile/password", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                        "X-CSRFToken": CSRF_TOKEN,
+                    },
+                    body: JSON.stringify(payload),
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.ok) {
+                    pwdStatus.innerHTML = `<span class="text-danger">✕ ${data.message || "Ошибка смены пароля"}</span>`;
+                    return;
+                }
+                pwdStatus.innerHTML = `<span class="text-gold">◆ ${data.message}</span>`;
+                pwdForm.reset();
+            } catch (_) {
+                pwdStatus.innerHTML = '<span class="text-danger">✕ Ошибка соединения с сервером</span>';
+            }
+        });
+    }
+
+
+    // Тултипы при наведении на плитки сводки аккаунта
+    const statTooltip = document.getElementById("profileStatTooltip");
+    if (statTooltip) {
+        document.querySelectorAll("#accountSummaryGrid .da-stat-pill").forEach((pill) => {
+            pill.addEventListener("mouseenter", (e) => {
+                const title = pill.dataset.ttTitle || "";
+                let lines = [];
+                try {
+                    lines = JSON.parse(pill.dataset.ttLines || "[]");
+                } catch (_) {
+                }
+                statTooltip.innerHTML =
+                    `<div class="da-profile-tooltip-title">◆ ${title}</div>` +
+                    lines.map((l) => `<div class="da-profile-tooltip-line">• ${l}</div>`).join("");
+                statTooltip.style.display = "block";
+                statTooltip.style.left = Math.min(window.innerWidth - 335, e.clientX + 14) + "px";
+                statTooltip.style.top = Math.min(window.innerHeight - 180, e.clientY + 12) + "px";
+            });
+            pill.addEventListener("mousemove", (e) => {
+                statTooltip.style.left = Math.min(window.innerWidth - 335, e.clientX + 14) + "px";
+                statTooltip.style.top = Math.min(window.innerHeight - 180, e.clientY + 12) + "px";
+            });
+            pill.addEventListener("mouseleave", () => {
+                statTooltip.style.display = "none";
+            });
+        });
+    }
+
     // 1. Вкладки категорий характеристик
     document.querySelectorAll("#profileStatTabs .da-stat-tab").forEach((tabBtn) => {
         tabBtn.addEventListener("click", () => {
@@ -34,30 +99,54 @@ document.addEventListener("DOMContentLoaded", () => {
     const bgVideo = document.getElementById("profileBgVideo");
     const videoBase = stage.dataset.videoBase || "/static/video/";
 
-    function applyBgScene(sceneVal) {
+    let bgSwitchTimer = null;
+
+    function applyBgScene(sceneVal, isInitial = false) {
         if (!bgVideo) return;
+        if (bgSwitchTimer) {
+            clearTimeout(bgSwitchTimer);
+            bgSwitchTimer = null;
+        }
         if (!sceneVal || sceneVal === "none") {
-            bgVideo.pause();
             bgVideo.style.opacity = "0";
+            bgSwitchTimer = setTimeout(() => {
+                bgVideo.pause();
+            }, isInitial ? 0 : 460);
             return;
         }
-        bgVideo.style.opacity = "0.62";
         const targetSrc = videoBase + sceneVal;
-        if (!bgVideo.currentSrc.endsWith(sceneVal)) {
+        if (bgVideo.currentSrc && bgVideo.currentSrc.endsWith(sceneVal)) {
+            bgVideo.style.opacity = "0.62";
+            bgVideo.play().catch(() => {
+            });
+            return;
+        }
+
+        const startLoad = () => {
+            bgVideo.onloadeddata = () => {
+                bgVideo.play().catch(() => {
+                });
+                bgVideo.style.opacity = "0.62";
+            };
             bgVideo.src = targetSrc;
             bgVideo.load();
+        };
+
+        bgVideo.style.opacity = "0";
+        if (isInitial) {
+            startLoad();
+        } else {
+            bgSwitchTimer = setTimeout(startLoad, 420);
         }
-        bgVideo.play().catch(() => {
-        });
     }
 
     if (bgSelect && bgVideo) {
         const savedScene = localStorage.getItem("da2_profile_bg_scene") || "ls_cave.mp4";
         bgSelect.value = savedScene;
-        applyBgScene(savedScene);
+        applyBgScene(savedScene, true);
         bgSelect.addEventListener("change", () => {
             localStorage.setItem("da2_profile_bg_scene", bgSelect.value);
-            applyBgScene(bgSelect.value);
+            applyBgScene(bgSelect.value, false);
         });
     }
 
@@ -94,8 +183,15 @@ document.addEventListener("DOMContentLoaded", () => {
         const ch = characters.find((c) => c.id === activeCharId);
         if (!ch) return;
         const emblemEl = document.getElementById("heroClassEmblem");
-        if (emblemEl) {
-            emblemEl.textContent = {warrior: "В", mage: "М", rogue: "Р"}[ch.class_key] || "Г";
+        const classImg = document.getElementById("heroClassImg");
+        if (emblemEl && classImg) {
+            const imgBase = emblemEl.dataset.imgBase || "/static/img/";
+            const classIcons = {
+                warrior: "ico_warrior_class.png",
+                mage: "ico_mage_class.png",
+                rogue: "ico_rogue_class.png",
+            };
+            classImg.src = imgBase + (classIcons[ch.class_key] || "ico_mage_class.png");
         }
         document.getElementById("heroEditorEmpty").style.display = "none";
         document.getElementById("heroEditorCard").style.display = "";
@@ -141,6 +237,23 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    const classSelect = document.getElementById("heroClassSelect");
+    if (classSelect) {
+        classSelect.addEventListener("change", () => {
+            const emblemEl = document.getElementById("heroClassEmblem");
+            const classImg = document.getElementById("heroClassImg");
+            if (emblemEl && classImg) {
+                const imgBase = emblemEl.dataset.imgBase || "/static/img/";
+                const classIcons = {
+                    warrior: "ico_warrior_class.png",
+                    mage: "ico_mage_class.png",
+                    rogue: "ico_rogue_class.png",
+                };
+                classImg.src = imgBase + (classIcons[classSelect.value] || "ico_mage_class.png");
+            }
+        });
+    }
+
     document.getElementById("newHeroBtn").addEventListener("click", createHero);
     document.getElementById("emptyCreateHeroBtn").addEventListener("click", createHero);
 
@@ -178,8 +291,23 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    document.getElementById("deleteHeroBtn").addEventListener("click", async () => {
+    let deleteConfirmTimer = null;
+    const deleteHeroBtn = document.getElementById("deleteHeroBtn");
+    deleteHeroBtn.addEventListener("click", async () => {
         if (!activeCharId) return;
+        if (!deleteHeroBtn.classList.contains("is-confirming")) {
+            deleteHeroBtn.classList.add("is-confirming");
+            deleteHeroBtn.textContent = "Подтвердите";
+            deleteConfirmTimer = setTimeout(() => {
+                deleteHeroBtn.classList.remove("is-confirming");
+                deleteHeroBtn.textContent = "Удалить";
+            }, 3000);
+            return;
+        }
+        clearTimeout(deleteConfirmTimer);
+        deleteHeroBtn.classList.remove("is-confirming");
+        deleteHeroBtn.textContent = "Удалить";
+
         const resp = await fetch("/api/profile/characters/" + activeCharId, {
             method: "DELETE",
             headers: {"X-CSRFToken": CSRF_TOKEN}

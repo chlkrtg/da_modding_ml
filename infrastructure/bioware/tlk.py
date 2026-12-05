@@ -7,6 +7,7 @@ import pickle
 import re
 import struct
 import xml.etree.ElementTree as ET
+from contextlib import suppress
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -213,12 +214,12 @@ def load_tlk_strings() -> dict[int, str]:
 
     cache_path = data_dir / ".tlk_cache.pkl"
     if cache_path.exists():
-        try:
+        with suppress(Exception):
             cached = pickle.loads(cache_path.read_bytes())
             if isinstance(cached, dict) and cached.get("sig") == sig:
-                return cached["strings"]
-        except Exception:
-            pass
+                cached_strings = cached.get("strings")
+                if isinstance(cached_strings, dict):
+                    return cached_strings
 
     strings: dict[int, str] = {}
     for tlk_path in tlk_files:
@@ -240,12 +241,10 @@ def load_tlk_strings() -> dict[int, str]:
         except Exception:
             continue
 
-    try:
+    with suppress(Exception):
         cache_path.write_bytes(
             pickle.dumps({"sig": sig, "strings": strings}, protocol=pickle.HIGHEST_PROTOCOL)
         )
-    except Exception:
-        pass
 
     return strings
 
