@@ -2,135 +2,196 @@
 {% block title %}Профиль и Герои — Dragon Age II Modding Suite{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center pt-3 pb-1 px-4" style="max-width:1380px;margin:0 auto;">
-    <div class="d-flex align-items-center gap-2">
+<!-- Атмосферный приглушённый видеофон из загрузочных экранов DA2 -->
+<div class="da-video-bg-wrap" aria-hidden="true">
+    <video id="profileBgVideo" class="da-video-bg" autoplay loop muted playsinline
+           poster="{{ url_for('static', filename='img/startmenu_I11B.png') }}">
+        <source src="{{ url_for('static', filename='video/ls_cave.mp4') }}" type="video/mp4">
+    </video>
+    <div class="da-video-vignette"></div>
+</div>
+
+<!-- Верхняя шапка: заголовок слева, навигация строго справа -->
+<header class="da-profile-topbar">
+    <div class="da-profile-brand">
         <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt=""
-             style="height:54px;filter:brightness(0) invert(0.88) sepia(0.3);">
-        <span class="da-title mb-0"
-              style="font-size:1.45rem;color:#f7d98c;letter-spacing:0.14em;">Профиль и Герои</span>
+             class="da-profile-crest">
+        <span class="da-title mb-0 da-profile-heading">Профиль и Герои</span>
     </div>
-    <div class="d-flex gap-2">
+    <nav class="da-profile-nav">
+        <!-- Переключатель сцены видеофона -->
+        <div class="da-bg-switcher">
+            <span class="small text-da-muted">Сцена фона:</span>
+            <select id="bgSceneSelect" class="da-gothic-select da-bg-select">
+                <option value="ls_cave.mp4" selected>Пещера (ls_cave)</option>
+                <option value="ls_kirkwall.mp4">Киркволл</option>
+                <option value="ls_hightown.mp4">Верхний город</option>
+                <option value="ls_gallows.mp4">Казематы</option>
+                <option value="none">Без видео</option>
+            </select>
+        </div>
+        <a href="{{ url_for('gear_page') }}" class="da-nav-btn">Снаряжение</a>
         <a href="{{ url_for('tree_page') }}" class="da-nav-btn">Древо способностей</a>
         <a href="{{ url_for('index') }}" class="da-nav-btn">В меню</a>
-    </div>
-</div>
-<div class="da-profile-wrap" id="profileStage" data-characters='{{ characters | tojson | safe }}' data-csrf="{{ csrf_token() }}">
-    <!-- Левая колонка: Аккаунт, Импорт .das, Список героев -->
-    <div>
-        <div class="da-profile-card">
-            <div class="da-profile-title">Учётная запись</div>
-            <div class="mb-2"><span class="text-da-muted">Игрок:</span> <strong class="text-gold">{{
-                current_user.username }}</strong></div>
-            <div class="da-stat-summary-grid">
-                <div class="da-stat-pill"><strong>{{ summary.mods_count }}</strong><span>Модулей</span></div>
-                <div class="da-stat-pill"><strong>{{ summary.custom_abilities_count }}</strong><span>Способностей</span>
+    </nav>
+</header>
+
+<div class="da-profile-wrap" id="profileStage"
+     data-characters='{{ characters | tojson | safe }}'
+     data-csrf="{{ csrf_token() }}"
+     data-video-base="{{ url_for('static', filename='video/') }}">
+
+    <!-- Левая колонка: Герои, Импорт .das, Сворачиваемый аккаунт -->
+    <aside class="da-profile-sidebar">
+        <div class="da-sidebar-inner">
+            <div class="da-profile-card">
+                <div class="da-profile-title d-flex justify-content-between align-items-center">
+                    <span>◆ Мои герои</span>
+                    <button type="button" id="newHeroBtn" class="da-nav-btn da-btn-compact">+ Создать</button>
                 </div>
-                <div class="da-stat-pill"><strong>{{ summary.characters_count }}</strong><span>Персонажей</span></div>
-                <div class="da-stat-pill"><strong>{{ summary.items_count }}</strong><span>Предметов</span></div>
+                <div id="heroListContainer"></div>
             </div>
-            <form method="post" action="{{ url_for('change_password') }}" class="d-flex flex-column gap-2">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="password" name="old_password" class="da-gothic-input" placeholder="Текущий пароль"
-                       required>
-                <input type="password" name="new_password" class="da-gothic-input"
-                       placeholder="Новый пароль (от 6 симв.)" required>
-                <input type="password" name="confirm_password" class="da-gothic-input"
-                       placeholder="Повторите новый пароль" required>
-                <button type="submit" class="da-nav-btn w-100 mt-1">Сменить пароль</button>
-            </form>
-        </div>
 
-        <div class="da-profile-card">
-            <div class="da-profile-title">Импорт сохранения (.das)</div>
-            <p class="small text-da-muted mb-2">
-                Загрузите файл сохранения Dragon Age II (<code>.das</code>) — система извлечёт Хоука, все 59
-                характеристик (включая резисты) и изученные умения.
-            </p>
-            <form id="dasImportForm" class="d-flex flex-column gap-2">
-                <input type="file" id="dasFileInput" accept=".das" class="da-gothic-input" required>
-                <label class="da-export-check-row small">
-                    <input type="checkbox" id="dasIncludeCompanions">
-                    <span>Импортировать также спутников отряда</span>
-                </label>
-                <button type="submit" class="da-nav-btn da-btn-gold w-100">Загрузить сохранение</button>
-            </form>
-            <div id="dasImportStatus" class="small mt-2"></div>
-        </div>
+            <div class="da-profile-card">
+                <div class="da-profile-title">◆ Импорт сохранения (.das)</div>
+                <p class="small text-da-muted mb-3">
+                    Загрузите файл сохранения Dragon Age II (<code>.das</code>) — система извлечёт Хоука,
+                    все характеристики, экипировку и изученные умения.
+                </p>
+                <form id="dasImportForm" class="d-flex flex-column gap-2">
+                    <label class="da-file-picker" for="dasFileInput">
+                        <span class="da-file-picker-btn">Выбрать .das</span>
+                        <span id="dasFileNameLabel" class="da-file-picker-name">Файл не выбран</span>
+                        <input type="file" id="dasFileInput" accept=".das" required hidden>
+                    </label>
+                    <label class="da-export-check-row small mt-1">
+                        <input type="checkbox" id="dasIncludeCompanions">
+                        <span>Импортировать также спутников отряда</span>
+                    </label>
+                    <button type="submit" class="da-nav-btn da-btn-gold w-100 mt-1">Загрузить сохранение</button>
+                </form>
+                <div id="dasImportStatus" class="small mt-2"></div>
+            </div>
 
-        <div class="da-profile-card">
-            <div class="da-profile-title d-flex justify-content-between align-items-center">
-                <span>Мои герои</span>
-                <button type="button" id="newHeroBtn" class="da-nav-btn py-0 px-2" style="font-size:0.78rem;">+
-                    Создать
+            <details class="da-profile-card da-account-details">
+                <summary class="da-profile-title da-account-summary">
+                    <span>◆ Учётная запись · <strong class="text-gold">{{ current_user.username }}</strong></span>
+                    <span class="small text-da-muted">▾</span>
+                </summary>
+                <div class="pt-2">
+                    <div class="da-stat-summary-grid">
+                        <div class="da-stat-pill"><strong>{{ summary.mods_count }}</strong><span>Модулей</span>
+                        </div>
+                        <div class="da-stat-pill"><strong>{{ summary.custom_abilities_count
+                            }}</strong><span>Способностей</span></div>
+                        <div class="da-stat-pill"><strong>{{ summary.characters_count
+                            }}</strong><span>Персонажей</span>
+                        </div>
+                        <div class="da-stat-pill"><strong>{{ summary.items_count }}</strong><span>Предметов</span>
+                        </div>
+                    </div>
+                    <form method="post" action="{{ url_for('change_password') }}" class="d-flex flex-column gap-2">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="password" name="old_password" class="da-gothic-input"
+                               placeholder="Текущий пароль"
+                               required>
+                        <input type="password" name="new_password" class="da-gothic-input"
+                               placeholder="Новый пароль (от 6 симв.)" required>
+                        <input type="password" name="confirm_password" class="da-gothic-input"
+                               placeholder="Повторите новый пароль" required>
+                        <button type="submit" class="da-nav-btn w-100 mt-1">Сменить пароль</button>
+                    </form>
+                </div>
+            </details>
+        </div>
+    </aside>
+
+    <!-- Правая колонка: Карточка героя со вкладками параметров -->
+    <section class="da-profile-main">
+        <div class="da-main-inner">
+            <div id="heroEditorEmpty" class="da-profile-card text-center py-5">
+                <div class="text-gold mb-2" style="font-size:1.15rem;">Нет выбранного персонажа</div>
+                <div class="text-da-muted small mb-3">Создайте героя вручную или импортируйте сохранение .das слева.
+                </div>
+                <button type="button" id="emptyCreateHeroBtn" class="da-nav-btn da-btn-gold">+ Создать первого героя
                 </button>
             </div>
-            <div id="heroListContainer"></div>
-        </div>
-    </div>
-    <!-- Правая колонка: Карточка и 59 характеристик выбранного героя -->
-    <div>
-        <div id="heroEditorEmpty" class="da-profile-card text-center py-5">
-            <div class="text-gold mb-2" style="font-size:1.1rem;">Нет выбранного персонажа</div>
-            <div class="text-da-muted small mb-3">Создайте героя вручную или импортируйте сохранение .das слева.</div>
-            <button type="button" id="emptyCreateHeroBtn" class="da-nav-btn da-btn-gold">+ Создать первого героя
-            </button>
-        </div>
 
-        <div id="heroEditorCard" class="da-profile-card" style="display:none;">
-            <div class="da-profile-title d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span id="heroCardHeader">Параметры персонажа</span>
-                <div class="d-flex gap-2">
-                    <a id="openInGearBtn" href="{{ url_for('index') }}" class="da-nav-btn py-1 px-2"
-                       style="font-size:0.82rem;">Открыть в снаряжении</a>
-                    <button type="button" id="deleteHeroBtn" class="da-nav-btn da-btn-danger py-1 px-2"
-                            style="font-size:0.82rem;">Удалить
-                    </button>
-                    <button type="button" id="saveHeroBtn" class="da-nav-btn da-btn-gold py-1 px-3"
-                            style="font-size:0.82rem;">Сохранить изменения
-                    </button>
+            <div id="heroEditorCard" class="da-profile-card" style="display:none;">
+                <div class="da-profile-title">
+                    <span id="heroCardHeader">◆ Параметры персонажа</span>
                 </div>
-            </div>
 
-            <div class="row g-2 mb-3">
-                <div class="col-md-5">
-                    <label class="small text-da-muted">Имя персонажа</label>
-                    <input type="text" id="heroNameInput" class="da-gothic-input w-100">
+                <!-- Паспорт персонажа + кнопки действий справа -->
+                <div class="da-hero-passport mb-3">
+                    <div class="da-hero-emblem" id="heroClassEmblem">М</div>
+                    <div class="da-passport-fields">
+                        <div class="da-passport-field">
+                            <label class="small text-da-muted">Имя</label>
+                            <input type="text" id="heroNameInput" class="da-gothic-input w-100">
+                        </div>
+                        <div class="da-passport-field">
+                            <label class="small text-da-muted">Класс</label>
+                            <select id="heroClassSelect" class="da-gothic-select w-100">
+                                {% for ckey, cmeta in class_meta.items() %}
+                                <option value="{{ ckey }}">{{ cmeta.title }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="da-passport-field">
+                            <label class="small text-da-muted">Уровень</label>
+                            <input type="number" id="heroLevelInput" min="1" max="50" class="da-gothic-input w-100">
+                        </div>
+                    </div>
+                    <div class="da-passport-actions">
+                        <a id="openInGearBtn" href="{{ url_for('gear_page') }}" class="da-nav-btn da-btn-compact">В
+                            снаряжение</a>
+                        <button type="button" id="deleteHeroBtn" class="da-nav-btn da-btn-danger da-btn-compact">
+                            Удалить
+                        </button>
+                        <button type="button" id="saveHeroBtn" class="da-nav-btn da-btn-gold da-btn-compact">Сохранить
+                        </button>
+                    </div>
                 </div>
-                <div class="col-md-4">
-                    <label class="small text-da-muted">Класс</label>
-                    <select id="heroClassSelect" class="da-gothic-select w-100">
-                        {% for ckey, cmeta in class_meta.items() %}
-                        <option value="{{ ckey }}">{{ cmeta.title }}</option>
+
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 pb-2"
+                     style="border-bottom:1px solid rgba(110,85,41,0.3);">
+                    <div class="da-hero-meta-bar">
+                        <div id="heroMetaInfo" class="small text-da-muted"></div>
+                        <label class="da-export-check-row small" style="cursor:pointer;">
+                            <input type="checkbox" id="includeEffectsToggle" checked>
+                            <span class="text-gold">С учётом эффектов и снаряжения</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Вкладки категорий характеристик вместо длинного монолита -->
+                <div class="da-stat-tabs" id="profileStatTabs" role="tablist">
+                    {% for group_title, fields in stat_groups %}
+                    <button type="button"
+                            class="da-stat-tab{% if loop.first %} active{% endif %}"
+                            data-tab-idx="{{ loop.index0 }}">
+                        ◆ {{ group_title }}
+                    </button>
+                    {% endfor %}
+                </div>
+
+                {% for group_title, fields in stat_groups %}
+                <div class="da-stat-tab-pane{% if loop.first %} active{% endif %}" data-pane-idx="{{ loop.index0 }}">
+                    <div class="da-stats-grid">
+                        {% for stat_key, stat_label in fields %}
+                        <div class="da-stat-field">
+                            <label for="stat_{{ stat_key }}">{{ stat_label }}</label>
+                            <input type="number" step="any" id="stat_{{ stat_key }}" data-stat-key="{{ stat_key }}"
+                                   class="da-gothic-input">
+                        </div>
                         {% endfor %}
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label class="small text-da-muted">Уровень</label>
-                    <input type="number" id="heroLevelInput" min="1" max="50" class="da-gothic-input w-100">
-                </div>
-            </div>
-
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                <div id="heroMetaInfo" class="small text-da-muted"></div>
-                <label class="da-export-check-row small" style="cursor:pointer;">
-                    <input type="checkbox" id="includeEffectsToggle" checked>
-                    <span class="text-gold">С учётом эффектов и снаряжения</span>
-                </label>
-            </div>
-            {% for group_title, fields in stat_groups %}
-            <div class="da-editor-section-title mt-3">{{ group_title }}</div>
-            <div class="da-stats-grid mb-2">
-                {% for stat_key, stat_label in fields %}
-                <div class="da-stat-field">
-                    <label for="stat_{{ stat_key }}">{{ stat_label }}</label>
-                    <input type="number" step="any" id="stat_{{ stat_key }}" data-stat-key="{{ stat_key }}"
-                           class="da-gothic-input">
+                    </div>
                 </div>
                 {% endfor %}
             </div>
-            {% endfor %}
         </div>
-    </div>
+    </section>
 </div>
 
 <script src="{{ url_for('static', filename='js/profile.js') }}"></script>

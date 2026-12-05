@@ -1,37 +1,292 @@
 /* Стили страницы Профиля и Героев (/profile) */
 
-.da-profile-wrap {
-    max-width: 1380px;
-    margin: 0 auto;
-    padding: 20px 24px 48px;
-    display: grid;
-    grid-template-columns: 340px 1fr;
-    gap: 22px;
+/* Приглушённый видеофон из загрузочных экранов DA2 */
+.da-video-bg-wrap {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    background: #090707;
 }
 
-@media (max-width: 980px) {
+.da-video-bg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.62;
+    filter: brightness(0.95) contrast(1.18) saturate(1.05);
+    transition: opacity 0.45s ease;
+}
+
+.da-video-vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 45%, rgba(12, 9, 8, 0.12) 0%, rgba(7, 5, 5, 0.72) 88%),
+    linear-gradient(180deg, rgba(10, 7, 7, 0.68) 0%, rgba(10, 7, 7, 0.08) 28%, rgba(8, 6, 6, 0.74) 100%);
+}
+
+/* Верхняя шапка с выравниванием навигации строго вправо */
+.da-profile-topbar {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 1780px;
+    margin: 0 auto;
+    padding: 18px 28px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.da-profile-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.da-profile-crest {
+    height: 52px;
+    filter: brightness(0) invert(0.88) sepia(0.32);
+}
+
+.da-profile-heading {
+    font-size: 1.45rem;
+    color: #f7d98c;
+    letter-spacing: 0.14em;
+}
+
+.da-profile-nav {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-left: auto;
+    flex-wrap: wrap;
+}
+
+.da-btn-compact {
+    min-width: 132px !important;
+    height: 38px !important;
+    padding: 0 1.15rem !important;
+    font-size: 0.86rem !important;
+}
+
+/* Основная двухколоночная сетка */
+.da-profile-wrap {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 1780px;
+    margin: 0 auto;
+    padding: 12px 28px 36px;
+    display: grid;
+    grid-template-columns: 620px 1fr;
+    gap: 28px;
+    align-items: stretch;
+}
+
+@media (max-width: 1060px) {
     .da-profile-wrap {
         grid-template-columns: 1fr;
     }
 }
 
+/* Левая панель: контент строго внутри тёмного поля LoginInfoSharing_I82 */
+.da-profile-sidebar {
+    height: 900px;
+    background: url("../img/LoginInfoSharing_I82.png") no-repeat left center / 100% 100%;
+    filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.95));
+    padding: 198px 28px 185px 196px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.da-profile-sidebar::-webkit-scrollbar {
+    width: 5px;
+}
+
+.da-sidebar-inner {
+    height: 100%;
+    overflow-y: auto;
+    padding-right: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.da-sidebar-inner::-webkit-scrollbar {
+    width: 5px;
+}
+
+.da-sidebar-inner::-webkit-scrollbar-thumb {
+    background: rgba(212, 175, 99, 0.45);
+    border-radius: 3px;
+}
+
+.da-profile-sidebar::-webkit-scrollbar-thumb {
+    background: rgba(212, 175, 99, 0.45);
+    border-radius: 3px;
+}
+
+/* Правая панель: контент внутри тёмного поля PurchaseConfirm_I58 */
+.da-profile-main {
+    height: 900px;
+    background: url("../img/PurchaseConfirm_I58.png") no-repeat center center / 100% 100%;
+    filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.95));
+    padding: 75px 115px 120px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.da-main-inner {
+    height: 100%;
+    overflow-y: auto;
+    padding-right: 8px;
+    display: flex;
+    flex-direction: column;
+}
+
+.da-main-inner::-webkit-scrollbar {
+    width: 5px;
+}
+
+.da-main-inner::-webkit-scrollbar-thumb {
+    background: rgba(212, 175, 99, 0.45);
+    border-radius: 3px;
+}
+
+.da-profile-main::-webkit-scrollbar {
+    width: 5px;
+}
+
+.da-profile-main::-webkit-scrollbar-thumb {
+    background: rgba(212, 175, 99, 0.45);
+    border-radius: 3px;
+}
+
+/* Внутренние секции внутри двух цельных текстурных панелей — без дублирования рамок */
 .da-profile-card {
-    background: rgba(15, 11, 10, 0.92);
-    border: 1px solid #4a3525;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.75);
-    padding: 18px 20px;
-    margin-bottom: 18px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    padding: 0;
+    margin-bottom: 6px;
+}
+
+.da-profile-sidebar .da-profile-card + .da-profile-card {
+    border-top: 1px solid rgba(110, 85, 41, 0.35);
+    padding-top: 12px;
+}
+
+#heroEditorEmpty {
+    margin: auto;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+#heroEditorCard {
+    width: 100%;
 }
 
 .da-profile-title {
     color: #e6c67c;
-    font-family: "Cinzel", "Myriad Pro", serif;
-    font-size: 1.05rem;
-    letter-spacing: 0.06em;
-    border-bottom: 1px solid #3c2a1e;
+    font-size: 1.5rem;
+    letter-spacing: 0.08em;
+    border-bottom: 1px solid rgba(110, 85, 41, 0.45);
     padding-bottom: 8px;
     margin-bottom: 14px;
     text-transform: uppercase;
+}
+
+/* Сворачиваемая карточка аккаунта */
+.da-account-summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0;
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.da-account-summary::-webkit-details-marker {
+    display: none;
+}
+
+.da-account-details[open] .da-account-summary {
+    border-bottom: 1px solid rgba(110, 85, 41, 0.45);
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+}
+
+/* Кастомный выбор файла .das */
+.da-file-picker {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(10, 8, 6, 0.94);
+    border: 1px solid rgba(150, 118, 58, 0.55);
+    padding: 5px 10px;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: border-color 0.2s ease;
+}
+
+.da-file-picker:hover {
+    border-color: var(--da-gold-bright);
+}
+
+.da-file-picker-btn {
+    background: rgba(65, 46, 24, 0.9);
+    border: 1px solid rgba(212, 175, 99, 0.5);
+    color: #f5e6c4;
+    padding: 3px 10px;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+}
+
+.da-file-picker-name {
+    color: #a8998c;
+    font-size: 0.85rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.da-bg-switcher {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 12px;
+    background: rgba(15, 11, 10, 0.88);
+    border: 1px solid #59402b;
+    box-sizing: border-box;
+}
+
+.da-bg-select {
+    width: auto;
+    min-width: 155px;
+    padding: 3px 8px;
+    font-size: 0.86rem;
+    background: transparent;
+    border: none;
 }
 
 .da-stat-summary-grid {
@@ -44,14 +299,14 @@
 .da-stat-pill {
     background: rgba(30, 21, 17, 0.85);
     border: 1px solid #3a291d;
-    padding: 10px;
+    padding: 8px;
     text-align: center;
 }
 
 .da-stat-pill strong {
     display: block;
     color: #f2d58b;
-    font-size: 1.25rem;
+    font-size: 1.2rem;
 }
 
 .da-stat-pill span {
@@ -74,33 +329,321 @@
 .da-char-item:hover,
 .da-char-item.active {
     border-color: #d4af37;
-    background: rgba(54, 34, 22, 0.9);
+    background: rgba(58, 35, 22, 0.92);
+    box-shadow: inset 0 0 12px rgba(212, 175, 99, 0.15);
+}
+
+/* Паспорт героя с эмблемой класса */
+.da-hero-passport {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.da-hero-emblem {
+    width: 116px;
+    height: 116px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #8c6a32;
+    background: radial-gradient(circle, rgba(110, 42, 24, 0.55) 0%, rgba(16, 12, 10, 0.95) 85%);
+    color: #f7d98c;
+    font-size: 2.6rem;
+    font-weight: 700;
+    box-shadow: 0 0 16px rgba(0, 0, 0, 0.8);
+}
+
+.da-passport-fields {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.da-passport-field {
+    display: flex;
+    font-size:1.5rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.da-passport-field label {
+    min-width: 130px;
+    margin: 0;
+}
+
+.da-passport-field .da-gothic-input,
+.da-passport-field .da-gothic-select {
+    flex: 1;
+    height: 45px;
+    font-size:1.25rem;
+}
+
+.da-passport-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+    align-self: center;
+}
+
+.da-passport-actions .da-btn-compact {
+    width: 175px !important;
+    min-width: 175px !important;
+    height: 50px !important;
+    padding: 0 1rem !important;
+    font-size: 1.25rem !important;
+}
+
+/* Вкладки категорий характеристик */
+.da-stat-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 22px;
+    border-bottom: 1px solid rgba(110, 85, 41, 0.45);
+    padding-bottom: 16px;
+}
+
+.da-stat-tab {
+    background: rgba(22, 16, 13, 0.88);
+    border: 1px solid #463222;
+    color: #b8a898;
+    padding: 12px 16px;
+    font-size: 0.96rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.da-stat-tab:hover {
+    color: #f2cf85;
+    border-color: #8c6a32;
+}
+
+.da-stat-tab.active {
+    color: #f7d98c;
+    border-color: #d4af63;
+    background: linear-gradient(180deg, rgba(84, 52, 26, 0.8) 0%, rgba(34, 22, 15, 0.96) 100%);
+    box-shadow: 0 0 12px rgba(212, 175, 99, 0.25);
+}
+
+.da-stat-tab-pane {
+    display: none;
+}
+
+.da-stat-tab-pane.active {
+    display: block;
+    animation: daInkAppear 0.2s ease both;
 }
 
 .da-stats-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
 }
 
 .da-stat-field {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 8px;
-    background: rgba(22, 16, 13, 0.85);
-    border: 1px solid #36261b;
-    padding: 6px 10px;
+    gap: 12px;
+    min-height: 64px;
+    background: rgba(14, 11, 10, 0.82);
+    border: 1px solid rgba(138, 106, 50, 0.38);
+    border-radius: 3px;
+    padding: 12px 18px;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.da-stat-field:hover {
+    border-color: rgba(212, 175, 99, 0.72);
+    background: rgba(28, 20, 15, 0.9);
 }
 
 .da-stat-field label {
-    color: #d6c8bc;
-    font-size: 0.82rem;
+    color: #e6dacd;
+    font-size: 1.05rem;
+    letter-spacing: 0.02em;
     margin: 0;
 }
 
 .da-stat-field input {
-    width: 82px;
+    width: 112px;
+    height: 40px;
     text-align: right;
-    padding: 3px 6px;
+    padding: 6px 12px;
+    font-size: 1.18rem;
+    font-weight: 600;
+    color: #f7d98c;
 }
+
+.da-hero-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: nowrap;
+}
+
+.da-hero-card-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.da-hero-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.da-hero-card-actions .da-btn-compact {
+    min-width: 146px !important;
+    height: 44px !important;
+    padding: 0 1.25rem !important;
+    font-size: 1.25rem !important;
+}
+
+.da-hero-meta-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 18px;
+    margin-bottom: 18px;
+    padding: 10px 14px;
+    background: rgba(12, 10, 9, 0.72);
+    border-top: 1px solid rgba(110, 85, 41, 0.45);
+    border-bottom: 1px solid rgba(110, 85, 41, 0.45);
+    border-radius: 2px;
+}
+
+/* Укрупнённая типографика и элементы левой колонки */
+.da-sidebar-inner .da-profile-title {
+    font-size: 1.4rem;
+    letter-spacing: 0.08em;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+}
+
+.da-sidebar-inner .small,
+.da-sidebar-inner p.small {
+    font-size: 1.1rem !important;
+    line-height: 1.25;
+}
+
+.da-char-item {
+    padding: 13px 15px;
+    font-size: 1.05rem;
+}
+
+.da-char-item strong {
+    font-size: 1.12rem;
+}
+
+.da-file-picker {
+    padding: 8px 12px;
+}
+
+.da-file-picker-btn {
+    padding: 5px 12px;
+    font-size: 0.9rem;
+}
+
+.da-file-picker-name {
+    font-size: 0.95rem;
+}
+
+/* Кастомный готический чекбокс (вместо стандартного белого квадрата) */
+.da-profile-wrap input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+    background: rgba(12, 9, 8, 0.95);
+    border: 1px solid #8c6a32;
+    border-radius: 2px;
+    display: inline-grid;
+    place-content: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    margin: 0;
+}
+
+.da-profile-wrap input[type="checkbox"]:hover {
+    border-color: #d4af63;
+    box-shadow: 0 0 8px rgba(212, 175, 99, 0.25);
+}
+
+.da-profile-wrap input[type="checkbox"]::before {
+    content: "◆";
+    font-size: 0.72rem;
+    color: #f7d98c;
+    transform: scale(0);
+    transition: transform 0.14s ease-in-out;
+    line-height: 1;
+}
+
+.da-profile-wrap input[type="checkbox"]:checked {
+    background: radial-gradient(circle, rgba(110, 42, 24, 0.75) 0%, rgba(28, 18, 13, 0.98) 90%);
+    border-color: #e6c67c;
+}
+
+.da-profile-wrap input[type="checkbox"]:checked::before {
+    transform: scale(1);
+}
+
+.da-export-check-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    user-select: none;
+}
+
+/* Укрупнённая кнопка "+ Создать" в блоке "Мои герои" */
+#newHeroBtn {
+    min-width: 156px !important;
+    height: 44px !important;
+    padding: 0 1.35rem !important;
+    font-size: 1.15rem !important;
+    letter-spacing: 0.08em;
+}
+
+/* Просторные отступы в форме импорта .das */
+#dasImportForm {
+    display: flex;
+    flex-direction: column;
+    gap: 14px !important;
+    margin-top: 6px;
+}
+
+#dasImportForm .da-file-picker {
+    padding: 10px 14px;
+    min-height: 48px;
+}
+
+#dasImportForm .da-export-check-row {
+    margin-top: 2px !important;
+    padding: 4px 0;
+}
+
+#dasImportForm button[type="submit"] {
+    margin-top: 6px !important;
+    height: 46px;
+    font-size: 1.25rem;
+    min-width: 156px !important;
+    padding: 0 1.35rem !important;
+    letter-spacing: 0.08em;
+}
+

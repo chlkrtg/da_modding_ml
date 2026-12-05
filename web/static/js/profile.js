@@ -5,8 +5,61 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const CSRF_TOKEN = stage.dataset.csrf || "";
     let characters = JSON.parse(stage.dataset.characters || "[]");
-    const CLASS_LABELS = { warrior: "Воин", mage: "Маг", rogue: "Разбойник" };
+    const CLASS_LABELS = {warrior: "Воин", mage: "Маг", rogue: "Разбойник"};
     let activeCharId = characters.length ? characters[0].id : null;
+
+    // 1. Вкладки категорий характеристик
+    document.querySelectorAll("#profileStatTabs .da-stat-tab").forEach((tabBtn) => {
+        tabBtn.addEventListener("click", () => {
+            const idx = tabBtn.dataset.tabIdx;
+            document.querySelectorAll("#profileStatTabs .da-stat-tab").forEach((b) => b.classList.remove("active"));
+            document.querySelectorAll(".da-stat-tab-pane").forEach((p) => p.classList.remove("active"));
+            tabBtn.classList.add("active");
+            const pane = document.querySelector(`.da-stat-tab-pane[data-pane-idx="${idx}"]`);
+            if (pane) pane.classList.add("active");
+        });
+    });
+
+    // 2. Отображение имени выбранного .das файла
+    const dasInput = document.getElementById("dasFileInput");
+    const dasLabel = document.getElementById("dasFileNameLabel");
+    if (dasInput && dasLabel) {
+        dasInput.addEventListener("change", () => {
+            dasLabel.textContent = dasInput.files.length ? dasInput.files[0].name : "Файл не выбран";
+        });
+    }
+
+    // 3. Переключатель сцены видеофона с сохранением в localStorage
+    const bgSelect = document.getElementById("bgSceneSelect");
+    const bgVideo = document.getElementById("profileBgVideo");
+    const videoBase = stage.dataset.videoBase || "/static/video/";
+
+    function applyBgScene(sceneVal) {
+        if (!bgVideo) return;
+        if (!sceneVal || sceneVal === "none") {
+            bgVideo.pause();
+            bgVideo.style.opacity = "0";
+            return;
+        }
+        bgVideo.style.opacity = "0.62";
+        const targetSrc = videoBase + sceneVal;
+        if (!bgVideo.currentSrc.endsWith(sceneVal)) {
+            bgVideo.src = targetSrc;
+            bgVideo.load();
+        }
+        bgVideo.play().catch(() => {
+        });
+    }
+
+    if (bgSelect && bgVideo) {
+        const savedScene = localStorage.getItem("da2_profile_bg_scene") || "ls_cave.mp4";
+        bgSelect.value = savedScene;
+        applyBgScene(savedScene);
+        bgSelect.addEventListener("change", () => {
+            localStorage.setItem("da2_profile_bg_scene", bgSelect.value);
+            applyBgScene(bgSelect.value);
+        });
+    }
 
     function renderHeroList() {
         const box = document.getElementById("heroListContainer");
@@ -40,6 +93,10 @@ document.addEventListener("DOMContentLoaded", () => {
     function loadHeroIntoEditor() {
         const ch = characters.find((c) => c.id === activeCharId);
         if (!ch) return;
+        const emblemEl = document.getElementById("heroClassEmblem");
+        if (emblemEl) {
+            emblemEl.textContent = {warrior: "В", mage: "М", rogue: "Р"}[ch.class_key] || "Г";
+        }
         document.getElementById("heroEditorEmpty").style.display = "none";
         document.getElementById("heroEditorCard").style.display = "";
 
@@ -72,8 +129,8 @@ document.addEventListener("DOMContentLoaded", () => {
     async function createHero() {
         const resp = await fetch("/api/profile/characters", {
             method: "POST",
-            headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF_TOKEN },
-            body: JSON.stringify({ name: "Новый Хоук", class_key: "mage", level: 1 })
+            headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF_TOKEN},
+            body: JSON.stringify({name: "Новый Хоук", class_key: "mage", level: 1})
         });
         const data = await resp.json();
         if (resp.ok && data.character) {
@@ -100,7 +157,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         const resp = await fetch("/api/profile/characters/" + activeCharId, {
             method: "PUT",
-            headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF_TOKEN },
+            headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF_TOKEN},
             body: JSON.stringify({
                 name: document.getElementById("heroNameInput").value,
                 class_key: document.getElementById("heroClassSelect").value,
@@ -114,8 +171,10 @@ document.addEventListener("DOMContentLoaded", () => {
             if (idx >= 0) characters[idx] = data.character;
             renderHeroList();
             const btn = document.getElementById("saveHeroBtn");
-            btn.textContent = "Сохранено ✓";
-            setTimeout(() => { btn.textContent = "Сохранить изменения"; }, 1400);
+            btn.textContent = "Сохранено";
+            setTimeout(() => {
+                btn.textContent = "Сохранить";
+            }, 1400);
         }
     });
 
@@ -123,7 +182,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!activeCharId) return;
         const resp = await fetch("/api/profile/characters/" + activeCharId, {
             method: "DELETE",
-            headers: { "X-CSRFToken": CSRF_TOKEN }
+            headers: {"X-CSRFToken": CSRF_TOKEN}
         });
         if (resp.ok) {
             characters = characters.filter((c) => c.id !== activeCharId);
@@ -145,7 +204,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const resp = await fetch("/api/profile/characters/import-das", {
             method: "POST",
-            headers: { "X-CSRFToken": CSRF_TOKEN },
+            headers: {"X-CSRFToken": CSRF_TOKEN},
             body: fd
         });
         const data = await resp.json();
