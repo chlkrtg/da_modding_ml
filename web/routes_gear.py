@@ -70,6 +70,18 @@ GEAR_STAT_FIELDS: tuple[tuple[str, str], ...] = (
     ("Damage_Spirit_Bonus_Factor", "Урон от магии духа (%)"),
 )
 
+stat_labels = dict(GEAR_STAT_FIELDS)
+stat_labels.update({
+    "Primary_Attribute": "Основная характеристика",
+    "Health_Regeneration": "Восстановление здоровья",
+    "Mana_Regeneration": "Восстановление маны / выносливости",
+    "Threat_Modifier": "Уровень угрозы (%)",
+    "Money_Drop_Bonus": "Находимое золото (%)",
+    "XP_Bonus": "Получаемый опыт (%)",
+    "Defense_Scaled": "Защита",
+    "Attack_Scaled": "Атака",
+    "Armor": "Броня",
+})
 
 def _build_passive_bonuses_for_user(
     session: Any, user_id: int, module_uid: str
@@ -167,6 +179,7 @@ def gear_page() -> str:
         items=items_data,
         passive_bonuses=passive_bonuses,
         selected_char_id=selected_char_id,
+        stat_labels=stat_labels,
     )
 
 

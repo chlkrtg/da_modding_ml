@@ -5,10 +5,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const CSRF_TOKEN = stageEl.dataset.csrf || "";
     let characters = JSON.parse(stageEl.dataset.characters || "[]");
-    let items = JSON.parse(stageEl.dataset.items || "[]");
+    const items = JSON.parse(stageEl.dataset.items || "[]");
     let activeSlotFilter = null;
     const PASSIVE_BONUSES = JSON.parse(stageEl.dataset.passives || "{}");
     const STAT_FIELDS = JSON.parse(stageEl.dataset.statFields || "[]");
+    const STAT_LABELS = JSON.parse(stageEl.dataset.statLabels || "{}");
     const preselectedChar = Number(stageEl.dataset.selectedChar || 0);
 
     let activeCharId = (preselectedChar && characters.some((c) => c.id === preselectedChar))
@@ -29,7 +30,20 @@ document.addEventListener("DOMContentLoaded", () => {
         ring_2: "Кольцо 2"
     };
 
-        const SLOT_FALLBACK_ICONS = {
+    const SLOT_EMPTY_TEXTURES = {
+        main_hand: "dxt1_Slot_Weapon.png.png",
+        off_hand: "dxt1_Slot_Weapon.png.png",
+        helm: "dxt1_Slot_Helm.png.png",
+        armor: "dxt1_Slot_Armor.png.png",
+        gloves: "dxt1_Slot_Glove.png.png",
+        boots: "dxt1_Slot_Boot.png.png",
+        belt: "dxt1_Slot_Belt.png.png",
+        amulet: "dxt1_Slot_Amulett.png.png",
+        ring_1: "dxt1_Slot_Ring.png.png",
+        ring_2: "dxt1_Slot_Ring.png.png"
+    };
+
+    const SLOT_FALLBACK_ICONS = {
         main_hand: "ico_1h_sword_5",
         off_hand: "ico_shield_5",
         armor: "ico_armor_medium_5",
@@ -41,6 +55,91 @@ document.addEventListener("DOMContentLoaded", () => {
         ring_1: "ico_ring_5",
         ring_2: "ico_ring_5"
     };
+
+    const CLASS_CRESTS = {
+        warrior: "ico_warrior_class.png",
+        mage: "ico_mage_class.png",
+        rogue: "ico_rogue_class.png"
+    };
+
+    const CLASS_LABELS = {
+        warrior: "Воин",
+        mage: "Маг",
+        rogue: "Разбойник"
+    };
+
+    const CALC_STAT_GROUPS = {
+        primary: new Set([
+            "Strength", "Dexterity", "Magic", "Cunning", "Willpower", "Constitution"
+        ]),
+        combat: new Set([
+            "Health", "Mana", "Attack_Absolute", "Defense_Absolute", "Armor_Scaled",
+            "Critical_Hit_Chance_Bonus", "Damage_Critical_Bonus_Factor",
+            "Animation_Speed_Modifier", "Damage_Physical_Bonus_Factor", "Damage_Ability_Bonus_Factor"
+        ]),
+        resist: new Set([
+            "Damage_Resistance", "Magic_Resistance", "Fire_Resistance_Scaled",
+            "Cold_Resistance_Scaled", "Electricity_Resistance_Scaled",
+            "Nature_Resistance_Scaled", "Spirit_Resistance_Scaled"
+        ]),
+        elemental: new Set([
+            "Damage_Fire_Bonus_Factor", "Damage_Cold_Bonus_Factor",
+            "Damage_Electricity_Bonus_Factor", "Damage_Nature_Bonus_Factor",
+            "Damage_Spirit_Bonus_Factor"
+        ])
+    };
+    let activeCalcTab = "primary";
+
+    // Видеофон в едином стиле с Профилем
+    const bgSelect = document.getElementById("gearBgSceneSelect");
+    const bgVideo = document.getElementById("gearBgVideo");
+    const videoBase = stageEl.dataset.videoBase || "/static/video/";
+    let bgTimer = null;
+
+    function applyBgScene(sceneVal, isInitial = false) {
+        if (!bgVideo) return;
+        if (bgTimer) {
+            clearTimeout(bgTimer);
+            bgTimer = null;
+        }
+        if (!sceneVal || sceneVal === "none") {
+            bgVideo.style.opacity = "0";
+            bgTimer = setTimeout(() => bgVideo.pause(), isInitial ? 0 : 460);
+            return;
+        }
+        const targetSrc = videoBase + sceneVal;
+        if (bgVideo.currentSrc && bgVideo.currentSrc.endsWith(sceneVal)) {
+            bgVideo.style.opacity = "0.62";
+            bgVideo.play().catch(() => {
+            });
+            return;
+        }
+        const startLoad = () => {
+            bgVideo.onloadeddata = () => {
+                bgVideo.play().catch(() => {
+                });
+                bgVideo.style.opacity = "0.62";
+            };
+            bgVideo.src = targetSrc;
+            bgVideo.load();
+        };
+        bgVideo.style.opacity = "0";
+        if (isInitial) {
+            startLoad();
+        } else {
+            bgTimer = setTimeout(startLoad, 420);
+        }
+    }
+
+    if (bgSelect && bgVideo) {
+        const savedScene = localStorage.getItem("da2_profile_bg_scene") || "ls_cave.mp4";
+        bgSelect.value = savedScene;
+        applyBgScene(savedScene, true);
+        bgSelect.addEventListener("change", () => {
+            localStorage.setItem("da2_profile_bg_scene", bgSelect.value);
+            applyBgScene(bgSelect.value, false);
+        });
+    }
 
     function iconUrl(rawIcon, slot = "main_hand") {
         let clean = String(rawIcon || "").replace(/\.(dds|png)$/i, "").trim();
@@ -60,6 +159,28 @@ document.addEventListener("DOMContentLoaded", () => {
         return "accessory";
     }
 
+    function isTwoHandedItem(item) {
+        if (!item || item.slot !== "main_hand") return false;
+        const icon = String(item.icon || "").toLowerCase();
+        if (
+            icon.startsWith("ico_2h_") ||
+            icon.startsWith("ico_staff") ||
+            icon.startsWith("ico_bow") ||
+            icon.startsWith("ico_crossbow")
+        ) {
+            return true;
+        }
+        const raw = item.raw_fields || {};
+        const haystack = [
+            item.item_type,
+            raw.base_type_name,
+            item.name,
+            item.item_tag
+        ].join(" ").toLowerCase();
+        return /посох|двуруч|молот|лук|арбалет|staff|two-hand|2h|greatsword|great_sword|maul|greataxe|bow|crossbow/.test(haystack);
+    }
+
+
     function getActiveChar() {
         return characters.find((c) => c.id === activeCharId) || null;
     }
@@ -75,6 +196,143 @@ document.addEventListener("DOMContentLoaded", () => {
         ).join("");
     }
 
+    function formatStatBonusLine(statKey, val) {
+        const label = STAT_LABELS[statKey] || statKey;
+        const num = Math.round(Number(val || 0) * 100) / 100;
+        const sign = num > 0 ? "+" : "";
+        if (label.includes("(%)")) {
+            const cleanLabel = label.replace(" (%)", "");
+            return `${sign}${num}% ${cleanLabel}`;
+        }
+        return `${sign}${num} ${label}`;
+    }
+
+        function getResolvedItemForHero(item, ch) {
+        if (!item) return null;
+        const raw = item.raw_fields || {};
+        const heroLevel = Number((ch && ch.level) || raw.item_level || 1);
+
+        let displayLevel = Number(raw.item_level || raw.level || 1);
+        let dynStats = Object.assign({}, item.stats || {});
+        let dynLines = Array.isArray(raw.display_lines) ? [...raw.display_lines] : [];
+
+        if (raw.is_scalable && Array.isArray(raw.scalable_props) && raw.scalable_props.length) {
+            const lvl = Math.max(1, heroLevel);
+            const powerscale = Number(raw.powerscale || 1.0);
+            const baseSpeed = Number(raw.base_speed || 1.0);
+            const baseItemId = Number(raw.base_item_id || 0);
+            const isUnique = Boolean(raw.is_unique);
+            const slot = item.slot || "main_hand";
+
+            displayLevel = lvl;
+            dynStats = {};
+            dynLines = [];
+
+            if (slot === "main_hand" && [1000, 1001, 1100, 1101, 1102, 1200].includes(baseItemId)) {
+                const dmgVal = Math.max(1, Math.round((8.0 + (lvl - 1) * 1.13) * powerscale));
+                const atkRate = baseSpeed > 0.2 ? baseSpeed : 1.25;
+                const dpsVal = Math.max(1, Math.round(dmgVal * atkRate));
+                const elemLabel = baseItemId === 1200 ? "дух" : "физический";
+                dynLines.push(`${dmgVal} урона (${elemLabel}) (${dpsVal} в сек.)`);
+            }
+
+            if (["armor", "helm", "gloves", "boots", "off_hand"].includes(slot) && [2000, 2100, 2200, 2300, 2400].includes(baseItemId)) {
+                const iconLow = String(item.icon || "").toLowerCase();
+                const typeMult = iconLow.includes("heavy") ? 2.1 : (iconLow.includes("medium") ? 1.5 : 1.28);
+                const armorVal = Math.max(1, Math.round((32.0 + (lvl - 1) * 5.2) * powerscale * typeMult));
+                dynStats.Armor_Scaled = armorVal;
+                dynLines.push(`${armorVal} ед. брони`);
+            }
+
+            raw.scalable_props.forEach((sp) => {
+                const f0 = Number(sp.float0 || 0);
+                const f1 = Number(sp.float1 || 0);
+                const pwr = Number(sp.power || 1.0);
+                const tpl = String(sp.tlk_template || "").trim();
+                const skey = String(sp.stat_key || "");
+
+                if (sp.is_req && tpl) {
+                    const reqScale = (isUnique || powerscale > 1.05) ? 1.1 : 1.0;
+                    const lowTpl = tpl.toLowerCase();
+                    let reqVal = 10;
+                    if (["armor", "helm", "gloves", "boots"].includes(slot)) {
+                        if (/телослож|воли|constitution|willpower/.test(lowTpl)) {
+                            reqVal = Math.round((10.0 + 0.25 * lvl) * reqScale);
+                        } else {
+                            reqVal = Math.round((10.0 + 0.75 * lvl) * reqScale);
+                        }
+                    } else {
+                        reqVal = Math.round((10.0 + lvl) * reqScale * 1.1);
+                    }
+                    dynLines.push(
+                        tpl.replace(/<powervalue\/>|<Value>|#Value#|%d|%s/gi, String(reqVal))
+                    );
+                    return;
+                }
+
+                let rawVal = 0;
+                if (Number(sp.int0) === -1000) {
+                    rawVal = f1 ? Math.round(f1 * pwr) : pwr;
+                } else if (Number(sp.scaling)) {
+                    rawVal = f1 + lvl * f0 * powerscale * pwr;
+                } else {
+                    rawVal = f1;
+                }
+                const val = Math.round(rawVal * 100) / 100;
+
+                if (skey === "ALL_ATTRIBUTES") {
+                    ["Strength", "Dexterity", "Magic", "Cunning", "Willpower", "Constitution"].forEach((attr) => {
+                        dynStats[attr] = Math.round(((dynStats[attr] || 0) + val) * 100) / 100;
+                    });
+                } else if (skey) {
+                    dynStats[skey] = Math.round(((dynStats[skey] || 0) + val) * 100) / 100;
+                }
+
+                if (tpl) {
+                    const valStr = String(Math.abs(val));
+                    const powStr = String(Math.abs(pwr));
+                    let formatted = tpl;
+                    if (/powervalue\/>/i.test(formatted) && /powervaluex100\/>/i.test(formatted)) {
+                        formatted = formatted
+                            .replace(/<powervalue\/>/gi, powStr)
+                            .replace(/<powervaluex100\/>/gi, valStr);
+                    } else if (/<powervalue\/>|<powervaluex100\/>|<Value>|#Value#|%d|%s|%f/i.test(formatted)) {
+                        formatted = formatted.replace(/<powervalue\/>|<powervaluex100\/>|<Value>|#Value#|%d|%s|%f/gi, valStr);
+                    } else if (Math.abs(val) >= 1e-9 && !formatted.startsWith("+") && !formatted.startsWith("-")) {
+                        formatted = `${val >= 0 ? "+" : "-"}${valStr} ${formatted}`;
+                    }
+                    dynLines.push(formatted);
+                } else if (skey) {
+                    dynLines.push(formatStatBonusLine(skey, val));
+                }
+            });
+        }
+
+        if (Array.isArray(raw.socketed_runes) && raw.socketed_runes.length) {
+            raw.socketed_runes.forEach((rune) => {
+                const runeLines = Array.isArray(rune.lines) ? rune.lines : [];
+                const runeLabel = runeLines.length ? runeLines.join(", ") : (rune.name || "Руна");
+                const emptyIdx = dynLines.findIndex((l) => l.toLowerCase().includes("пустая ячейка для рун"));
+                if (emptyIdx !== -1) {
+                    dynLines[emptyIdx] = `◈ ${runeLabel}`;
+                } else {
+                    dynLines.unshift(`◈ ${runeLabel}`);
+                }
+                if (rune.stats && typeof rune.stats === "object") {
+                    Object.entries(rune.stats).forEach(([sk, sv]) => {
+                        dynStats[sk] = Math.round(((dynStats[sk] || 0) + Number(sv || 0)) * 100) / 100;
+                    });
+                }
+            });
+        }
+
+        return {
+            displayLevel,
+            stats: dynStats,
+            displayLines: dynLines
+        };
+    }
+
     function showItemTooltip(item, evt) {
         const tt = document.getElementById("gearTooltip");
         if (!item) {
@@ -85,25 +343,74 @@ document.addEventListener("DOMContentLoaded", () => {
         const typeLabel = raw.base_type_name || item.item_type || SLOT_LABELS[item.slot] || item.slot;
         const matLabel = raw.material_name || "";
         const matColor = raw.material_color || "#c94a38";
-        const lvl = raw.level ?? item.level_req ?? 1;
-        const lines = Array.isArray(raw.display_lines) ? raw.display_lines : [];
 
-        let propsHtml = "";
+        const ch = getActiveChar();
+        const resolved = getResolvedItemForHero(item, ch);
+        const itemLvl = resolved.displayLevel;
+        const reqLvl = Number(item.level_req || 1);
+        const lvlBadge = raw.is_scalable
+            ? `Уровень предмета: ${itemLvl} (масштабируется)`
+            : `Уровень предмета: ${itemLvl}`;
+
+        const lines = resolved.displayLines;
+        const topNoteLines = [];
+        const baseLines = [];
+        const runeLines = [];
+        const bonusLines = [];
+        const reqHtml = [];
+
+        if (item.class_restriction && item.class_restriction !== "all") {
+            reqHtml.push(`Требование: ${CLASS_LABELS[item.class_restriction] || item.class_restriction}`);
+        }
+
         if (lines.length) {
-            propsHtml = lines.map((line) => `<div>${line}</div>`).join("");
-        } else if (item.stats && Object.keys(item.stats).length) {
-            propsHtml = Object.entries(item.stats).map(([k, v]) => `<div>+${v} ${k}</div>`).join("");
-        } else {
-            propsHtml = '<div class="text-da-muted">Свойства не заданы</div>';
+            lines.forEach((line) => {
+                const str = String(line || "").trim();
+                if (!str || str.includes("(Base Item)") || str.includes("(Treasure)")) return;
+
+                if (str.startsWith("◈")) {
+                    runeLines.push(str);
+                } else if (str.toLowerCase().includes("улучшается с повышением уровня")) {
+                    if (!topNoteLines.includes(str)) topNoteLines.push(str);
+                } else if (str.includes("Ограничение:") || str.includes("Требование:")) {
+                    reqHtml.push(str);
+                } else if (
+                    str.startsWith("+") ||
+                    str.startsWith("-") ||
+                    str.includes("%") ||
+                    str.startsWith("Иммунитет")
+                ) {
+                    bonusLines.push(str);
+                } else {
+                    baseLines.push(str);
+                }
+            });
+        }
+
+        if (!bonusLines.length && resolved.stats && Object.keys(resolved.stats).length) {
+            Object.entries(resolved.stats).forEach(([k, v]) => {
+                if (Math.abs(Number(v || 0)) > 1e-9) {
+                    bonusLines.push(formatStatBonusLine(k, v));
+                }
+            });
+        }
+
+        if (reqLvl > 1) {
+            reqHtml.push(`Требуемый уровень: ${reqLvl}`);
         }
 
         tt.innerHTML = `
             <div class="da-gear-tooltip-title">${item.name}</div>
-            <div class="da-gear-tooltip-sub">${typeLabel} · Уровень ${lvl}</div>
+            <div class="da-gear-tooltip-sub">${typeLabel} · ${lvlBadge}</div>
             ${matLabel ? `<div class="da-gear-tooltip-mat" style="color:${matColor};">${matLabel}</div>` : ""}
             <div class="da-gear-tooltip-stats">
-                ${propsHtml}
-                ${item.description ? `<div class="mt-2 small text-da-muted">${item.description}</div>` : ""}
+                ${topNoteLines.map((l) => `<div class="da-tt-bonus mb-1">${l}</div>`).join("")}
+                ${baseLines.map((l) => `<div class="text-light fw-semibold mb-1">${l}</div>`).join("")}
+                ${runeLines.map((l) => `<div class="text-gold fw-semibold mb-1">${l}</div>`).join("")}
+                ${bonusLines.map((l) => `<div class="da-tt-bonus">${l}</div>`).join("")}
+                ${(!topNoteLines.length && !baseLines.length && !runeLines.length && !bonusLines.length) ? '<div class="text-da-muted">Особых свойств нет</div>' : ""}
+                ${reqHtml.length ? `<div class="da-tt-req">${reqHtml.join("<br>")}</div>` : ""}
+                ${item.description ? `<div class="mt-2 small text-da-muted fst-italic">${item.description}</div>` : ""}
             </div>
         `;
         tt.style.display = "block";
@@ -113,8 +420,8 @@ document.addEventListener("DOMContentLoaded", () => {
     function moveItemTooltip(evt) {
         const tt = document.getElementById("gearTooltip");
         if (tt.style.display === "none") return;
-        const x = Math.min(window.innerWidth - 310, evt.clientX + 16);
-        const y = Math.min(window.innerHeight - 220, evt.clientY + 14);
+        const x = Math.min(window.innerWidth - 335, evt.clientX + 16);
+        const y = Math.min(window.innerHeight - 260, evt.clientY + 14);
         tt.style.left = Math.max(8, x) + "px";
         tt.style.top = Math.max(8, y) + "px";
     }
@@ -129,14 +436,57 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("dollHeroSub").textContent = ch ? ("Уровень " + ch.level) : "";
         document.getElementById("dollCenterName").textContent = ch ? ch.name : "Нет героя";
 
+        const crestEl = document.getElementById("dollClassCrest");
+        if (crestEl) {
+            const crestFile = (ch && CLASS_CRESTS[ch.class_key]) || "ico_mage_class.png";
+            crestEl.src = "/static/img/" + crestFile;
+        }
+
         const eq = (ch && ch.equipped_items) ? ch.equipped_items : {};
+        const mainItem = Number(eq.main_hand || 0)
+            ? items.find((it) => it.id === Number(eq.main_hand))
+            : null;
+        const mainIsTwoHanded = isTwoHandedItem(mainItem);
+
         document.querySelectorAll(".da-equip-slot").forEach((slotEl) => {
             const sKey = slotEl.dataset.slot;
             const itemId = Number(eq[sKey] || 0);
             const item = itemId ? items.find((it) => it.id === itemId) : null;
+            slotEl.innerHTML = "";
+            slotEl.classList.remove("two-hand-ghost");
+            const img = document.createElement("img");
+
+            if (sKey === "off_hand" && !item && mainIsTwoHanded && mainItem) {
+                slotEl.classList.add("equipped", "two-hand-ghost");
+                img.className = "da-item-icon";
+                img.src = iconUrl(mainItem.icon, mainItem.slot);
+                img.onerror = () => {
+                    img.onerror = null;
+                    img.src = "/static/img/" + (SLOT_FALLBACK_ICONS[mainItem.slot] || "ico_1h_sword_2") + ".png";
+                };
+                slotEl.appendChild(img);
+                slotEl.onmouseenter = (e) => showItemTooltip(mainItem, e);
+                slotEl.onmousemove = moveItemTooltip;
+                slotEl.onmouseleave = hideItemTooltip;
+                slotEl.onclick = () => {
+                    if (!ch) return;
+                    delete ch.equipped_items.main_hand;
+                    hideItemTooltip();
+                    renderDollAndStats();
+                    renderInventoryList();
+                };
+                return;
+            }
+
             if (item) {
                 slotEl.classList.add("equipped");
-                slotEl.innerHTML = `<img src="${iconUrl(item.icon, item.slot)}" onerror="this.src='/static/img/ico_1h_sword_1.png'" alt="">`;
+                img.className = "da-item-icon";
+                img.src = iconUrl(item.icon, item.slot);
+                img.onerror = () => {
+                    img.onerror = null;
+                    img.src = "/static/img/" + (SLOT_FALLBACK_ICONS[item.slot] || "ico_1h_sword_2") + ".png";
+                };
+                slotEl.appendChild(img);
                 slotEl.onmouseenter = (e) => showItemTooltip(item, e);
                 slotEl.onmousemove = moveItemTooltip;
                 slotEl.onmouseleave = hideItemTooltip;
@@ -149,7 +499,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 };
             } else {
                 slotEl.classList.remove("equipped");
-                slotEl.innerHTML = `<span class="da-slot-placeholder">${SLOT_LABELS[sKey]}</span>`;
+                img.className = "da-slot-empty-bg";
+                img.src = "/static/img/" + (SLOT_EMPTY_TEXTURES[sKey] || "_Slot_Weapon.png.png");
+                img.alt = SLOT_LABELS[sKey] || "";
+                slotEl.appendChild(img);
                 slotEl.onmouseenter = null;
                 slotEl.onmousemove = null;
                 slotEl.onmouseleave = null;
@@ -166,6 +519,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 };
             }
         });
+
 
         const totals = {};
         const baseAttrs = (ch && ch.attributes) ? ch.attributes : {};
@@ -187,34 +541,54 @@ document.addEventListener("DOMContentLoaded", () => {
 
         Object.values(eq).forEach((itemId) => {
             const it = items.find((x) => x.id === Number(itemId));
-            if (it && it.stats) {
-                Object.entries(it.stats).forEach(([sk, val]) => {
+            if (it) {
+                const effStats = getResolvedItemForHero(it, ch).stats || {};
+                Object.entries(effStats).forEach(([sk, val]) => {
                     totals[sk] = (totals[sk] || 0) + Number(val || 0);
                 });
             }
         });
 
         const grid = document.getElementById("calcStatsGrid");
-        grid.innerHTML = STAT_FIELDS.map(([k, label]) => {
+        grid.innerHTML = "";
+        const allowedKeys = CALC_STAT_GROUPS[activeCalcTab] || CALC_STAT_GROUPS.primary;
+        STAT_FIELDS.filter(([k]) => allowedKeys.has(k)).forEach(([k, label]) => {
             const v = Math.round((totals[k] || 0) * 100) / 100;
-            return `<div class="col-6 d-flex justify-content-between px-2 py-1" style="border-bottom:1px solid rgba(58,41,29,0.5);">
-                <span class="text-da-muted">${label}</span>
-                <strong class="text-gold">${v}</strong>
-            </div>`;
-        }).join("");
+            const cell = document.createElement("div");
+            cell.className = "da-calc-stat-card";
+
+            const sp = document.createElement("span");
+            sp.textContent = label;
+
+            const st = document.createElement("strong");
+            st.textContent = String(v);
+
+            cell.appendChild(sp);
+            cell.appendChild(st);
+            grid.appendChild(cell);
+        });
     }
-        function renderInventoryList() {
+
+    function renderInventoryList() {
         const listEl = document.getElementById("invItemsList");
         const ch = getActiveChar();
         const equippedIds = new Set(Object.values((ch && ch.equipped_items) || {}).map(Number));
 
         const query = (document.getElementById("invSearchInput")?.value || "").trim().toLowerCase();
+        const statFilter = (document.getElementById("invStatFilterSelect")?.value || "").trim();
+
         const filtered = items.filter((it) => {
             if (activeSlotFilter) {
                 const normSlot = (activeSlotFilter === "ring_2") ? "ring_1" : activeSlotFilter;
                 if (it.slot !== normSlot) return false;
             } else if (activeCategory !== "all" && getSlotCategory(it.slot) !== activeCategory) {
                 return false;
+            }
+            if (statFilter) {
+                const st = it.stats || {};
+                if (!st[statFilter] || Math.abs(Number(st[statFilter])) <= 1e-9) {
+                    return false;
+                }
             }
             if (query && !(it.name || "").toLowerCase().includes(query) && !(it.item_tag || "").toLowerCase().includes(query)) {
                 return false;
@@ -223,41 +597,88 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         document.getElementById("invCountLabel").textContent = String(filtered.length);
 
+        listEl.innerHTML = "";
         const visibleItems = filtered.slice(0, 200);
-        listEl.innerHTML = visibleItems.map((it) => {
+        visibleItems.forEach((it) => {
             const isEq = equippedIds.has(it.id);
-            const stars = Math.min(5, Math.max(1, Math.ceil(((it.raw_fields && it.raw_fields.level) || it.level_req || 1) / 4)));
-            return `<div class="da-inv-row ${isEq ? "is-equipped" : ""}" data-item-id="${it.id}">
-                <div class="da-inv-icon"><img src="${iconUrl(it.icon, it.slot)}" onerror="this.src='/static/img/ico_1h_sword_1.png'" alt=""></div>
-                <div>
-                    <div class="${isEq ? "text-gold" : "text-light"}" style="font-weight:600;">${it.name}</div>
-                    <div class="small text-da-muted">${SLOT_LABELS[it.slot] || it.slot} · ${it.item_tag || ""}</div>
-                </div>
-                <div class="da-stars">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</div>
-            </div>`;
-        }).join("");
+            const eff = getResolvedItemForHero(it, ch);
+            const effStats = eff.stats || {};
+            const stars = Math.min(5, Math.max(1, Math.ceil((eff.displayLevel || it.level_req || 1) / 4)));
+            const statKeys = Object.keys(effStats).filter((k) => Math.abs(Number(effStats[k] || 0)) > 1e-9);
+            const statPreview = statKeys.slice(0, 2).map((k) => formatStatBonusLine(k, effStats[k])).join(" · ");
+            const row = document.createElement("div");
+            row.className = "da-inv-row" + (isEq ? " is-equipped" : "");
 
-        listEl.querySelectorAll(".da-inv-row").forEach((row) => {
-            const id = Number(row.dataset.itemId);
-            const item = items.find((x) => x.id === id);
-            if (!item) return;
+            const iconBox = document.createElement("div");
+            iconBox.className = "da-inv-icon";
+            const img = document.createElement("img");
+            img.src = iconUrl(it.icon, it.slot);
+            img.onerror = () => {
+                img.onerror = null;
+                img.src = "/static/img/" + (SLOT_FALLBACK_ICONS[it.slot] || "ico_1h_sword_2") + ".png";
+            };
+            iconBox.appendChild(img);
 
-            row.addEventListener("mouseenter", (e) => showItemTooltip(item, e));
+            const infoBox = document.createElement("div");
+            const titleEl = document.createElement("div");
+            titleEl.className = isEq ? "text-gold" : "text-light";
+            titleEl.style.fontWeight = "600";
+            titleEl.textContent = it.name;
+
+            const subEl = document.createElement("div");
+            subEl.className = "small text-da-muted";
+            subEl.textContent = (SLOT_LABELS[it.slot] || it.slot) + (statPreview ? " · " + statPreview : "");
+
+            infoBox.appendChild(titleEl);
+            infoBox.appendChild(subEl);
+
+            const starsEl = document.createElement("div");
+            starsEl.className = "da-stars";
+            starsEl.textContent = "★".repeat(stars) + "☆".repeat(5 - stars);
+
+            row.appendChild(iconBox);
+            row.appendChild(infoBox);
+            row.appendChild(starsEl);
+
+            row.addEventListener("mouseenter", (e) => showItemTooltip(it, e));
             row.addEventListener("mousemove", moveItemTooltip);
             row.addEventListener("mouseleave", hideItemTooltip);
-            row.addEventListener("click", (e) => {
+            row.addEventListener("click", () => {
                 const hero = getActiveChar();
                 if (!hero) return;
                 hero.equipped_items = hero.equipped_items || {};
-                let targetSlot = item.slot;
-                if (item.slot === "ring_1") {
-                    if (Number(hero.equipped_items.ring_1) === item.id) {
+                let targetSlot = it.slot;
+
+                const curMainId = Number(hero.equipped_items.main_hand || 0);
+                const curMainItem = curMainId ? items.find((x) => x.id === curMainId) : null;
+                const curOffId = Number(hero.equipped_items.off_hand || 0);
+
+                // Если надеваем в main_hand двуручное оружие, а во второй руке уже есть предмет — запрещаем
+                if (targetSlot === "main_hand" && isTwoHandedItem(it) && curOffId) {
+                    row.style.borderColor = "#d9483b";
+                    setTimeout(() => {
+                        row.style.borderColor = "";
+                    }, 550);
+                    return;
+                }
+
+                // Если надеваем в off_hand предмет, а в main_hand уже надето двуручное оружие — запрещаем
+                if (targetSlot === "off_hand" && isTwoHandedItem(curMainItem)) {
+                    row.style.borderColor = "#d9483b";
+                    setTimeout(() => {
+                        row.style.borderColor = "";
+                    }, 550);
+                    return;
+                }
+
+                if (it.slot === "ring_1") {
+                    if (Number(hero.equipped_items.ring_1) === it.id) {
                         delete hero.equipped_items.ring_1;
                         renderDollAndStats();
                         renderInventoryList();
                         return;
                     }
-                    if (Number(hero.equipped_items.ring_2) === item.id) {
+                    if (Number(hero.equipped_items.ring_2) === it.id) {
                         delete hero.equipped_items.ring_2;
                         renderDollAndStats();
                         renderInventoryList();
@@ -267,24 +688,30 @@ document.addEventListener("DOMContentLoaded", () => {
                         targetSlot = "ring_2";
                     }
                 }
-                if (Number(hero.equipped_items[targetSlot]) === item.id) {
+                if (Number(hero.equipped_items[targetSlot]) === it.id) {
                     delete hero.equipped_items[targetSlot];
                 } else {
-                    hero.equipped_items[targetSlot] = item.id;
+                    hero.equipped_items[targetSlot] = it.id;
                 }
                 renderDollAndStats();
                 renderInventoryList();
             });
+
+            listEl.appendChild(row);
         });
     }
 
     document.getElementById("gearCategoryTabs").addEventListener("click", (e) => {
         const tab = e.target.closest("[data-cat]");
         if (!tab) return;
-        document.querySelectorAll("#gearCategoryTabs .da-cat-tab").forEach((t) => t.classList.remove("active"));
+        document.querySelectorAll("#gearCategoryTabs .da-cat-tab").forEach((t) => {
+            t.classList.remove("active");
+        });
         tab.classList.add("active");
         activeSlotFilter = null;
-        document.querySelectorAll(".da-equip-slot").forEach((el) => el.classList.remove("selected-slot"));
+        document.querySelectorAll(".da-equip-slot").forEach((el) => {
+            el.classList.remove("selected-slot");
+        });
         activeCategory = tab.dataset.cat;
         document.getElementById("invCategoryTitle").textContent = tab.textContent;
         renderInventoryList();
@@ -297,21 +724,55 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     document.getElementById("invSearchInput").addEventListener("input", renderInventoryList);
+    document.getElementById("invStatFilterSelect").addEventListener("change", renderInventoryList);
+    document.getElementById("invResetFiltersBtn").addEventListener("click", () => {
+        document.getElementById("invSearchInput").value = "";
+        document.getElementById("invStatFilterSelect").value = "";
+        activeSlotFilter = null;
+        activeCategory = "all";
+        document.querySelectorAll(".da-equip-slot").forEach((el) => {
+            el.classList.remove("selected-slot");
+        });
+        document.querySelectorAll("#gearCategoryTabs .da-cat-tab").forEach((t) => {
+            t.classList.toggle("active", t.dataset.cat === "all");
+        });
+        document.getElementById("invCategoryTitle").textContent = "Все предметы";
+        renderInventoryList();
+    });
 
     document.getElementById("saveEquipBtn").addEventListener("click", async () => {
         const hero = getActiveChar();
         if (!hero) return;
         const resp = await fetch("/api/profile/characters/" + hero.id, {
             method: "PUT",
-            headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF_TOKEN },
-            body: JSON.stringify({ equipped_items: hero.equipped_items || {} })
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": CSRF_TOKEN
+            },
+            body: JSON.stringify({
+                equipped_items: hero.equipped_items || {}
+            })
         });
         if (resp.ok) {
             const btn = document.getElementById("saveEquipBtn");
-            btn.textContent = "Экипировка сохранена ✓";
-            setTimeout(() => { btn.textContent = "Сохранить экипировку героя"; }, 1400);
+            btn.textContent = "Экипировка сохранена";
+            setTimeout(() => {
+                btn.textContent = "Сохранить экипировку";
+            }, 1400);
         }
     });
+
+    const calcTabsEl = document.getElementById("gearCalcTabs");
+    if (calcTabsEl) {
+        calcTabsEl.addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-calc-cat]");
+            if (!btn) return;
+            calcTabsEl.querySelectorAll(".da-gear-stat-tab").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            activeCalcTab = btn.dataset.calcCat || "primary";
+            renderDollAndStats();
+        });
+    }
 
     renderHeroSelector();
     renderDollAndStats();

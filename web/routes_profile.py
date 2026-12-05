@@ -214,7 +214,7 @@ def change_password() -> Response | WerkzeugResponse | tuple[Response, int]:
     confirm_pass = str(data.get("confirm_password") or "")
 
     def _reply(
-        msg: str, ok: bool, status: int = 200
+            msg: str, ok: bool, status: int = 200
     ) -> Response | WerkzeugResponse | tuple[Response, int]:
         if wants_json:
             return jsonify({"ok": ok, "message": msg}), status
@@ -404,9 +404,18 @@ def api_import_das_character() -> Response | tuple[Response, int]:
             merged_raw: dict[str, Any] = (
                 dict(base_item_row.raw_fields or {}) if base_item_row else {}
             )
-            for k, v in raw_eq.items():
-                if v not in (None, "", 0, [], {}):
-                    merged_raw[k] = v
+            if base_item_row is None:
+                for k, v in raw_eq.items():
+                    if v not in (None, "", 0, [], {}):
+                        merged_raw[k] = v
+            else:
+                if int(raw_eq.get("material") or 0) > 0:
+                    merged_raw["material"] = int(raw_eq["material"])
+
+            save_item_lvl = int(raw_eq.get("item_level") or 0)
+            if save_item_lvl > 0:
+                merged_raw["item_level"] = save_item_lvl
+            effective_item_lvl = max(1, int(merged_raw.get("item_level") or hero["level"]))
 
             resolved = resolve_uti_presentation(merged_raw)
             slot_key = str(
@@ -416,14 +425,47 @@ def api_import_das_character() -> Response | tuple[Response, int]:
                 or "main_hand"
             )
 
-            # Проверяем, совпадают ли параметры вещи в сейве с эталоном из БД
+            socketed_runes: list[dict[str, Any]] = []
+            rune_stat_bonuses: dict[str, float] = {}
+
+            for sub_ref in raw_eq.get("subitems") or []:
+                rune_row = items_by_key.get(str(sub_ref).strip().lower())
+                if rune_row is None:
+                    continue
+                rune_rf = dict(rune_row.raw_fields or {})
+                rune_lvl = int(rune_rf.get("item_level") or 0)
+                rune_rf["item_level"] = effective_item_lvl
+                rune_rf["host_powerscale"] = float(resolved["powerscale"])
+                rune_res = resolve_uti_presentation(rune_rf)
+                rune_lines = [
+                    str(ln).strip()
+                    for ln in (rune_res.get("display_lines") or [])
+                    if str(ln).strip()
+                       and "(Base Item)" not in str(ln)
+                       and "(Treasure)" not in str(ln)
+                ]
+                socketed_runes.append(
+                    {
+                        "tag": str(sub_ref),
+                        "name": rune_row.name,
+                        "lines": rune_lines,
+                        "stats": dict(rune_res.get("stat_bonuses") or {}),
+                    }
+                )
+                for r_sk, r_sv in (rune_res.get("stat_bonuses") or {}).items():
+                    rune_stat_bonuses[r_sk] = round(
+                        rune_stat_bonuses.get(r_sk, 0.0) + float(r_sv or 0.0), 2
+                    )
+
             same_as_db = (
-                base_item_row is not None
-                and int(base_item_row.level_req or 1) == int(merged_raw.get("level") or 1)
-                and (base_item_row.raw_fields or {}).get("properties")
-                == merged_raw.get("properties")
-                and int((base_item_row.raw_fields or {}).get("material") or 0)
-                == int(merged_raw.get("material") or 0)
+                    base_item_row is not None
+                    and not socketed_runes
+                    and int((base_item_row.raw_fields or {}).get("item_level") or 1)
+                    == effective_item_lvl
+                    and (base_item_row.raw_fields or {}).get("properties")
+                    == merged_raw.get("properties")
+                    and int((base_item_row.raw_fields or {}).get("material") or 0)
+                    == int(merged_raw.get("material") or 0)
             )
 
             if base_item_row is not None and same_as_db:
@@ -432,27 +474,57 @@ def api_import_das_character() -> Response | tuple[Response, int]:
                 merged_raw["base_type_name"] = resolved["base_type_name"]
                 merged_raw["material_name"] = resolved["material_name"]
                 merged_raw["material_color"] = resolved["material_color"]
+                merged_raw["item_level"] = int(resolved["item_level"])
+                merged_raw["level_req"] = int(resolved["level_req"])
+                merged_raw["is_scalable"] = bool(resolved["is_scalable"])
+                merged_raw["powerscale"] = float(resolved["powerscale"])
+                merged_raw["base_speed"] = float(resolved["base_speed"])
+                merged_raw["base_item_id"] = int(resolved["base_item_id"])
+                merged_raw["is_unique"] = bool(resolved["is_unique"])
+                merged_raw["scalable_props"] = resolved["scalable_props"]
                 merged_raw["display_lines"] = resolved["display_lines"]
+                if socketed_runes:
+                    merged_raw["socketed_runes"] = socketed_runes
+
+                combined_stats = dict(resolved["stat_bonuses"])
+                for r_sk, r_sv in rune_stat_bonuses.items():
+                    combined_stats[r_sk] = round(combined_stats.get(r_sk, 0.0) + r_sv, 2)
 
                 item_name = (
-                    (base_item_row.name if base_item_row else "")
-                    or lookup_key
-                    or str(resolved["base_type_name"])
+                        (base_item_row.name if base_item_row else "")
+                        or lookup_key
+                        or str(resolved["base_type_name"])
                 )
-                item_row = EquipmentItemModel(
-                    user_id=current_user.id,
-                    item_tag=f"{lookup_key or 'save_item'}_save_{idx_eq}",
-                    name=item_name,
-                    slot=slot_key,
-                    item_type=resolved["base_type_name"],
-                    class_restriction="all",
-                    level_req=int(merged_raw.get("level") or hero["level"]),
-                    icon=resolved["icon"],
-                    description=(base_item_row.description if base_item_row else ""),
-                    stats=resolved["stat_bonuses"],
-                    raw_fields=merged_raw,
-                )
-                session.add(item_row)
+                item_desc = base_item_row.description if base_item_row else ""
+                save_tag = f"{lookup_key or 'save_item'}_save_{idx_eq}"
+                existing_save = items_by_key.get(save_tag.lower())
+
+                if existing_save is not None:
+                    existing_save.name = item_name
+                    existing_save.slot = slot_key
+                    existing_save.item_type = resolved["base_type_name"]
+                    existing_save.level_req = int(resolved["level_req"])
+                    existing_save.icon = resolved["icon"]
+                    existing_save.description = item_desc
+                    existing_save.stats = combined_stats
+                    existing_save.raw_fields = merged_raw
+                    item_row = existing_save
+                else:
+                    item_row = EquipmentItemModel(
+                        user_id=current_user.id,
+                        item_tag=save_tag,
+                        name=item_name,
+                        slot=slot_key,
+                        item_type=resolved["base_type_name"],
+                        class_restriction="all",
+                        level_req=int(resolved["level_req"]),
+                        icon=resolved["icon"],
+                        description=item_desc,
+                        stats=combined_stats,
+                        raw_fields=merged_raw,
+                    )
+                    session.add(item_row)
+                    items_by_key[save_tag.lower()] = item_row
                 session.flush()
 
             if slot_key == "ring_1" and "ring_1" in equipped_slots:

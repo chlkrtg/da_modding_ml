@@ -2,111 +2,150 @@
 {% block title %}Снаряжение и Калькулятор — Dragon Age II Modding Suite{% endblock %}
 
 {% block content %}
+<!-- Атмосферный видеофон в едином стиле с Профилем -->
+<div class="da-video-bg-wrap" aria-hidden="true">
+    <video id="gearBgVideo" class="da-video-bg" autoplay loop muted playsinline preload="auto"></video>
+    <div class="da-video-vignette"></div>
+</div>
+
+<!-- Верхняя шапка: Сцена фона + кнопки навигации в одну линию справа -->
+<header class="da-gear-header-bar">
+    <div class="d-flex align-items-center gap-3">
+        <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt=""
+             style="height:50px;filter:brightness(0) invert(0.88) sepia(0.32);">
+        <span class="da-title mb-0" style="font-size:1.45rem;color:#f7d98c;letter-spacing:0.14em;">Снаряжение</span>
+    </div>
+    <nav class="da-gear-nav-row">
+        <div class="da-bg-switcher">
+            <span class="small text-da-muted">Сцена фона:</span>
+            <select id="gearBgSceneSelect" class="da-gothic-select da-bg-select">
+                <option value="ls_hightown.mp4">Верхний город</option>
+                <option value="ls_hanged_man.mp4">Висельник</option>
+                <option value="ls_wilderness.mp4">Галлы</option>
+                <option value="ls_deep_roads.mp4">Глубинные тропы</option>
+                <option value="ls_gallows.mp4">Казематы</option>
+                <option value="ls_kirkwall.mp4">Киркволл</option>
+                <option value="ls_darktown.mp4">Клоака</option>
+                <option value="ls_mage_crisis.mp4">Кризис</option>
+                <option value="ls_lowtown.mp4">Нижний город</option>
+                <option value="ls_cave.mp4">Пещера</option>
+                <option value="ls_prologue.mp4" selected>Пролог</option>
+                <option value="none">Без видео</option>
+            </select>
+        </div>
+        <a href="{{ url_for('profile_page') }}" class="da-nav-btn">Профиль</a>
+        <a href="{{ url_for('tree_page') }}" class="da-nav-btn">Древо способностей</a>
+        <a href="{{ url_for('index') }}" class="da-nav-btn">В меню</a>
+    </nav>
+</header>
+
 <div class="da-gear-shell"
      id="gearStage"
      data-characters='{{ characters | tojson | safe }}'
      data-items='{{ items | tojson | safe }}'
      data-passives='{{ passive_bonuses | tojson | safe }}'
      data-stat-fields='{{ gear_stat_fields | tojson | safe }}'
+     data-stat-labels='{{ stat_labels | tojson | safe }}'
      data-selected-char="{{ selected_char_id or '' }}"
+     data-video-base="{{ url_for('static', filename='video/') }}"
      data-csrf="{{ csrf_token() }}">
 
-    <!-- Верхняя панель: категории фильтрации, выбор героя, импорт .uti и навигация -->
-    <div class="da-gear-topbar">
-        <div class="d-flex align-items-center gap-3 flex-wrap">
-            <div class="da-gear-cats" id="gearCategoryTabs">
-                <button type="button" class="da-cat-tab active" data-cat="all">Все</button>
-                <button type="button" class="da-cat-tab" data-cat="weapon">Оружие</button>
-                <button type="button" class="da-cat-tab" data-cat="armor">Снаряжение</button>
-                <button type="button" class="da-cat-tab" data-cat="accessory">Аксессуары</button>
-            </div>
-        </div>
-
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-            <select id="gearHeroSelect" class="da-gothic-select" style="min-width:190px;"></select>
-            <a href="{{ url_for('profile_page') }}" class="da-nav-btn">Профиль</a>
-            <a href="{{ url_for('index') }}" class="da-nav-btn">Назад</a>
-        </div>
-    </div>
-
-    <!-- Основная раскладка: слева кукла и слоты, справа список предметов из БД -->
+    <!-- Основная раскладка: слева кукла с выбором героя, справа инвентарь со всеми фильтрами -->
     <div class="da-gear-main">
-        <!-- Левая колонка: кукла персонажа + сводка пересчитанных характеристик -->
+        <!-- Левая колонка: выбор героя + кукла персонажа + калькулятор -->
         <div class="da-doll-panel">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="text-gold text-uppercase" id="dollHeroTitle" style="letter-spacing:0.08em;">Персонаж</span>
-                <span class="small text-da-muted" id="dollHeroSub"></span>
+            <div class="da-doll-hero-header">
+                <div class="small text-gold text-uppercase text-center mb-1" style="letter-spacing:0.1em;">
+                    <!-- Сюда название -->
+                </div>
+                <select id="gearHeroSelect" class="da-gothic-select w-100" style="height:40px;"></select>
             </div>
+            <span id="dollHeroTitle" hidden></span>
+            <span id="dollHeroSub" hidden></span>
 
             <div class="da-doll-stage">
-                <!-- Левый столбец слотов (4 ячейки как на референсе) -->
+                <!-- Левый столбец слотов -->
                 <div class="da-slot-col">
-                    <div class="da-equip-slot" data-slot="main_hand"><span
-                            class="da-slot-placeholder">Правая рука</span></div>
-                    <div class="da-equip-slot" data-slot="helm"><span class="da-slot-placeholder">Шлем</span></div>
-                    <div class="da-equip-slot" data-slot="gloves"><span class="da-slot-placeholder">Перчатки</span>
-                    </div>
-                    <div class="da-equip-slot" data-slot="armor"><span class="da-slot-placeholder">Доспех</span></div>
-                    <div class="da-equip-slot" data-slot="boots"><span class="da-slot-placeholder">Сапоги</span></div>
+                    <div class="da-equip-slot" data-slot="main_hand" title="Правая рука"></div>
+                    <div class="da-equip-slot" data-slot="helm" title="Шлем"></div>
+                    <div class="da-equip-slot" data-slot="gloves" title="Перчатки"></div>
+                    <div class="da-equip-slot" data-slot="armor" title="Доспех"></div>
+                    <div class="da-equip-slot" data-slot="boots" title="Сапоги"></div>
                 </div>
 
-                <!-- Центр: силуэт героя и кнопки -->
+                <!-- Центр: крупный герб класса, имя героя и кнопка сохранения -->
                 <div class="da-doll-center">
                     <div class="da-doll-silhouette">
-                        <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt=""
-                             style="height:68px;opacity:0.65;filter:brightness(0) invert(0.85) sepia(0.35);">
-                        <div class="text-gold mt-3 small" id="dollCenterName">Выберите героя</div>
-                        <div class="text-da-muted mt-1" style="font-size:0.75rem;">
-                            Клик по предмету справа — надеть.<br>Клик по ячейке — снять.
+                        <img id="dollClassCrest" src="{{ url_for('static', filename='img/ico_mage_class.png') }}"
+                             alt="">
+                        <div class="text-gold mt-3" id="dollCenterName"
+                             style="font-size:1.18rem;letter-spacing:0.05em;">Выберите героя
                         </div>
                     </div>
-                    <button type="button" id="saveEquipBtn" class="da-nav-btn da-btn-gold w-100 mt-2">Сохранить
-                        экипировку героя
+                    <button type="button" id="saveEquipBtn" class="da-nav-btn da-btn-gold w-100 mt-3">
+                        Сохранить экипировку
                     </button>
                 </div>
 
-                <!-- Правый столбец слотов (6 ячеек) -->
+                <!-- Правый столбец слотов -->
                 <div class="da-slot-col">
-                    <div class="da-equip-slot" data-slot="off_hand"><span class="da-slot-placeholder">Левая рука</span>
-                    </div>
-                    <div class="da-equip-slot" data-slot="belt"><span class="da-slot-placeholder">Пояс</span></div>
-                    <div class="da-equip-slot" data-slot="amulet"><span class="da-slot-placeholder">Амулет</span></div>
-                    <div class="da-equip-slot" data-slot="ring_1"><span class="da-slot-placeholder">Кольцо 1</span>
-                    </div>
-                    <div class="da-equip-slot" data-slot="ring_2"><span class="da-slot-placeholder">Кольцо 2</span>
-                    </div>
+                    <div class="da-equip-slot" data-slot="off_hand" title="Левая рука"></div>
+                    <div class="da-equip-slot" data-slot="belt" title="Пояс"></div>
+                    <div class="da-equip-slot" data-slot="amulet" title="Амулет"></div>
+                    <div class="da-equip-slot" data-slot="ring_1" title="Кольцо 1"></div>
+                    <div class="da-equip-slot" data-slot="ring_2" title="Кольцо 2"></div>
                 </div>
             </div>
 
             <!-- Калькулятор итоговых характеристик героя -->
-            <div class="mt-3 pt-2" style="border-top:1px solid #3c2a1e;">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="text-gold small text-uppercase" style="letter-spacing:0.06em;">Итоговые характеристики (база + вещи + пассивки)</span>
+            <div class="da-calc-section">
+                <div class="da-calc-title">
+                    ◆ Итоговые характеристики (база + вещи + пассивки)
                 </div>
-                <div id="calcStatsGrid" class="row g-1 small"></div>
+                <div class="da-gear-stat-tabs" id="gearCalcTabs">
+                    <button type="button" class="da-gear-stat-tab active" data-calc-cat="primary">◆ Основные</button>
+                    <button type="button" class="da-gear-stat-tab" data-calc-cat="combat">◆ Боевые</button>
+                    <button type="button" class="da-gear-stat-tab" data-calc-cat="resist">◆ Сопротивления</button>
+                    <button type="button" class="da-gear-stat-tab" data-calc-cat="elemental">◆ Стихии</button>
+                </div>
+                <div id="calcStatsGrid" class="da-calc-stats-grid"></div>
             </div>
         </div>
-        <!-- Правая колонка: полный список предметов из БД с фильтрацией по категориям -->
-        <div class="da-inv-panel">
-            <div class="da-inv-header gap-2">
-                <span class="text-gold text-uppercase" id="invCategoryTitle"
-                      style="letter-spacing:0.08em;">Все предметы</span>
-                <input type="text" id="invSearchInput" class="da-gothic-input py-1 px-2" placeholder="Поиск предмета..."
-                       style="max-width:210px;font-size:0.82rem;">
-                <span class="small text-da-muted" id="invCountLabel">0</span>
-            </div>
-            <div id="invItemsList" class="da-inv-list"></div>
 
-            <div class="d-flex justify-content-between align-items-center mt-3 pt-2"
-                 style="border-top:1px solid #3c2a1e;">
-                <span class="small text-da-muted">Наведите на ячейку или предмет для просмотра полей .uti</span>
-                <a href="{{ url_for('index') }}" class="da-nav-btn px-4">Назад</a>
+        <!-- Правая колонка: поиск, фильтр, категории на всю ширину и список предметов -->
+        <div class="da-inv-panel">
+            <!-- 1-я строка: Все предметы (число) -> Поиск -> Фильтр -> Сброс -->
+            <div class="da-inv-search-row">
+                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                    <span class="text-gold text-uppercase" id="invCategoryTitle"
+                          style="font-size:1.02rem;letter-spacing:0.06em;">Все предметы</span>
+                    <span class="badge bg-dark border border-secondary text-gold" id="invCountLabel">0</span>
+                </div>
+                <input type="text" id="invSearchInput" class="da-gothic-input da-inv-search-box"
+                       placeholder="Поиск по названию или тегу...">
+                <select id="invStatFilterSelect" class="da-gothic-select da-inv-stat-select">
+                    <option value="">Фильтр по параметру: Все</option>
+                    {% for skey, slabel in gear_stat_fields %}
+                    <option value="{{ skey }}">{{ slabel }}</option>
+                    {% endfor %}
+                </select>
+                <button type="button" id="invResetFiltersBtn" class="da-nav-btn da-inv-reset-btn">Сброс</button>
             </div>
+
+            <!-- 2-я строка: Кнопки категорий, растянутые на всю ширину -->
+            <div class="da-gear-cats-full" id="gearCategoryTabs">
+                <button type="button" class="da-cat-tab active" data-cat="all">Все</button>
+                <button type="button" class="da-cat-tab" data-cat="weapon">Оружие</button>
+                <button type="button" class="da-cat-tab" data-cat="armor">Броня</button>
+                <button type="button" class="da-cat-tab" data-cat="accessory">Аксессуары</button>
+            </div>
+
+            <div id="invItemsList" class="da-inv-list"></div>
         </div>
     </div>
 </div>
 
-<!-- Всплывающий игровой тултип при наведении -->
+<!-- Всплывающий игровой тултип в стиле DA2 -->
 <div id="gearTooltip" class="da-gear-tooltip"></div>
 
 <script src="{{ url_for('static', filename='js/gear.js') }}"></script>

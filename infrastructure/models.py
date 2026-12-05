@@ -274,6 +274,7 @@ class EquipmentItemModel(Base):
             "icon": self.icon,
             "description": self.description,
             "stats": self.stats or {},
+            "raw_fields": self.raw_fields or {},
         }
 
 

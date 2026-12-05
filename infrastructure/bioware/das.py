@@ -141,9 +141,9 @@ def parse_das_save(blob: bytes) -> dict[str, Any]:
     if isinstance(raw_name, tuple):
         strref_val, str_text = int(raw_name[0] or 0), str(raw_name[1] or "").strip("\x00").strip()
         hero_name = (
-            str_text
-            or tlk_map.get(strref_val, "")
-            or (f"Хоук #{strref_val}" if strref_val else "Хоук")
+                str_text
+                or tlk_map.get(strref_val, "")
+                or (f"Хоук #{strref_val}" if strref_val else "Хоук")
         )
     else:
         hero_name = str(raw_name or "Хоук").strip("\x00").strip() or "Хоук"
@@ -211,6 +211,7 @@ def parse_das_save(blob: bytes) -> dict[str, Any]:
         prop_ids = eq_struct.get(1013) or []
         prop_powers_raw = eq_struct.get(1014) or []
         eq_props: list[dict[str, Any]] = []
+
         for idx_p, pid_raw in enumerate(prop_ids):
             pid = int(pid_raw or 0)
             if pid <= 0:
@@ -231,6 +232,12 @@ def parse_das_save(blob: bytes) -> dict[str, Any]:
 
         tag_str = str(eq_struct.get(16222) or eq_struct.get(GFF_TAG) or "").strip("\x00")
         resref_str = str(eq_struct.get(GFF_TEMPLATERESREF) or "").strip("\x00")
+        raw_subitems = eq_struct.get(1019) or []
+        subitems: list[str] = [
+            str(s).strip("\x00").strip()
+            for s in raw_subitems
+            if str(s).strip("\x00").strip()
+        ]
 
         equipped_raw.append(
             {
@@ -242,6 +249,8 @@ def parse_das_save(blob: bytes) -> dict[str, Any]:
                 "cost": int(eq_struct.get(1001) or 0),
                 "properties": eq_props,
                 "var_table": var_table,
+                "subitems": subitems,
+                "item_level": int(eq_struct.get(16238) or 0),
             }
         )
 
