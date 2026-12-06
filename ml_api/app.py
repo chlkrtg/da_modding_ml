@@ -63,7 +63,7 @@ app = FastAPI(
 def health_check(service: MLServiceDep) -> HealthResponse:
     """Проверка работоспособности локального ML и LLM-сервера."""
     llm_url = os.getenv("LLM_API_URL", "").strip().rstrip("/")
-    llm_model = os.getenv("LLM_MODEL_NAME", "archivist-da2").strip()
+    llm_model = os.getenv("LLM_MODEL_NAME", "qwen2.5:7b").strip()
     llm_online = False
     if llm_url:
         try:

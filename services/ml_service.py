@@ -24,10 +24,11 @@ class MLService:
         self._proto_bundle: dict[str, Any] | None = None
         self._prefix_clf: Any = None
         self._lore_detector: Any = None
-        self._balance_clf: Any = None
-        self._lore_corpus: list[str] | None = None
         self._lore_vec: Any = None
         self._lore_matrix: Any = None
+        self._balance_clf: Any = None
+        self._wiki_index: dict[str, Any] | None = None
+        self._lore_corpus: list[str] | None = None
 
     @property
     def is_loaded(self) -> bool:
@@ -48,6 +49,14 @@ class MLService:
             self._prefix_clf = joblib.load(self._models_dir / "tlk_prefix_clf.joblib")
             self._lore_detector = joblib.load(self._models_dir / "lore_detector.joblib")
             self._balance_clf = joblib.load(self._models_dir / "balance_evaluator.joblib")
+            wiki_idx_path = self._models_dir / "wiki_lore_index.joblib"
+            if wiki_idx_path.exists():
+                self._wiki_index = joblib.load(wiki_idx_path)
+                if self._wiki_index is not None:
+                    logger.info(
+                        "RAG-индекс Dragon Age Wiki загружен (%d фрагментов)",
+                        len(self._wiki_index.get("chunks") or []),
+                    )
             logger.info("Все 4 ML-модели успешно загружены из %s", self._models_dir)
         except Exception as exc:
             logger.error("Ошибка загрузки ML-моделей из %s: %s", self._models_dir, exc)
@@ -210,16 +219,17 @@ class MLService:
         model_name: str,
         messages: list[dict[str, str]],
         temperature: float = 0.3,
-        max_tokens: int = 420,
+        max_tokens: int = 512,
     ) -> str:
-        """Выполняет один запрос к Chat Completions API Ollama и очищает ответ от CJK-символов."""
+        """Выполняет запрос к Chat Completions API Ollama для 7B-модели."""
         body = json.dumps(
             {
                 "model": model_name,
                 "messages": messages,
                 "temperature": temperature,
-                "repeat_penalty": 1.15,
+                "repeat_penalty": 1.12,
                 "max_tokens": max_tokens,
+                "options": {"num_ctx": 4096},
             },
             ensure_ascii=False,
         ).encode("utf-8")
@@ -230,13 +240,14 @@ class MLService:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=8.0) as resp:
+        with urllib.request.urlopen(req, timeout=35.0) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             choices = data.get("choices") or []
             first_choice = choices.pop(0) if isinstance(choices, list) and choices else {}
             if isinstance(first_choice, dict):
                 msg = first_choice.get("message") or {}
                 raw_text = str(msg.get("content", "")).strip()
+                raw_text = re.sub(r"<think>.*?</think>", "", raw_text, flags=re.DOTALL)
                 return re.sub(r"[\u4e00-\u9fff]+", "", raw_text).strip()
         return ""
 
@@ -399,13 +410,17 @@ class MLService:
         if not llm_url or not description.strip():
             return "", {}
 
-        model_name = os.getenv("LLM_MODEL_NAME", "archivist-da2").strip()
+        model_name = os.getenv("LLM_MODEL_NAME", "qwen2.5:7b").strip()
         persona_prompt = (
-            "Ты — Архивариус Киркволла, умный, живой и эрудированный собеседник"
-            " из вселенной Dragon Age II. "
-            "Отвечай строго на русском языке, без китайских иероглифов. "
-            "Тедас — это континент (Вольная Марка и город Киркволл,"
-            " Ферелден, Орлей, Тевинтер, Антива, Неварра)."
+            "Ты — Архивариус Круга магов Киркволла, мудрый и эрудированный учёный "
+            "из вселенной Dragon Age II. Отвечай строго на грамотном русском языке, "
+            "без латинских вставок и опечаток вроде «ВольнаяMarca».\n"
+            "Маги заключены в Казематах под надзором храмовников; в Верхнем городе правит знать"
+            "и командор Мередит; кунари стоят лагерем в портовых доках.\n"
+            "Каноничные названия мира Тедаса: Вольная Марка, город Киркволл, Казематы, "
+            "Верхний город, Нижний город, Клоака, Орден храмовников (рыцарь-командор Мередит), "
+            "Круг магов (первый чародей Орсино), кунари (Аришок), Серые Стражи, Хартия, "
+            "Ферелден, Орлей, Тевинтер. Не выдумывай несуществующие фракции вроде «Темного Ордена»."
         )
 
         try:
@@ -416,29 +431,53 @@ class MLService:
                     description,
                     history if isinstance(history, list) else [],
                 )
-                if intent_type == "ЛОР" and extracted_entity:
-                    candidates = self._search_tlk_lore(extracted_entity, top_k=4)
-                    chosen_fact = self._rerank_lore_with_llm(
-                        llm_url, model_name, description, candidates
+                search_query = extracted_entity or description
+                candidates = (
+                    self._search_tlk_lore(search_query, top_k=3) if intent_type == "ЛОР" else []
+                )
+                lore_context = ""
+                if candidates:
+                    joined_snippets = "\n\n".join(
+                        f"Фрагмент {idx}: {snip[:750]}"
+                        for idx, snip in enumerate(candidates, start=1)
                     )
-                    if chosen_fact:
-                        return chosen_fact, {}
+                    lore_context = (
+                        "\n\n[АРХИВНЫЕ ЗАПИСИ КРУГА И КОДЕКСА ТЕДАСА]\n"
+                        f"{joined_snippets}\n"
+                        "[КОНЕЦ АРХИВНЫХ ЗАПИСЕЙ]"
+                    )
 
                 chat_messages = [
                     {
                         "role": "system",
                         "content": (
                             f"{persona_prompt}\n"
-                            "Отвечай живо, дружелюбно и естественно "
-                            "на русском языке (2–3 предложения). "
-                            "Не придумывай карточки способностей, таблицы .gda или статы урона."
+                            "Правила ответа:\n"
+                            "- Говори строго изнутри вселенной Тедаса от лица "
+                            "Архивариуса Круга Киркволла "
+                            "(2–3 содержательных абзаца на грамотном русском языке).\n"
+                            "- Никогда не используй мета-слова вроде «игра», «игроки», «пасхалка», "
+                            "«Dragon Age II», «Инквизиция» — описывай всё "
+                            "как живую историю Тедаса.\n"
+                            "- Опирайся строго на факты из приведённых ниже архивных записей и не "
+                            "выдумывай детали, которых там нет (например, внешность или имена).\n"
+                            "- Строго ЗАПРЕЩЕНО писать реплики от второго лица собеседника "
+                            "(никаких «Вы сообщаете...», «Вы спрашиваете...»).\n"
+                            "- Обязательно логически завершай ответ целым предложением с точкой."
+                            f"{lore_context}"
                         ),
                     },
-                    {"role": "user", "content": description},
                 ]
+                for turn in history[-4:]:
+                    if turn.get("role") in ("user", "assistant") and turn.get("content"):
+                        chat_messages.append(
+                            {"role": turn["role"], "content": str(turn["content"])[:500]}
+                        )
+                chat_messages.append({"role": "user", "content": description})
+
                 return (
                     self._call_ollama_chat(
-                        llm_url, model_name, chat_messages, temperature=0.45, max_tokens=260
+                        llm_url, model_name, chat_messages, temperature=0.25, max_tokens=600
                     ),
                     {},
                 )
@@ -449,43 +488,58 @@ class MLService:
             )
 
             if mode == "refactor":
-                polished_lore = self._polish_ability_description(llm_url, model_name, description)
-                comment_messages = [
+                refactor_messages = [
                     {
                         "role": "system",
                         "content": (
                             f"{persona_prompt}\n"
-                            "Дай краткий (2 предложения) живой "
-                            "комментарий моддеру о механике и синергии"
-                            "этой способности в Dragon Age II. "
-                            "Строго запрещено писать «Синтез качества», «Скорость атаки врага» "
-                            "и повторять описание заклинания."
+                            "Ты — старший чародей-конструктор и моддер Dragon Age II.\n"
+                            "1) Напиши 2–3 живых, содержательных "
+                            "предложения о механике, синергии и "
+                            "применении способности пользователя в бою (без шаблонных фраз).\n"
+                            "2) В самом конце ответа добавь блок ```json ... ``` "
+                            "с уточнёнными полями DA2:\n"
+                            '{"ability_name": "...", "label": "WIZ_...", '
+                            '"cost": 35, "cooldown": 18, '
+                            '"damage_mult": 1.5, "hit_count": 1.0, '
+                            '"duration": 5.0, "float_4": 0.0, '
+                            '"modifier_pct": 0.0, "tlk_template":'
+                            ' "Художественное описание без чисел '
+                            'и тегов на 1-2 предложения."}\n'
+                            "Заполняй только те числовые поля, которые логически следуют из текста."
                         ),
                     },
                     {
                         "role": "user",
                         "content": (
-                            f"Способность: {description}\n"
-                            f"Похожие механики в DA2: {analog_summary or 'нет'}."
+                            f"Способность пользователя: {description}\n"
+                            f"Похожие механики в DA2: {analog_summary or 'нет'}.\n"
+                            f"Предварительно распознанные поля: "
+                            f"cost={fallback_features.get('cost')}, "
+                            f"cooldown={fallback_features.get('cooldown')}, "
+                            f"damage_mult={fallback_features.get('damage_mult')}, "
+                            f"duration={fallback_features.get('duration')}."
                         ),
                     },
                 ]
-                comment_text = self._call_ollama_chat(
-                    llm_url, model_name, comment_messages, temperature=0.35, max_tokens=180
+                raw_text = self._call_ollama_chat(
+                    llm_url, model_name, refactor_messages, temperature=0.25, max_tokens=600
                 )
-                comment_text = (
-                    re.split(r"(?:Синтез качества|Параметры полностью)", comment_text)
-                    .pop(0)
-                    .strip()
-                )
-                fields: dict[str, Any] = {}
-                if polished_lore:
-                    fields["tlk_lore_body"] = polished_lore
-                return (
-                    comment_text
-                    or "Способность разобрана и переведена в поля .gda и шаблон локализации .xml:",
-                    fields,
-                )
+                extracted_fields: dict[str, Any] = {}
+                json_match = re.search(r"```json\s*(\{.*?\})\s*```", raw_text, flags=re.DOTALL)
+                if json_match:
+                    try:
+                        parsed_json = json.loads(json_match.group(1))
+                        if isinstance(parsed_json, dict):
+                            extracted_fields = parsed_json
+                    except json.JSONDecodeError:
+                        extracted_fields = {}
+                    clean_reply = raw_text[: json_match.start()].strip()
+                    return (
+                        clean_reply or "Способность разобрана и переведена в поля .gda и .xml:",
+                        extracted_fields,
+                    )
+                return raw_text, {}
 
             mode_instructions = {
                 "refactor": (
@@ -538,7 +592,6 @@ class MLService:
             raw_text = self._call_ollama_chat(
                 llm_url, model_name, messages, temperature=0.22, max_tokens=420
             )
-            extracted_fields: dict[str, Any] = {}
             json_match = re.search(r"```json\s*(\{.*?\})\s*```", raw_text, flags=re.DOTALL)
             if json_match:
                 try:
@@ -587,106 +640,49 @@ class MLService:
         ]
         return np.array([row], dtype=np.float64)
 
-    def _search_tlk_lore(self, query: str, top_k: int = 4) -> list[str]:
-        """Собирает до top_k кандидатов из Wiki (.json)
-        и кодекса DA2 (.xml) для оценки LLM-судьёй."""
-        if self._lore_corpus is None:
-            from sklearn.feature_extraction.text import TfidfVectorizer
+    def _search_tlk_lore(self, query: str, top_k: int = 3) -> list[str]:
+        """Ищет наиболее релевантные статьи в очищенном индексе Dragon Age Wiki."""
+        if self._wiki_index is None:
+            wiki_idx_path = self._models_dir / "wiki_lore_index.joblib"
+            if wiki_idx_path.exists():
+                self._wiki_index = joblib.load(wiki_idx_path)
 
-            from infrastructure.tlk_parser import load_tlk_strings
-
-            corpus: list[str] = []
-
-            wiki_path = Path("data/da2_wiki_lore.json")
-            if wiki_path.exists():
-                try:
-                    wiki_items = json.loads(wiki_path.read_text(encoding="utf-8"))
-                    for item in wiki_items:
-                        if isinstance(item, dict) and item.get("text"):
-                            corpus.append(str(item["text"]))
-                except Exception as exc:
-                    logger.warning("Не удалось прочитать %s: %s", wiki_path, exc)
-
-            try:
-                tlk = load_tlk_strings()
-                for text in tlk.values():
-                    clean = re.sub(r"<[^>]+>", " ", text)
-                    clean = re.sub(r"\s+", " ", clean).strip()
-                    if 90 <= len(clean) <= 900 and not clean.startswith(("http", "DEBUG", "TEST")):
-                        corpus.append(clean)
-            except Exception as exc:
-                logger.warning("Не удалось загрузить TLK-строки для RAG: %s", exc)
-
-            if corpus:
-                vec = TfidfVectorizer(ngram_range=(1, 2), max_features=35000)
-                self._lore_matrix = vec.fit_transform(corpus)
-                self._lore_vec = vec
-            self._lore_corpus = corpus
-
-        if not self._lore_corpus or self._lore_vec is None or self._lore_matrix is None:
+        if not self._wiki_index:
             return []
 
-        keywords = [
-            w[: max(4, len(w) - 2)] for w in re.findall(r"[а-яА-ЯёЁa-zA-Z]{4,}", query.lower())
-        ]
+        vectorizer = self._wiki_index.get("vectorizer")
+        matrix = self._wiki_index.get("matrix")
+        chunks: list[dict[str, str]] = self._wiki_index.get("chunks") or []
+        if vectorizer is None or matrix is None or not chunks:
+            return []
 
-        full_phrase_hits: list[str] = []
-        any_title_hits: list[str] = []
+        q_clean = query.strip().lower()
+        keywords = [w[: max(4, len(w) - 2)] for w in re.findall(r"[а-яА-ЯёЁa-zA-Z]{4,}", q_clean)]
 
-        if keywords:
-            for doc in self._lore_corpus:
-                title_match = re.match(r"^\[([^\]]+)\]\s*(.*)$", doc)
-                if not title_match:
-                    continue
-                title_part = title_match.group(1).lower()
-                body_part = title_match.group(2).lstrip()
+        q_vec = vectorizer.transform([q_clean])
+        base_scores = np.asarray((matrix @ q_vec.T).toarray()).ravel().astype(np.float64)
 
-                if (
-                    "пасхальн" in title_part
-                    or "easter egg" in title_part
-                    or body_part.startswith("*")
-                    or "продаётся в лавке" in body_part.lower()
-                ):
-                    continue
+        # Усиливаем статьи, в заголовке которых точно встречается имя/термин из запроса
+        for idx, ch in enumerate(chunks):
+            if ch.get("lang", "ru") != "ru":
+                base_scores[idx] *= 0.45
+            title_low = str(ch.get("title") or "").lower()
+            if title_low == q_clean:
+                base_scores[idx] += 1.5
+            elif keywords and all(kw in title_low for kw in keywords):
+                base_scores[idx] += 0.85
+            elif keywords and any(title_low.startswith(kw) for kw in keywords):
+                base_scores[idx] += 0.55
 
-                clean_title = re.sub(r"^кодекс:\s*", "", title_part).strip()
-                if len(keywords) >= 2 and all(
-                    re.search(rf"\b{re.escape(kw)}", clean_title) for kw in keywords
-                ):
-                    full_phrase_hits.append(doc)
-                elif len(keywords) == 1 and re.match(
-                    rf"^{re.escape(next(iter(keywords)))}", clean_title
-                ):
-                    any_title_hits.append(doc)
-
-        def _bio_rank(doc: str) -> tuple[int, int, int]:
-            is_ru = 0 if re.search(r"[а-яА-ЯёЁ]", doc[:80]) else 1
-            body = re.sub(r"^\[[^\]]+\]\s*", "", doc)
-            has_def = (
-                0 if re.search(r"\(англ\.|—\s*[а-яА-Яa-zA-Z]|–\s*[а-яА-Яa-zA-Z]", body[:260]) else 1
-            )
-            return (is_ru, has_def, len(doc.split("]", 1)))
-
-        full_phrase_hits.sort(key=_bio_rank)
-        any_title_hits.sort(key=_bio_rank)
-
-        q_vec = self._lore_vec.transform([query.lower()])
-        scores = np.asarray((self._lore_matrix @ q_vec.T).toarray()).ravel()
-        best_idx = np.argsort(scores)[::-1][: top_k * 3]
-        tfidf_hits = [
-            self._lore_corpus[int(i)]
-            for i in best_idx
-            if scores[int(i)] > 0.03
-            and not re.sub(r"^\[[^\]]+\]\s*", "", self._lore_corpus[int(i)])
-            .lstrip()
-            .startswith("*")
-            and re.search(r"[а-яА-ЯёЁ]", self._lore_corpus[int(i)])
-        ]
-
-        merged: list[str] = []
-        for snippet in [*full_phrase_hits[:2], *any_title_hits[:2], *tfidf_hits]:
-            if snippet not in merged:
-                merged.append(snippet)
-            if len(merged) >= top_k:
+        best_indices = np.argsort(base_scores)[::-1][: top_k * 2]
+        results: list[str] = []
+        for idx in best_indices:
+            if base_scores[int(idx)] < 0.05:
+                continue
+            ch = chunks[int(idx)]
+            snippet = f"[{ch['title']}] {ch['text']}"
+            if snippet not in results:
+                results.append(snippet)
+            if len(results) >= top_k:
                 break
-        return merged
+        return results

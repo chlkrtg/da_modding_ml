@@ -47,6 +47,10 @@ class PredictionRepositoryProtocol(Protocol):
 
     def list_by_user(self, user_id: int, limit: int = 50) -> list[Prediction]: ...
 
+    def delete_by_user_and_mode(self, user_id: int, mode: str) -> int:
+        """Удаляет записи пользователя для указанного режима чата."""
+        ...
+
 
 class MLClientProtocol(Protocol):
     """Контракт HTTP-клиента для обращения к FastAPI ML API."""

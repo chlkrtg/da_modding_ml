@@ -97,6 +97,22 @@ class SqlAlchemyPredictionRepository:
         rows = self._session.scalars(stmt).all()
         return [self._to_domain(r) for r in rows]
 
+    def delete_by_user_and_mode(self, user_id: int, mode: str) -> int:
+        stmt = select(PredictionModel).where(PredictionModel.user_id == user_id)
+        rows = self._session.scalars(stmt).all()
+        ids_to_delete = [
+            row.id
+            for row in rows
+            if isinstance(row.input_data, dict) and row.input_data.get("mode") == mode
+        ]
+        if not ids_to_delete:
+            return 0
+        for row in rows:
+            if row.id in ids_to_delete:
+                self._session.delete(row)
+        self._session.commit()
+        return len(ids_to_delete)
+
 
 class SqlAlchemyEquipmentRepository:
     """Репозиторий для работы со снаряжением, персонажами и пассивками пользователя."""

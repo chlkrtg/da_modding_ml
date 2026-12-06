@@ -201,6 +201,10 @@ class AppService:
         """Возвращает историю предсказаний пользователя."""
         return self._predictions.list_by_user(user_id=user_id, limit=limit)
 
+    def clear_chat_history(self, user_id: int, mode: str) -> int:
+        """Удаляет историю сообщений пользователя для выбранной ветки чата."""
+        return self._predictions.delete_by_user_and_mode(user_id=user_id, mode=mode)
+
     def parse_chat_prompt(self, message: str) -> dict[str, Any]:
         """Преобразует описание способности на естественном языке в полные поля движка DA2."""
         raw_msg = message.strip()

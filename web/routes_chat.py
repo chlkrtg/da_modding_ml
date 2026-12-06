@@ -4,13 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-import httpx
 from flask import Blueprint, Response, jsonify, render_template, request
 from flask_login import current_user, login_required
-from sqlalchemy import delete
 
-from infrastructure.db import SessionLocal
-from infrastructure.models import PredictionModel
+from infrastructure.ml_client import HttpMLClient
 from web.deps import ML_API_URL, get_app_service, logger
 
 chat_bp = Blueprint("chat_bp", __name__)
@@ -20,24 +17,13 @@ chat_bp = Blueprint("chat_bp", __name__)
 @login_required
 def chat_status() -> Response:
     """Возвращает статус локального ML-сервиса и удалённой LLM-машины."""
-    local_ml_online = False
-    llm_online = False
-    llm_model = ""
-    try:
-        resp = httpx.get(f"{ML_API_URL.rstrip('/')}/health", timeout=2.0)
-        if resp.status_code == 200:
-            data = resp.json()
-            local_ml_online = bool(data.get("models_loaded"))
-            llm_online = bool(data.get("llm_online"))
-            llm_model = str(data.get("llm_model") or "")
-    except Exception:
-        local_ml_online = False
-
+    client = HttpMLClient(base_url=ML_API_URL)
+    data = client.get_health_status()
     return jsonify(
         {
-            "local_ml_online": local_ml_online,
-            "llm_online": llm_online,
-            "llm_model": llm_model,
+            "local_ml_online": bool(data.get("models_loaded")),
+            "llm_online": bool(data.get("llm_online")),
+            "llm_model": str(data.get("llm_model") or ""),
         }
     )
 
@@ -133,17 +119,7 @@ def chat_clear() -> Response | tuple[Response, int]:
     if mode not in ("refactor", "lore", "balance"):
         return jsonify({"error": "Некорректный режим чата"}), 400
 
-    with SessionLocal() as session:
-        rows = (
-            session.query(PredictionModel).filter(PredictionModel.user_id == current_user.id).all()
-        )
-        ids_to_delete = [
-            row.id
-            for row in rows
-            if isinstance(row.input_data, dict) and row.input_data.get("mode") == mode
-        ]
-        if ids_to_delete:
-            session.execute(delete(PredictionModel).where(PredictionModel.id.in_(ids_to_delete)))
-            session.commit()
+    with get_app_service() as service:
+        service.clear_chat_history(user_id=current_user.id, mode=mode)
 
     return jsonify({"cleared": True, "mode": mode})

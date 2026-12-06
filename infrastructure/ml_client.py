@@ -13,11 +13,23 @@ logger = logging.getLogger(__name__)
 class HttpMLClient:
     """Клиент для отправки HTTP-запросов к ML-сервису."""
 
-    def __init__(self, base_url: str, timeout: float = 25.0) -> None:
+    def __init__(self, base_url: str, timeout: float = 45.0) -> None:
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout
         self._session = requests.Session()
         self._session.trust_env = False
+
+    def get_health_status(self) -> dict[str, Any]:
+        """Возвращает полный JSON-статус GET /health (ML + LLM)."""
+        try:
+            resp = self._session.get(f"{self._base_url}/health", timeout=2.0)
+            if resp.status_code == 200:
+                data = resp.json()
+                if isinstance(data, dict):
+                    return data
+        except requests.RequestException as exc:
+            logger.error("ML API недоступен (%s): %s", self._base_url, exc)
+        return {"models_loaded": False, "llm_online": False, "llm_model": ""}
 
     def health(self) -> bool:
         """Проверяет статус GET /health."""
