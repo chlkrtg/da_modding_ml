@@ -10,7 +10,14 @@ from sqlalchemy.orm import Session
 from domain.ability_tree import schedule_user_abilities_seed
 from domain.prediction import Prediction
 from domain.user import User
-from infrastructure.models import PredictionModel, UserModel
+from infrastructure.models import (
+    CharacterModel,
+    EquipmentItemModel,
+    ModModuleModel,
+    PredictionModel,
+    UserAbilityModel,
+    UserModel,
+)
 
 
 class SqlAlchemyUserRepository:
@@ -87,3 +94,147 @@ class SqlAlchemyPredictionRepository:
         )
         rows = self._session.scalars(stmt).all()
         return [self._to_domain(r) for r in rows]
+
+
+class SqlAlchemyEquipmentRepository:
+    """Репозиторий для работы со снаряжением, персонажами и пассивками пользователя."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def list_modules(self, user_id: int) -> list[dict[str, str]]:
+        mods = list(
+            self._session.scalars(
+                select(ModModuleModel)
+                .where(ModModuleModel.user_id == user_id)
+                .order_by(ModModuleModel.id.asc())
+            ).all()
+        )
+        return [{"uid": "campaign", "title": "Основная кампания DA2"}] + [
+            {"uid": m.uid, "title": f"{m.title} ({m.uid})"} for m in mods
+        ]
+
+    def list_characters(self, user_id: int) -> list[dict[str, Any]]:
+        chars = list(
+            self._session.scalars(
+                select(CharacterModel)
+                .where(CharacterModel.user_id == user_id)
+                .order_by(CharacterModel.id.desc())
+            ).all()
+        )
+        return [c.to_dict() for c in chars]
+
+    def sync_server_items(self, user_id: int) -> int:
+        from services.item_catalog_service import sync_user_items_from_server
+
+        return sync_user_items_from_server(self._session, user_id)
+
+    def list_items(self, user_id: int) -> list[dict[str, Any]]:
+        items = list(
+            self._session.scalars(
+                select(EquipmentItemModel)
+                .where(EquipmentItemModel.user_id == user_id)
+                .order_by(EquipmentItemModel.id.desc())
+            ).all()
+        )
+        return [it.to_dict() for it in items]
+
+    def list_passive_abilities(self, user_id: int, module_uid: str) -> list[dict[str, Any]]:
+        rows = list(
+            self._session.scalars(
+                select(UserAbilityModel).where(
+                    UserAbilityModel.user_id == user_id,
+                    UserAbilityModel.module_uid.in_(["campaign", module_uid]),
+                    UserAbilityModel.is_deleted.is_(False),
+                )
+            ).all()
+        )
+        by_id: dict[int, UserAbilityModel] = {}
+        for r in rows:
+            if r.ability_id not in by_id or r.module_uid == module_uid:
+                by_id[r.ability_id] = r
+        return [
+            {
+                "ability_id": ab.ability_id,
+                "shape": ab.shape,
+                "raw_fields": dict(ab.raw_fields or {}),
+            }
+            for ab in by_id.values()
+        ]
+
+    def create_item(self, user_id: int, data: dict[str, Any]) -> dict[str, Any]:
+        item = EquipmentItemModel(user_id=user_id, **data)
+        self._session.add(item)
+        self._session.commit()
+        self._session.refresh(item)
+        return item.to_dict()
+
+    def update_item(
+        self, user_id: int, item_id: int, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        item = self._session.scalars(
+            select(EquipmentItemModel).where(
+                EquipmentItemModel.id == item_id,
+                EquipmentItemModel.user_id == user_id,
+            )
+        ).first()
+        if item is None:
+            return None
+        for key, val in updates.items():
+            setattr(item, key, val)
+        self._session.commit()
+        self._session.refresh(item)
+        return item.to_dict()
+
+    def delete_item(self, user_id: int, item_id: int) -> bool:
+        item = self._session.scalars(
+            select(EquipmentItemModel).where(
+                EquipmentItemModel.id == item_id,
+                EquipmentItemModel.user_id == user_id,
+            )
+        ).first()
+        if item is None:
+            return False
+        self._session.delete(item)
+        self._session.commit()
+        return True
+
+    def upsert_items_batch(
+        self, user_id: int, items_payloads: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        existing_by_tag = {
+            row.item_tag: row
+            for row in self._session.scalars(
+                select(EquipmentItemModel).where(EquipmentItemModel.user_id == user_id)
+            ).all()
+            if row.item_tag
+        }
+        result_items: list[dict[str, Any]] = []
+        for item_data in items_payloads:
+            tag_val = str(item_data.get("item_tag") or "").strip()
+            existing = existing_by_tag.get(tag_val)
+            if existing is not None:
+                existing.name = item_data["name"]
+                existing.slot = item_data["slot"]
+                existing.item_type = item_data["item_type"]
+                existing.level_req = item_data["level_req"]
+                existing.icon = item_data["icon"]
+                existing.description = item_data["description"]
+                existing.stats = item_data["stats"]
+                existing.raw_fields = item_data["raw_fields"]
+                self._session.flush()
+                result_items.append(existing.to_dict())
+            else:
+                new_item = EquipmentItemModel(
+                    user_id=user_id,
+                    class_restriction="all",
+                    **{**item_data, "item_tag": tag_val or "imported_uti"},
+                )
+                self._session.add(new_item)
+                self._session.flush()
+                if tag_val:
+                    existing_by_tag[tag_val] = new_item
+                result_items.append(new_item.to_dict())
+
+        self._session.commit()
+        return result_items

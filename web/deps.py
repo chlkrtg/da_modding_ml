@@ -10,10 +10,12 @@ from contextlib import contextmanager
 from infrastructure.db import SessionLocal
 from infrastructure.ml_client import HttpMLClient
 from infrastructure.repositories import (
+    SqlAlchemyEquipmentRepository,
     SqlAlchemyPredictionRepository,
     SqlAlchemyUserRepository,
 )
 from services.app_service import AppService
+from services.gear_service import GearService
 
 logger = logging.getLogger("web")
 ML_API_URL = os.getenv("ML_API_URL", "http://127.0.0.1:8000")
@@ -28,5 +30,16 @@ def get_app_service() -> Generator[AppService, None, None]:
         pred_repo = SqlAlchemyPredictionRepository(session)
         ml_client = HttpMLClient(base_url=ML_API_URL)
         yield AppService(user_repo=user_repo, prediction_repo=pred_repo, ml_client=ml_client)
+    finally:
+        session.close()
+
+
+@contextmanager
+def get_gear_service() -> Generator[GearService, None, None]:
+    """Создаёт сессию БД и собирает GearService с внедрением зависимостей."""
+    session = SessionLocal()
+    try:
+        repo = SqlAlchemyEquipmentRepository(session)
+        yield GearService(repo=repo)
     finally:
         session.close()
