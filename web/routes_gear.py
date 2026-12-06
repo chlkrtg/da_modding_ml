@@ -75,6 +75,10 @@ stat_labels.update({
     "Primary_Attribute": "Основная характеристика",
     "Health_Regeneration": "Восстановление здоровья",
     "Mana_Regeneration": "Восстановление маны / выносливости",
+    "Health_Regeneration_Combat": "Восстановление здоровья в бою",
+    "Health_Regeneration_Out_Of_Combat": "Восстановление здоровья вне боя",
+    "Mana_Regeneration_Combat": "Восстановление маны / выносливости в бою",
+    "Mana_Regeneration_Out_Of_Combat": "Восстановление маны / выносливости вне боя",
     "Threat_Modifier": "Уровень угрозы (%)",
     "Money_Drop_Bonus": "Находимое золото (%)",
     "XP_Bonus": "Получаемый опыт (%)",
@@ -154,7 +158,6 @@ def gear_page() -> str:
         chars_data = [c.to_dict() for c in chars]
 
         from services.item_catalog_service import sync_user_items_from_server
-
         sync_user_items_from_server(session, current_user.id)
 
         items = list(
@@ -319,6 +322,14 @@ def api_import_uti_item() -> Response | tuple[Response, int]:
             parsed["base_type_name"] = resolved["base_type_name"]
             parsed["material_name"] = resolved["material_name"]
             parsed["material_color"] = resolved["material_color"]
+            parsed["item_level"] = int(resolved["item_level"])
+            parsed["level_req"] = int(resolved["level_req"])
+            parsed["is_scalable"] = bool(resolved["is_scalable"])
+            parsed["powerscale"] = float(resolved["powerscale"])
+            parsed["base_speed"] = float(resolved["base_speed"])
+            parsed["base_item_id"] = int(resolved["base_item_id"])
+            parsed["is_unique"] = bool(resolved["is_unique"])
+            parsed["scalable_props"] = resolved["scalable_props"]
             parsed["display_lines"] = resolved["display_lines"]
 
             name_strref = int(parsed.get("name_strref") or 0)
@@ -328,19 +339,20 @@ def api_import_uti_item() -> Response | tuple[Response, int]:
             ).strip()
 
             item_name = (
-                str(parsed.get("name") or "").strip()
-                or tlk.get(name_strref, "")
-                or tag_val
-                or str(resolved["base_type_name"])
+                    str(parsed.get("name") or "").strip()
+                    or tlk.get(name_strref, "")
+                    or tag_val
+                    or str(resolved["base_type_name"])
             )
             item_desc = str(parsed.get("description") or "").strip() or tlk.get(desc_strref, "")
+            item_level_req = int(resolved["level_req"])
 
             existing = existing_by_tag.get(tag_val)
             if existing is not None:
                 existing.name = item_name
                 existing.slot = resolved["slot"]
                 existing.item_type = resolved["base_type_name"]
-                existing.level_req = int(parsed.get("level") or 1)
+                existing.level_req = item_level_req
                 existing.icon = resolved["icon"]
                 existing.description = item_desc
                 existing.stats = resolved["stat_bonuses"]
@@ -355,7 +367,7 @@ def api_import_uti_item() -> Response | tuple[Response, int]:
                     slot=resolved["slot"],
                     item_type=resolved["base_type_name"],
                     class_restriction="all",
-                    level_req=int(parsed.get("level") or 1),
+                    level_req=item_level_req,
                     icon=resolved["icon"],
                     description=item_desc,
                     stats=resolved["stat_bonuses"],

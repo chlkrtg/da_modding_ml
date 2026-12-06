@@ -439,7 +439,7 @@ def resolve_uti_presentation(parsed: dict[str, Any]) -> dict[str, Any]:
         elif scaling_vec and skey_preview in ("Attack_Absolute", "Attack_Scaled"):
             raw_val = float(round(p_atk * 0.5 * powerscale * power))
         elif scaling_vec and skey_preview.endswith("_Resistance_Scaled"):
-            raw_val = float(round(p_res * 2.0 * powerscale * power))
+            raw_val = float(round(p_res * powerscale * power))
         elif scaling_vec and skey_preview in ("Health", "Mana"):
             raw_val = float(round((2.0 + 2.0 * effective_level) * powerscale * power))
         elif skey_preview.startswith(("Health_Regeneration", "Mana_Regeneration")):
@@ -629,6 +629,7 @@ def _run_uti_sync_for_user(
                     or existing_row.name != item_name
                     or existing_row.description != item_desc
                     or existing_row.level_req != item_level_req
+                    or existing_row.stats != resolved["stat_bonuses"]
                     or old_raw.get("item_level") != parsed["item_level"]
                     or old_raw.get("display_lines") != parsed["display_lines"]
                     or old_raw.get("scalable_props") != parsed["scalable_props"]

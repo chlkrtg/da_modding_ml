@@ -1,0 +1,171 @@
+"""Доменная логика расчёта характеристик снаряжения и скейлинга предметов Dragon Age II."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+# Официальная таблица PropertyData(LVL) из property_data.gda:
+# ключ = уровень предмета, значение = (Armor, Resistance, Attack, Defense)
+PROPERTY_DATA_BY_LEVEL: dict[int, tuple[int, int, int, int]] = {
+    1: (90, 90, 60, 60),
+    2: (98, 98, 64, 64),
+    3: (107, 107, 68, 68),
+    4: (116, 116, 73, 73),
+    5: (126, 126, 78, 78),
+    6: (137, 137, 83, 83),
+    7: (149, 149, 89, 89),
+    8: (162, 162, 95, 95),
+    9: (177, 177, 102, 102),
+    10: (193, 193, 109, 109),
+    11: (211, 211, 117, 117),
+    12: (230, 230, 125, 125),
+    13: (251, 251, 134, 134),
+    14: (274, 274, 143, 143),
+    15: (299, 299, 153, 153),
+    16: (326, 326, 164, 164),
+    17: (356, 356, 176, 176),
+    18: (389, 389, 189, 189),
+    19: (425, 425, 203, 203),
+    20: (464, 464, 218, 218),
+    21: (507, 507, 234, 234),
+    22: (554, 554, 251, 251),
+    23: (605, 605, 269, 269),
+    24: (661, 661, 289, 289),
+    25: (722, 722, 310, 310),
+    26: (789, 789, 333, 333),
+    27: (862, 862, 357, 357),
+    28: (942, 942, 383, 383),
+    29: (1029, 1029, 411, 411),
+    30: (1124, 1124, 441, 441),
+}
+
+WEAPON_SCALING_CURVES: dict[int, tuple[float, float, float, float]] = {
+    1000: (1.243, 1.342, 2.338, 2.523),  # Одноручное
+    1001: (1.429, 1.543, 2.343, 2.530),  # Двуручное
+    1100: (1.557, 1.682, 2.881, 3.111),  # Кинжал
+    1101: (4.983, 5.381, 4.684, 5.059),  # Лук
+    1102: (4.983, 5.381, 4.684, 5.059),  # Арбалет
+    1200: (1.714, 1.851, 2.331, 2.518),  # Посох
+}
+
+STAT_SCALING_CURVES: dict[str, tuple[float, float]] = {
+    "Strength": (1.0, 0.1),
+    "Dexterity": (1.0, 0.1),
+    "Magic": (1.0, 0.1),
+    "Cunning": (1.0, 0.1),
+    "Willpower": (1.0, 0.1),
+    "Constitution": (1.0, 0.1),
+    "Critical_Hit_Chance_Bonus": (4.0, 0.1),
+    "Damage_Critical_Bonus_Factor": (10.0, 0.25),
+    "Damage_Physical_Bonus_Factor": (8.0, 0.1),
+    "Damage_Ability_Bonus_Factor": (8.0, 0.1),
+    "Damage_Fire_Bonus_Factor": (10.0, 0.25),
+    "Damage_Cold_Bonus_Factor": (10.0, 0.25),
+    "Damage_Electricity_Bonus_Factor": (10.0, 0.25),
+    "Damage_Nature_Bonus_Factor": (10.0, 0.25),
+    "Damage_Spirit_Bonus_Factor": (10.0, 0.25),
+    "Animation_Speed_Modifier": (4.0, 0.05),
+    "Damage_Resistance": (5.0, 0.25),
+    "Magic_Resistance": (5.0, 0.25),
+    "Force_Resistance": (8.0, 0.25),
+    "Threat_Modifier": (15.0, 0.25),
+}
+
+PRIMARY_ATTRIBUTES: tuple[str, ...] = (
+    "Strength",
+    "Dexterity",
+    "Magic",
+    "Cunning",
+    "Willpower",
+    "Constitution",
+)
+
+
+@dataclass(frozen=True)
+class ScaledItemEvaluation:
+    """Результат расчёта характеристик предмета для конкретного уровня."""
+
+    effective_level: int
+    stat_bonuses: dict[str, float] = field(default_factory=dict)
+    display_lines: list[str] = field(default_factory=list)
+
+
+def get_property_data_row(level: int) -> tuple[int, int, int, int]:
+    """Возвращает (Armor, Resistance, Attack, Defense) из таблицы property_data.gda."""
+    clamped = min(30, max(1, int(level)))
+    return PROPERTY_DATA_BY_LEVEL[clamped]
+
+
+def compute_property_magnitude(
+    *,
+    effective_level: int,
+    powerscale: float,
+    power: float,
+    scaling_vec: int,
+    int0: int,
+    float0: float,
+    float1: float,
+    stat_key: str = "",
+    tlk_template: str = "",
+    base_item_id: int = 0,
+) -> float:
+    """Вычисляет величину бонуса свойства предмета DA2 по уровню предмета."""
+    lvl = max(1, int(effective_level))
+    _, p_res, p_atk, p_def = get_property_data_row(lvl)
+
+    if int0 == -1000:
+        raw_val = float(round((1.0 + 0.025 * lvl) * powerscale * power))
+    elif scaling_vec and stat_key in ("Defense_Absolute", "Defense_Scaled"):
+        raw_val = float(round(p_def * 0.25 * powerscale * power))
+    elif scaling_vec and stat_key in ("Attack_Absolute", "Attack_Scaled"):
+        raw_val = float(round(p_atk * 0.5 * powerscale * power))
+    elif scaling_vec and stat_key.endswith("_Resistance_Scaled"):
+        raw_val = float(round(p_res * powerscale * power))
+    elif scaling_vec and stat_key in ("Health", "Mana"):
+        raw_val = float(round((2.0 + 2.0 * lvl) * powerscale * power))
+    elif stat_key.startswith(("Health_Regeneration", "Mana_Regeneration")):
+        base_regen = float1 if float1 > 0 else 5.0
+        raw_val = float(round(base_regen * powerscale * power))
+    elif scaling_vec and stat_key in STAT_SCALING_CURVES:
+        b_val, l_val = STAT_SCALING_CURVES[stat_key]
+        raw_val = float(round((b_val + l_val * lvl) * powerscale * power))
+    elif scaling_vec and "к урону от" in tlk_template.lower() and "%" not in tlk_template:
+        weapon_base_dmg = (
+            1.714 + 1.851 * lvl if base_item_id == 1200 else (1.429 + 1.543 * lvl)
+        )
+        raw_val = float(round(weapon_base_dmg * 0.2 * powerscale * power))
+    elif scaling_vec and tlk_template.lower().endswith("урона") and "%" in tlk_template:
+        raw_val = float(round((8.0 + 0.1 * lvl) * powerscale * power))
+    else:
+        raw_val = (float1 + lvl * float0 * powerscale * power) if scaling_vec else float1
+
+    return round(raw_val, 2)
+
+
+def calculate_character_stats(
+    base_attributes: dict[str, Any],
+    equipped_items: list[dict[str, Any]],
+    learned_ability_ids: list[int],
+    passive_bonuses: dict[int, dict[str, float]],
+    hero_level: int = 1,
+) -> dict[str, float]:
+    """Суммирует базовые характеристики, пассивные умения и надетые предметы."""
+    totals: dict[str, float] = {}
+
+    for k, entry in (base_attributes or {}).items():
+        if isinstance(entry, dict):
+            totals[k] = float(entry.get("base") or 0.0)
+        else:
+            totals[k] = float(entry or 0.0)
+
+    for ab_id in learned_ability_ids or []:
+        for sk, val in (passive_bonuses.get(int(ab_id)) or {}).items():
+            totals[sk] = totals.get(sk, 0.0) + float(val or 0.0)
+
+    for item in equipped_items or []:
+        stats_map = item.get("stats") or {}
+        for sk, val in stats_map.items():
+            totals[sk] = totals.get(sk, 0.0) + float(val or 0.0)
+
+    return {k: round(v, 2) for k, v in totals.items()}

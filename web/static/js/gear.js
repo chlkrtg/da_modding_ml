@@ -180,9 +180,142 @@ document.addEventListener("DOMContentLoaded", () => {
         return /посох|двуруч|молот|лук|арбалет|staff|two-hand|2h|greatsword|great_sword|maul|greataxe|bow|crossbow/.test(haystack);
     }
 
-
     function getActiveChar() {
         return characters.find((c) => c.id === activeCharId) || null;
+    }
+
+    const PROP_DATA_STR = "1:90,90,60,60|2:98,98,64,64|3:107,107,68,68|4:116,116,73,73|5:126,126,78,78|6:137,137,83,83|7:149,149,89,89|8:162,162,95,95|9:177,177,102,102|10:193,193,109,109|11:211,211,117,117|12:230,230,125,125|13:251,251,134,134|14:274,274,143,143|15:299,299,153,153|16:326,326,164,164|17:356,356,176,176|18:389,389,189,189|19:425,425,203,203|20:464,464,218,218|21:507,507,234,234|22:554,554,251,251|23:605,605,269,269|24:661,661,289,289|25:722,722,310,310|26:789,789,333,333|27:862,862,357,357|28:942,942,383,383|29:1029,1029,411,411|30:1124,1124,441,441";
+    const PROP_DATA_BY_LEVEL = Object.fromEntries(
+        PROP_DATA_STR.split("|").map((row) => {
+            const parts = row.split(":");
+            return [Number(parts[0]), parts[1].split(",").map(Number)];
+        })
+    );
+
+    function applySocketedRunes(raw, stats, displayLines) {
+        if (!Array.isArray(raw.socketed_runes) || !raw.socketed_runes.length) return;
+        raw.socketed_runes.forEach((rune) => {
+            const runeLines = Array.isArray(rune.lines) ? rune.lines : [];
+            const runeLabel = runeLines.length ? runeLines.join(", ") : (rune.name || "Руна");
+            const emptyIdx = displayLines.findIndex((l) => l.toLowerCase().includes("пустая ячейка для рун"));
+            if (emptyIdx !== -1) {
+                displayLines[emptyIdx] = `◈ ${runeLabel}`;
+            } else {
+                displayLines.unshift(`◈ ${runeLabel}`);
+            }
+            if (rune.stats && typeof rune.stats === "object") {
+                Object.entries(rune.stats).forEach(([sk, sv]) => {
+                    stats[sk] = Math.round(((stats[sk] || 0) + Number(sv || 0)) * 100) / 100;
+                });
+            }
+        });
+    }
+
+    function evaluateItemForHero(item, heroLevel) {
+        const raw = item.raw_fields || {};
+        const baseItemLevel = Math.max(1, Number(raw.item_level || 1));
+        const isScalable = Boolean(raw.is_scalable);
+        const effLevel = isScalable ? Math.max(1, Math.min(30, Number(heroLevel || 1))) : baseItemLevel;
+
+        if (!isScalable || effLevel === baseItemLevel) {
+            const baseStats = Object.assign({}, item.stats || {});
+            const baseLines = Array.isArray(raw.display_lines) ? raw.display_lines.slice() : [];
+            applySocketedRunes(raw, baseStats, baseLines);
+            return {
+                effectiveLevel: baseItemLevel,
+                isScalable,
+                stats: baseStats,
+                displayLines: baseLines
+            };
+        }
+
+        const powerscale = Number(raw.powerscale || 1.0);
+        const baseItemId = Number(raw.base_item_id || 0);
+        const [pArm, pRes, pAtk, pDef] = PROP_DATA_BY_LEVEL[effLevel] || PROP_DATA_BY_LEVEL[1];
+        const stats = {};
+        const displayLines = [];
+
+        const weaponCurves = {
+            1000: [1.243, 1.342, 2.338, 2.523],
+            1001: [1.429, 1.543, 2.343, 2.530],
+            1100: [1.557, 1.682, 2.881, 3.111],
+            1101: [4.983, 5.381, 4.684, 5.059],
+            1102: [4.983, 5.381, 4.684, 5.059],
+            1200: [1.714, 1.851, 2.331, 2.518]
+        };
+
+        if (item.slot === "main_hand" && weaponCurves[baseItemId]) {
+            const [bDmg, lDmg, bDps, lDps] = weaponCurves[baseItemId];
+            const dmgVal = Math.max(1, Math.round(bDmg + lDmg * effLevel));
+            const dpsVal = Math.max(1, Math.round(bDps + lDps * effLevel));
+            const elemLabel = baseItemId === 1200 ? "дух" : "физический";
+            displayLines.push(`${dmgVal} урона (${elemLabel}) (${dpsVal} в сек.)`);
+        }
+
+        if (["armor", "helm", "gloves", "boots", "off_hand"].includes(item.slot) && [2000, 2100, 2200, 2300, 2400].includes(baseItemId)) {
+            const iconLow = String(item.icon || "").toLowerCase();
+            let propScale = 0.425;
+            if (item.slot === "off_hand" || baseItemId === 2400 || iconLow.includes("heavy")) propScale = 0.5;
+            else if (iconLow.includes("medium")) propScale = 0.4625;
+            const armorVal = Math.max(1, Math.round(pArm * propScale * powerscale));
+            stats.Armor_Scaled = armorVal;
+            displayLines.push(`${armorVal} ед. брони`);
+        }
+
+        const otherCurves = {
+            Strength: [1.0, 0.1], Dexterity: [1.0, 0.1], Magic: [1.0, 0.1],
+            Cunning: [1.0, 0.1], Willpower: [1.0, 0.1], Constitution: [1.0, 0.1],
+            Critical_Hit_Chance_Bonus: [4.0, 0.1], Damage_Critical_Bonus_Factor: [10.0, 0.25],
+            Damage_Physical_Bonus_Factor: [8.0, 0.1], Damage_Ability_Bonus_Factor: [8.0, 0.1],
+            Damage_Fire_Bonus_Factor: [10.0, 0.25], Damage_Cold_Bonus_Factor: [10.0, 0.25],
+            Damage_Electricity_Bonus_Factor: [10.0, 0.25], Damage_Nature_Bonus_Factor: [10.0, 0.25],
+            Damage_Spirit_Bonus_Factor: [10.0, 0.25], Animation_Speed_Modifier: [4.0, 0.05],
+            Damage_Resistance: [5.0, 0.25], Magic_Resistance: [5.0, 0.25],
+            Force_Resistance: [8.0, 0.25], Threat_Modifier: [15.0, 0.25]
+        };
+
+        const props = Array.isArray(raw.scalable_props) ? raw.scalable_props : [];
+        props.forEach((p) => {
+            if (p.is_req) return;
+            const sk = String(p.stat_key || "");
+            const pwr = Number(p.power || 1.0);
+            const f0 = Number(p.float0 || 0.0);
+            const f1 = Number(p.float1 || 0.0);
+            const sc = Number(p.scaling || 0);
+            let rawVal = sc ? (f1 + effLevel * f0 * powerscale * pwr) : f1;
+
+            if (Number(p.int0) === -1000) {
+                rawVal = Math.round((1.0 + 0.025 * effLevel) * powerscale * pwr);
+            } else if (sc && (sk === "Defense_Absolute" || sk === "Defense_Scaled")) {
+                rawVal = Math.round(pDef * 0.25 * powerscale * pwr);
+            } else if (sc && (sk === "Attack_Absolute" || sk === "Attack_Scaled")) {
+                rawVal = Math.round(pAtk * 0.5 * powerscale * pwr);
+            } else if (sc && sk.endsWith("_Resistance_Scaled")) {
+                rawVal = Math.round(pRes * powerscale * pwr);
+            } else if (sc && (sk === "Health" || sk === "Mana")) {
+                rawVal = Math.round((2.0 + 2.0 * effLevel) * powerscale * pwr);
+            } else if (sk.startsWith("Health_Regeneration") || sk.startsWith("Mana_Regeneration")) {
+                rawVal = Math.round((f1 > 0 ? f1 : 5.0) * powerscale * pwr);
+            } else if (sc && otherCurves[sk]) {
+                const [bv, lv] = otherCurves[sk];
+                rawVal = Math.round((bv + lv * effLevel) * powerscale * pwr);
+            }
+
+            const val = Math.round(rawVal * 100) / 100;
+            if (sk === "ALL_ATTRIBUTES") {
+                ["Strength", "Dexterity", "Magic", "Cunning", "Willpower", "Constitution"].forEach((attr) => {
+                    stats[attr] = Math.round(((stats[attr] || 0) + val) * 100) / 100;
+                });
+                displayLines.push(`${val >= 0 ? "+" : ""}${val} ко всем характеристикам`);
+            } else if (sk) {
+                stats[sk] = Math.round(((stats[sk] || 0) + val) * 100) / 100;
+                displayLines.push(formatStatBonusLine(sk, val));
+            }
+        });
+
+        applySocketedRunes(raw, stats, displayLines);
+        return {effectiveLevel: effLevel, isScalable, stats, displayLines};
+
     }
 
     function renderHeroSelector() {
@@ -207,152 +340,21 @@ document.addEventListener("DOMContentLoaded", () => {
         return `${sign}${num} ${label}`;
     }
 
-        function getResolvedItemForHero(item, ch) {
-        if (!item) return null;
-        const raw = item.raw_fields || {};
-        const heroLevel = Number((ch && ch.level) || raw.item_level || 1);
-
-        let displayLevel = Number(raw.item_level || raw.level || 1);
-        let dynStats = Object.assign({}, item.stats || {});
-        let dynLines = Array.isArray(raw.display_lines) ? [...raw.display_lines] : [];
-
-        if (raw.is_scalable && Array.isArray(raw.scalable_props) && raw.scalable_props.length) {
-            const lvl = Math.max(1, heroLevel);
-            const powerscale = Number(raw.powerscale || 1.0);
-            const baseSpeed = Number(raw.base_speed || 1.0);
-            const baseItemId = Number(raw.base_item_id || 0);
-            const isUnique = Boolean(raw.is_unique);
-            const slot = item.slot || "main_hand";
-
-            displayLevel = lvl;
-            dynStats = {};
-            dynLines = [];
-
-            if (slot === "main_hand" && [1000, 1001, 1100, 1101, 1102, 1200].includes(baseItemId)) {
-                const dmgVal = Math.max(1, Math.round((8.0 + (lvl - 1) * 1.13) * powerscale));
-                const atkRate = baseSpeed > 0.2 ? baseSpeed : 1.25;
-                const dpsVal = Math.max(1, Math.round(dmgVal * atkRate));
-                const elemLabel = baseItemId === 1200 ? "дух" : "физический";
-                dynLines.push(`${dmgVal} урона (${elemLabel}) (${dpsVal} в сек.)`);
-            }
-
-            if (["armor", "helm", "gloves", "boots", "off_hand"].includes(slot) && [2000, 2100, 2200, 2300, 2400].includes(baseItemId)) {
-                const iconLow = String(item.icon || "").toLowerCase();
-                const typeMult = iconLow.includes("heavy") ? 2.1 : (iconLow.includes("medium") ? 1.5 : 1.28);
-                const armorVal = Math.max(1, Math.round((32.0 + (lvl - 1) * 5.2) * powerscale * typeMult));
-                dynStats.Armor_Scaled = armorVal;
-                dynLines.push(`${armorVal} ед. брони`);
-            }
-
-            raw.scalable_props.forEach((sp) => {
-                const f0 = Number(sp.float0 || 0);
-                const f1 = Number(sp.float1 || 0);
-                const pwr = Number(sp.power || 1.0);
-                const tpl = String(sp.tlk_template || "").trim();
-                const skey = String(sp.stat_key || "");
-
-                if (sp.is_req && tpl) {
-                    const reqScale = (isUnique || powerscale > 1.05) ? 1.1 : 1.0;
-                    const lowTpl = tpl.toLowerCase();
-                    let reqVal = 10;
-                    if (["armor", "helm", "gloves", "boots"].includes(slot)) {
-                        if (/телослож|воли|constitution|willpower/.test(lowTpl)) {
-                            reqVal = Math.round((10.0 + 0.25 * lvl) * reqScale);
-                        } else {
-                            reqVal = Math.round((10.0 + 0.75 * lvl) * reqScale);
-                        }
-                    } else {
-                        reqVal = Math.round((10.0 + lvl) * reqScale * 1.1);
-                    }
-                    dynLines.push(
-                        tpl.replace(/<powervalue\/>|<Value>|#Value#|%d|%s/gi, String(reqVal))
-                    );
-                    return;
-                }
-
-                let rawVal = 0;
-                if (Number(sp.int0) === -1000) {
-                    rawVal = f1 ? Math.round(f1 * pwr) : pwr;
-                } else if (Number(sp.scaling)) {
-                    rawVal = f1 + lvl * f0 * powerscale * pwr;
-                } else {
-                    rawVal = f1;
-                }
-                const val = Math.round(rawVal * 100) / 100;
-
-                if (skey === "ALL_ATTRIBUTES") {
-                    ["Strength", "Dexterity", "Magic", "Cunning", "Willpower", "Constitution"].forEach((attr) => {
-                        dynStats[attr] = Math.round(((dynStats[attr] || 0) + val) * 100) / 100;
-                    });
-                } else if (skey) {
-                    dynStats[skey] = Math.round(((dynStats[skey] || 0) + val) * 100) / 100;
-                }
-
-                if (tpl) {
-                    const valStr = String(Math.abs(val));
-                    const powStr = String(Math.abs(pwr));
-                    let formatted = tpl;
-                    if (/powervalue\/>/i.test(formatted) && /powervaluex100\/>/i.test(formatted)) {
-                        formatted = formatted
-                            .replace(/<powervalue\/>/gi, powStr)
-                            .replace(/<powervaluex100\/>/gi, valStr);
-                    } else if (/<powervalue\/>|<powervaluex100\/>|<Value>|#Value#|%d|%s|%f/i.test(formatted)) {
-                        formatted = formatted.replace(/<powervalue\/>|<powervaluex100\/>|<Value>|#Value#|%d|%s|%f/gi, valStr);
-                    } else if (Math.abs(val) >= 1e-9 && !formatted.startsWith("+") && !formatted.startsWith("-")) {
-                        formatted = `${val >= 0 ? "+" : "-"}${valStr} ${formatted}`;
-                    }
-                    dynLines.push(formatted);
-                } else if (skey) {
-                    dynLines.push(formatStatBonusLine(skey, val));
-                }
-            });
-        }
-
-        if (Array.isArray(raw.socketed_runes) && raw.socketed_runes.length) {
-            raw.socketed_runes.forEach((rune) => {
-                const runeLines = Array.isArray(rune.lines) ? rune.lines : [];
-                const runeLabel = runeLines.length ? runeLines.join(", ") : (rune.name || "Руна");
-                const emptyIdx = dynLines.findIndex((l) => l.toLowerCase().includes("пустая ячейка для рун"));
-                if (emptyIdx !== -1) {
-                    dynLines[emptyIdx] = `◈ ${runeLabel}`;
-                } else {
-                    dynLines.unshift(`◈ ${runeLabel}`);
-                }
-                if (rune.stats && typeof rune.stats === "object") {
-                    Object.entries(rune.stats).forEach(([sk, sv]) => {
-                        dynStats[sk] = Math.round(((dynStats[sk] || 0) + Number(sv || 0)) * 100) / 100;
-                    });
-                }
-            });
-        }
-
-        return {
-            displayLevel,
-            stats: dynStats,
-            displayLines: dynLines
-        };
-    }
-
     function showItemTooltip(item, evt) {
         const tt = document.getElementById("gearTooltip");
         if (!item) {
             tt.style.display = "none";
             return;
         }
+        const ch = getActiveChar();
+        const evalItem = evaluateItemForHero(item, ch ? ch.level : 1);
         const raw = item.raw_fields || {};
         const typeLabel = raw.base_type_name || item.item_type || SLOT_LABELS[item.slot] || item.slot;
         const matLabel = raw.material_name || "";
         const matColor = raw.material_color || "#c94a38";
+        const reqLvl = Number(item.level_req ?? raw.level_req ?? 1);
+        const lines = evalItem.displayLines;
 
-        const ch = getActiveChar();
-        const resolved = getResolvedItemForHero(item, ch);
-        const itemLvl = resolved.displayLevel;
-        const reqLvl = Number(item.level_req || 1);
-        const lvlBadge = raw.is_scalable
-            ? `Уровень предмета: ${itemLvl} (масштабируется)`
-            : `Уровень предмета: ${itemLvl}`;
-
-        const lines = resolved.displayLines;
         const topNoteLines = [];
         const baseLines = [];
         const runeLines = [];
@@ -375,25 +377,28 @@ document.addEventListener("DOMContentLoaded", () => {
                 } else if (str.includes("Ограничение:") || str.includes("Требование:")) {
                     reqHtml.push(str);
                 } else if (
-                    str.startsWith("+") ||
-                    str.startsWith("-") ||
-                    str.includes("%") ||
-                    str.startsWith("Иммунитет")
+                    /^\d+\s+ед\.\s+брони/i.test(str) ||
+                    /^\d+\s+урона\s*\(/i.test(str) ||
+                    str.toLowerCase().includes("пустая ячейка для рун")
                 ) {
-                    bonusLines.push(str);
-                } else {
                     baseLines.push(str);
+                } else {
+                    bonusLines.push(str);
                 }
             });
         }
 
-        if (!bonusLines.length && resolved.stats && Object.keys(resolved.stats).length) {
-            Object.entries(resolved.stats).forEach(([k, v]) => {
+        if (!bonusLines.length && evalItem.stats && Object.keys(evalItem.stats).length) {
+            Object.entries(evalItem.stats).forEach(([k, v]) => {
                 if (Math.abs(Number(v || 0)) > 1e-9) {
                     bonusLines.push(formatStatBonusLine(k, v));
                 }
             });
         }
+
+        const itemLevelText = evalItem.isScalable
+            ? `Уровень предмета: ${evalItem.effectiveLevel} (масштабируется)`
+            : `Уровень предмета: ${evalItem.effectiveLevel}`;
 
         if (reqLvl > 1) {
             reqHtml.push(`Требуемый уровень: ${reqLvl}`);
@@ -401,7 +406,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         tt.innerHTML = `
             <div class="da-gear-tooltip-title">${item.name}</div>
-            <div class="da-gear-tooltip-sub">${typeLabel} · ${lvlBadge}</div>
+            <div class="da-gear-tooltip-sub">${typeLabel}</div>
+            <div class="da-gear-tooltip-sub">${itemLevelText}</div>
             ${matLabel ? `<div class="da-gear-tooltip-mat" style="color:${matColor};">${matLabel}</div>` : ""}
             <div class="da-gear-tooltip-stats">
                 ${topNoteLines.map((l) => `<div class="da-tt-bonus mb-1">${l}</div>`).join("")}
@@ -520,10 +526,21 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
 
-
         const totals = {};
         const baseAttrs = (ch && ch.attributes) ? ch.attributes : {};
+        const GEAR_ONLY_STATS = new Set([
+            "Armor_Scaled",
+            "Fire_Resistance_Scaled",
+            "Cold_Resistance_Scaled",
+            "Electricity_Resistance_Scaled",
+            "Nature_Resistance_Scaled",
+            "Spirit_Resistance_Scaled"
+        ]);
         STAT_FIELDS.forEach(([k]) => {
+            if (GEAR_ONLY_STATS.has(k)) {
+                totals[k] = 0;
+                return;
+            }
             const entry = baseAttrs[k];
             totals[k] = (entry && typeof entry === "object") ? Number(entry.base ?? 0) : Number(entry ?? 0);
         });
@@ -542,8 +559,8 @@ document.addEventListener("DOMContentLoaded", () => {
         Object.values(eq).forEach((itemId) => {
             const it = items.find((x) => x.id === Number(itemId));
             if (it) {
-                const effStats = getResolvedItemForHero(it, ch).stats || {};
-                Object.entries(effStats).forEach(([sk, val]) => {
+                const evalStats = evaluateItemForHero(it, ch ? ch.level : 1).stats;
+                Object.entries(evalStats).forEach(([sk, val]) => {
                     totals[sk] = (totals[sk] || 0) + Number(val || 0);
                 });
             }
@@ -601,11 +618,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const visibleItems = filtered.slice(0, 200);
         visibleItems.forEach((it) => {
             const isEq = equippedIds.has(it.id);
-            const eff = getResolvedItemForHero(it, ch);
-            const effStats = eff.stats || {};
-            const stars = Math.min(5, Math.max(1, Math.ceil((eff.displayLevel || it.level_req || 1) / 4)));
-            const statKeys = Object.keys(effStats).filter((k) => Math.abs(Number(effStats[k] || 0)) > 1e-9);
-            const statPreview = statKeys.slice(0, 2).map((k) => formatStatBonusLine(k, effStats[k])).join(" · ");
+            const evalIt = evaluateItemForHero(it, ch ? ch.level : 1);
+            const stars = Math.min(5, Math.max(1, Math.ceil(evalIt.effectiveLevel / 5)));
+            const statKeys = Object.keys(evalIt.stats || {}).filter((k) => Math.abs(Number(evalIt.stats[k] || 0)) > 1e-9);
+            const statPreview = statKeys.slice(0, 2).map((k) => formatStatBonusLine(k, evalIt.stats[k])).join(" · ");
             const row = document.createElement("div");
             row.className = "da-inv-row" + (isEq ? " is-equipped" : "");
 
