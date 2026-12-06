@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from domain.ability_tree import schedule_user_abilities_seed
@@ -238,3 +238,145 @@ class SqlAlchemyEquipmentRepository:
 
         self._session.commit()
         return result_items
+
+
+class SqlAlchemyProfileRepository:
+    """Репозиторий профиля пользователя, персонажей и связанных каталогов."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get_summary_counts(self, user_id: int) -> dict[str, Any]:
+        mods = list(
+            self._session.scalars(
+                select(ModModuleModel).where(ModModuleModel.user_id == user_id)
+            ).all()
+        )
+        custom_abs = list(
+            self._session.scalars(
+                select(UserAbilityModel).where(
+                    UserAbilityModel.user_id == user_id,
+                    UserAbilityModel.is_custom.is_(True),
+                )
+            ).all()
+        )
+        items_count = int(
+            self._session.scalar(
+                select(func.count(EquipmentItemModel.id)).where(
+                    EquipmentItemModel.user_id == user_id
+                )
+            )
+            or 0
+        )
+        return {
+            "mods_count": len(mods),
+            "mod_names": [f"{m.title} ({m.uid})" for m in mods],
+            "custom_abilities_count": len(custom_abs),
+            "ab_names": [f"{a.name or a.label} (ID {a.ability_id})" for a in custom_abs[:12]],
+            "items_count": items_count,
+        }
+
+    def list_characters(self, user_id: int) -> list[dict[str, Any]]:
+        chars = list(
+            self._session.scalars(
+                select(CharacterModel)
+                .where(CharacterModel.user_id == user_id)
+                .order_by(CharacterModel.id.desc())
+            ).all()
+        )
+        return [c.to_dict() for c in chars]
+
+    def get_user_password_hash(self, user_id: int) -> str | None:
+        row = self._session.get(UserModel, user_id)
+        return row.hashed_password if row is not None else None
+
+    def update_user_password_hash(self, user_id: int, new_hash: str) -> bool:
+        row = self._session.get(UserModel, user_id)
+        if row is None:
+            return False
+        row.hashed_password = new_hash
+        self._session.commit()
+        return True
+
+    def create_character(self, user_id: int, data: dict[str, Any]) -> dict[str, Any]:
+        char = CharacterModel(user_id=user_id, **data)
+        self._session.add(char)
+        self._session.commit()
+        self._session.refresh(char)
+        return char.to_dict()
+
+    def get_character_model(self, user_id: int, char_id: int) -> CharacterModel | None:
+        return self._session.scalars(
+            select(CharacterModel).where(
+                CharacterModel.id == char_id,
+                CharacterModel.user_id == user_id,
+            )
+        ).first()
+
+    def save_character_model(self, char: CharacterModel) -> dict[str, Any]:
+        self._session.commit()
+        self._session.refresh(char)
+        return char.to_dict()
+
+    def delete_character(self, user_id: int, char_id: int) -> bool:
+        char = self.get_character_model(user_id, char_id)
+        if char is None:
+            return False
+        self._session.delete(char)
+        self._session.commit()
+        return True
+
+    def ensure_user_items_synced(self, user_id: int) -> list[EquipmentItemModel]:
+        from services.item_catalog_service import UTI_SERVER_DIR, _run_uti_sync_for_user
+
+        existing_count = self._session.query(EquipmentItemModel).filter_by(user_id=user_id).count()
+        if existing_count == 0 and UTI_SERVER_DIR.exists():
+            uti_files = sorted(
+                list(UTI_SERVER_DIR.rglob("*.uti")) + list(UTI_SERVER_DIR.rglob("*.xml"))
+            )
+            if uti_files:
+                max_mtime = max(p.stat().st_mtime for p in uti_files)
+                _run_uti_sync_for_user(
+                    self._session, user_id, uti_files, (len(uti_files), max_mtime)
+                )
+        return list(
+            self._session.scalars(
+                select(EquipmentItemModel).where(EquipmentItemModel.user_id == user_id)
+            ).all()
+        )
+
+    def add_character_and_flush(self, user_id: int, data: dict[str, Any]) -> CharacterModel:
+        char = CharacterModel(user_id=user_id, **data)
+        self._session.add(char)
+        self._session.flush()
+        return char
+
+    def upsert_save_equipment_item(
+        self,
+        user_id: int,
+        existing_row: EquipmentItemModel | None,
+        item_data: dict[str, Any],
+    ) -> EquipmentItemModel:
+        if existing_row is not None:
+            existing_row.name = item_data["name"]
+            existing_row.slot = item_data["slot"]
+            existing_row.item_type = item_data["item_type"]
+            existing_row.level_req = item_data["level_req"]
+            existing_row.icon = item_data["icon"]
+            existing_row.description = item_data["description"]
+            existing_row.stats = item_data["stats"]
+            existing_row.raw_fields = item_data["raw_fields"]
+            self._session.flush()
+            return existing_row
+
+        new_row = EquipmentItemModel(
+            user_id=user_id,
+            class_restriction="all",
+            **item_data,
+        )
+        self._session.add(new_row)
+        self._session.flush()
+        return new_row
+
+    def commit(self) -> None:
+        self._session.commit()

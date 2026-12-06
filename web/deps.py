@@ -12,10 +12,12 @@ from infrastructure.ml_client import HttpMLClient
 from infrastructure.repositories import (
     SqlAlchemyEquipmentRepository,
     SqlAlchemyPredictionRepository,
+    SqlAlchemyProfileRepository,
     SqlAlchemyUserRepository,
 )
 from services.app_service import AppService
 from services.gear_service import GearService
+from services.profile_service import ProfileService
 
 logger = logging.getLogger("web")
 ML_API_URL = os.getenv("ML_API_URL", "http://127.0.0.1:8000")
@@ -41,5 +43,16 @@ def get_gear_service() -> Generator[GearService, None, None]:
     try:
         repo = SqlAlchemyEquipmentRepository(session)
         yield GearService(repo=repo)
+    finally:
+        session.close()
+
+
+@contextmanager
+def get_profile_service() -> Generator[ProfileService, None, None]:
+    """Создаёт сессию БД и собирает ProfileService с внедрением зависимостей."""
+    session = SessionLocal()
+    try:
+        repo = SqlAlchemyProfileRepository(session)
+        yield ProfileService(repo=repo)
     finally:
         session.close()

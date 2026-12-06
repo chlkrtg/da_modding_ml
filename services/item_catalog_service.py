@@ -601,7 +601,9 @@ def _uti_sync_background_worker(
 
 
 def sync_user_items_from_server(session: Any, user_id: int) -> int:
-    """Синхронизирует предметы из data/uti/ (синхронно для <=50 файлов, в фоне для >50)."""
+    """Синхронизирует предметы из data/uti/ (синхронно при пустой БД, в фоне при обновлении)."""
+    from infrastructure.models import EquipmentItemModel
+
     if not UTI_SERVER_DIR.exists():
         return 0
 
@@ -614,7 +616,8 @@ def sync_user_items_from_server(session: Any, user_id: int) -> int:
     if _UTI_SYNC_STATE.get(user_id) == sig:
         return 0
 
-    if len(uti_files) <= 50:
+    existing_count = session.query(EquipmentItemModel).filter_by(user_id=user_id).count()
+    if len(uti_files) <= 50 or existing_count == 0:
         return _run_uti_sync_for_user(session, user_id, uti_files, sig)
 
     with _UTI_SYNC_LOCK:
