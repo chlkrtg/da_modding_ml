@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import desc, func, select
+from sqlalchemy import delete, desc, func, select, update
 from sqlalchemy.orm import Session
 
 from domain.ability_tree import schedule_user_abilities_seed
@@ -17,6 +17,8 @@ from infrastructure.models import (
     PredictionModel,
     UserAbilityModel,
     UserModel,
+    UserPassiveModel,
+    UserPersistentModel,
 )
 
 
@@ -380,3 +382,313 @@ class SqlAlchemyProfileRepository:
 
     def commit(self) -> None:
         self._session.commit()
+
+
+class SqlAlchemyModTreeRepository:
+    """Репозиторий для работы с модулями, древами способностей, пассивками и областями."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def list_modules(self, user_id: int) -> list[dict[str, Any]]:
+        mods = list(
+            self._session.scalars(
+                select(ModModuleModel)
+                .where(ModModuleModel.user_id == user_id)
+                .order_by(ModModuleModel.id.asc())
+            ).all()
+        )
+        return [m.to_dict() for m in mods]
+
+    def get_module(self, user_id: int, uid: str) -> ModModuleModel | None:
+        return self._session.scalars(
+            select(ModModuleModel).where(
+                ModModuleModel.user_id == user_id,
+                ModModuleModel.uid == uid,
+            )
+        ).first()
+
+    def save_module(
+        self,
+        user_id: int,
+        mode: str,
+        original_uid: str,
+        uid: str,
+        title: str,
+        description: str,
+        version: str,
+        image: str,
+        release_date: str,
+    ) -> dict[str, Any]:
+        if mode == "edit" and original_uid and original_uid.lower() != "campaign":
+            mod = self.get_module(user_id, original_uid)
+            if mod is None:
+                raise LookupError("Редактируемый модуль не найден")
+
+            if uid != original_uid:
+                if self.get_module(user_id, uid) is not None:
+                    raise ValueError(f"Модуль с UID '{uid}' уже существует")
+                self._session.execute(
+                    update(UserAbilityModel)
+                    .where(
+                        UserAbilityModel.user_id == user_id,
+                        UserAbilityModel.module_uid == original_uid,
+                    )
+                    .values(module_uid=uid)
+                )
+                mod.uid = uid
+
+            mod.title = title
+            mod.description = description
+            mod.version = version
+            mod.image = image
+            mod.release_date = release_date
+        else:
+            if self.get_module(user_id, uid) is not None:
+                raise ValueError(f"Модуль с UID '{uid}' уже существует")
+            mod = ModModuleModel(
+                user_id=user_id,
+                uid=uid,
+                title=title,
+                description=description,
+                version=version,
+                image=image,
+                release_date=release_date,
+            )
+            self._session.add(mod)
+
+        self._session.commit()
+        self._session.refresh(mod)
+        return mod.to_dict()
+
+    def delete_module(self, user_id: int, uid: str) -> bool:
+        mod = self.get_module(user_id, uid)
+        if mod is None:
+            return False
+        self._session.execute(
+            delete(UserAbilityModel).where(
+                UserAbilityModel.user_id == user_id,
+                UserAbilityModel.module_uid == uid,
+            )
+        )
+        self._session.delete(mod)
+        self._session.commit()
+        return True
+
+    def reset_campaign_abilities(self, user_id: int) -> None:
+        self._session.execute(
+            delete(UserAbilityModel).where(
+                UserAbilityModel.user_id == user_id,
+                UserAbilityModel.module_uid == "campaign",
+            )
+        )
+        self._session.commit()
+
+    def mark_module_exported(self, mod: ModModuleModel, exported_at: Any) -> None:
+        mod.last_exported_at = exported_at
+        self._session.commit()
+
+    def get_existing_school_prefixes(
+        self, user_id: int, module_uid: str, class_key: str
+    ) -> set[str]:
+        return set(
+            self._session.scalars(
+                select(UserAbilityModel.school_prefix).where(
+                    UserAbilityModel.user_id == user_id,
+                    UserAbilityModel.module_uid == module_uid,
+                    UserAbilityModel.class_key == class_key,
+                )
+            ).all()
+        )
+
+    def get_max_ability_id(self, user_id: int) -> int:
+        val = self._session.scalar(
+            select(func.max(UserAbilityModel.ability_id)).where(UserAbilityModel.user_id == user_id)
+        )
+        return int(val or 900000)
+
+    def list_custom_roots(
+        self, user_id: int, module_uid: str, class_key: str
+    ) -> list[UserAbilityModel]:
+        return list(
+            self._session.scalars(
+                select(UserAbilityModel).where(
+                    UserAbilityModel.user_id == user_id,
+                    UserAbilityModel.module_uid == module_uid,
+                    UserAbilityModel.class_key == class_key,
+                    UserAbilityModel.shape == "root",
+                    UserAbilityModel.is_custom.is_(True),
+                )
+            ).all()
+        )
+
+    def create_school_nodes(
+        self, prereq_ability: UserAbilityModel, root_ability: UserAbilityModel
+    ) -> dict[str, Any]:
+        self._session.add(prereq_ability)
+        self._session.add(root_ability)
+        self._session.commit()
+        self._session.refresh(root_ability)
+        return root_ability.to_node_dict()
+
+    def delete_custom_school(self, user_id: int, module_uid: str, school_prefix: str) -> bool:
+        custom_root = self._session.scalars(
+            select(UserAbilityModel).where(
+                UserAbilityModel.user_id == user_id,
+                UserAbilityModel.module_uid == module_uid,
+                UserAbilityModel.school_prefix == school_prefix,
+                UserAbilityModel.shape == "root",
+                UserAbilityModel.is_custom.is_(True),
+            )
+        ).first()
+        if custom_root is None:
+            return False
+
+        self._session.execute(
+            delete(UserAbilityModel).where(
+                UserAbilityModel.user_id == user_id,
+                UserAbilityModel.module_uid == module_uid,
+                UserAbilityModel.school_prefix == school_prefix,
+            )
+        )
+        self._session.commit()
+        return True
+
+    def get_existing_upgrade_ids(self, user_id: int, parent_id: int) -> set[int]:
+        return set(
+            self._session.scalars(
+                select(UserAbilityModel.ability_id).where(
+                    UserAbilityModel.user_id == user_id,
+                    UserAbilityModel.ability_id >= parent_id + 1,
+                    UserAbilityModel.ability_id <= parent_id + 9,
+                )
+            ).all()
+        )
+
+    def create_ability_node(self, ability: UserAbilityModel) -> dict[str, Any]:
+        self._session.add(ability)
+        self._session.commit()
+        self._session.refresh(ability)
+        return ability.to_node_dict()
+
+    def get_ability(
+        self, user_id: int, module_uid: str, ability_id: int
+    ) -> UserAbilityModel | None:
+        return self._session.scalars(
+            select(UserAbilityModel).where(
+                UserAbilityModel.user_id == user_id,
+                UserAbilityModel.module_uid == module_uid,
+                UserAbilityModel.ability_id == ability_id,
+            )
+        ).first()
+
+    def list_module_abilities(self, user_id: int, module_uid: str) -> list[UserAbilityModel]:
+        return list(
+            self._session.scalars(
+                select(UserAbilityModel).where(
+                    UserAbilityModel.user_id == user_id,
+                    UserAbilityModel.module_uid == module_uid,
+                )
+            ).all()
+        )
+
+    def add_and_commit_ability(self, ability: UserAbilityModel) -> dict[str, Any]:
+        self._session.add(ability)
+        self._session.commit()
+        self._session.refresh(ability)
+        return ability.to_node_dict()
+
+    def delete_ability_and_commit(self, ability: UserAbilityModel) -> None:
+        self._session.delete(ability)
+        self._session.commit()
+
+    def commit(self) -> None:
+        self._session.commit()
+
+    def create_passive(
+        self, user_id: int, module_uid: str, property_id: int, modifier: float, custom_label: str
+    ) -> int:
+        max_pid = self._session.scalar(
+            select(func.max(UserPassiveModel.passive_id)).where(UserPassiveModel.user_id == user_id)
+        )
+        new_pid = max(int(max_pid or 900000) + 1, 900001)
+        label = custom_label or f"MOD_PASSIVE_{new_pid}"
+        row = UserPassiveModel(
+            user_id=user_id,
+            module_uid=module_uid,
+            passive_id=new_pid,
+            label=label,
+            property_id=property_id,
+            modifier=modifier,
+        )
+        self._session.add(row)
+        self._session.commit()
+        return new_pid
+
+    def delete_passive(self, user_id: int, module_uid: str, passive_id: int) -> bool:
+        row = self._session.scalars(
+            select(UserPassiveModel).where(
+                UserPassiveModel.user_id == user_id,
+                UserPassiveModel.module_uid == module_uid,
+                UserPassiveModel.passive_id == passive_id,
+            )
+        ).first()
+        if row is None:
+            return False
+        self._session.delete(row)
+        self._session.commit()
+        return True
+
+    def create_persistent(
+        self,
+        user_id: int,
+        module_uid: str,
+        shape_type: int,
+        radius: float,
+        param_2: float,
+        custom_id: int,
+    ) -> int:
+        if custom_id > 0:
+            exists = self._session.scalars(
+                select(UserPersistentModel.id).where(
+                    UserPersistentModel.user_id == user_id,
+                    UserPersistentModel.module_uid == module_uid,
+                    UserPersistentModel.persistent_id == custom_id,
+                )
+            ).first()
+            if exists is not None:
+                raise ValueError(f"Область с ID {custom_id} уже существует в этом модуле")
+            new_aid = custom_id
+        else:
+            max_aid = self._session.scalar(
+                select(func.max(UserPersistentModel.persistent_id)).where(
+                    UserPersistentModel.user_id == user_id
+                )
+            )
+            new_aid = max(int(max_aid or 900000) + 1, 900001)
+
+        row = UserPersistentModel(
+            user_id=user_id,
+            module_uid=module_uid,
+            persistent_id=new_aid,
+            shape_type=shape_type,
+            radius=radius,
+            param_2=param_2,
+        )
+        self._session.add(row)
+        self._session.commit()
+        return new_aid
+
+    def delete_persistent(self, user_id: int, module_uid: str, persistent_id: int) -> bool:
+        row = self._session.scalars(
+            select(UserPersistentModel).where(
+                UserPersistentModel.user_id == user_id,
+                UserPersistentModel.module_uid == module_uid,
+                UserPersistentModel.persistent_id == persistent_id,
+            )
+        ).first()
+        if row is None:
+            return False
+        self._session.delete(row)
+        self._session.commit()
+        return True

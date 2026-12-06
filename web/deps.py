@@ -11,6 +11,7 @@ from infrastructure.db import SessionLocal
 from infrastructure.ml_client import HttpMLClient
 from infrastructure.repositories import (
     SqlAlchemyEquipmentRepository,
+    SqlAlchemyModTreeRepository,
     SqlAlchemyPredictionRepository,
     SqlAlchemyProfileRepository,
     SqlAlchemyUserRepository,
@@ -18,6 +19,7 @@ from infrastructure.repositories import (
 from services.app_service import AppService
 from services.gear_service import GearService
 from services.profile_service import ProfileService
+from services.tree_service import ModTreeService
 
 logger = logging.getLogger("web")
 ML_API_URL = os.getenv("ML_API_URL", "http://127.0.0.1:8000")
@@ -54,5 +56,16 @@ def get_profile_service() -> Generator[ProfileService, None, None]:
     try:
         repo = SqlAlchemyProfileRepository(session)
         yield ProfileService(repo=repo)
+    finally:
+        session.close()
+
+
+@contextmanager
+def get_tree_service() -> Generator[ModTreeService, None, None]:
+    """Создаёт сессию БД и собирает ModTreeService с внедрением зависимостей."""
+    session = SessionLocal()
+    try:
+        repo = SqlAlchemyModTreeRepository(session)
+        yield ModTreeService(repo=repo)
     finally:
         session.close()
