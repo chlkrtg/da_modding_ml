@@ -9,6 +9,14 @@ from typing import Any
 
 import pandas as pd
 
+from domain.equipment import (
+    PRIMARY_ATTRIBUTES,
+    STAT_KEY_TO_RU,
+    compute_armor_rating,
+    compute_property_magnitude,
+    compute_requirement_value,
+    compute_weapon_damage_dps,
+)
 from infrastructure.bioware import (
     DA2_SAVE_STAT_INDEX_MAP,
     load_tlk_strings,
@@ -56,13 +64,14 @@ BASE_ID_TO_ICON_STEM: dict[int, str] = {
 
 
 def _resolve_existing_icon(
-        raw_icon: str,
-        slot: str = "main_hand",
-        guicolor: int = 0,
-        is_unique: bool = False,
-        base_item_id: int = 0,
+    raw_icon: str,
+    slot: str = "main_hand",
+    guicolor: int = 0,
+    is_unique: bool = False,
+    base_item_id: int = 0,
 ) -> str:
-    """Подбирает иконку _0.._5 из web/static/img/ по типу предмета, guicolor материала или редкости."""
+    """Подбирает иконку _0.._5 из web/static/img/ по типу предмета,
+    guicolor материала или редкости."""
     clean = (raw_icon.rsplit(".", 1)[0] if "." in raw_icon else raw_icon).strip()
     slot_stems = {
         "main_hand": "ico_1h_sword",
@@ -163,11 +172,11 @@ def _slot_from_equippable_bits(bits: int, base_id: int) -> str:
 
 @lru_cache(maxsize=1)
 def load_item_tables() -> (
-        tuple[
-            dict[int, dict[str, Any]],
-            dict[int, dict[str, Any]],
-            dict[int, dict[str, Any]],
-        ]
+    tuple[
+        dict[int, dict[str, Any]],
+        dict[int, dict[str, Any]],
+        dict[int, dict[str, Any]],
+    ]
 ):
     """Загружает и кэширует itm_base.gda, item_materials.gda и item_properties.gda."""
     base_map: dict[int, dict[str, Any]] = {}
@@ -224,40 +233,6 @@ def load_item_tables() -> (
 
     return base_map, mat_map, prop_map
 
-# Официальная таблица PropertyData(LVL) из property_data.gda:
-# ключ = уровень предмета, значение = (Armor, Resistance, Attack, Defense)
-PROPERTY_DATA_BY_LEVEL: dict[int, tuple[int, int, int, int]] = {
-    1: (90, 90, 60, 60),
-    2: (98, 98, 64, 64),
-    3: (107, 107, 68, 68),
-    4: (116, 116, 73, 73),
-    5: (126, 126, 78, 78),
-    6: (137, 137, 83, 83),
-    7: (149, 149, 89, 89),
-    8: (162, 162, 95, 95),
-    9: (177, 177, 102, 102),
-    10: (193, 193, 109, 109),
-    11: (211, 211, 117, 117),
-    12: (230, 230, 125, 125),
-    13: (251, 251, 134, 134),
-    14: (274, 274, 143, 143),
-    15: (299, 299, 153, 153),
-    16: (326, 326, 164, 164),
-    17: (356, 356, 176, 176),
-    18: (389, 389, 189, 189),
-    19: (425, 425, 203, 203),
-    20: (464, 464, 218, 218),
-    21: (507, 507, 234, 234),
-    22: (554, 554, 251, 251),
-    23: (605, 605, 269, 269),
-    24: (661, 661, 289, 289),
-    25: (722, 722, 310, 310),
-    26: (789, 789, 333, 333),
-    27: (862, 862, 357, 357),
-    28: (942, 942, 383, 383),
-    29: (1029, 1029, 411, 411),
-    30: (1124, 1124, 441, 441),
-}
 
 def resolve_uti_presentation(parsed: dict[str, Any]) -> dict[str, Any]:
     """Расшифровывает BaseItem, Material и PropertiesList .uti по таблицам .gda и TLK."""
@@ -267,7 +242,10 @@ def resolve_uti_presentation(parsed: dict[str, Any]) -> dict[str, Any]:
     scalable_props: list[dict[str, Any]] = []
     base_item_id = int(parsed.get("base_item") or 0)
     material_id = int(parsed.get("material") or 0)
-    raw_item_level = int(parsed.get("item_level") if parsed.get("item_level") is not None else parsed.get("level") or 0)
+    raw_lvl_val = parsed.get("item_level")
+    if raw_lvl_val is None:
+        raw_lvl_val = parsed.get("level")
+    raw_item_level = int(raw_lvl_val or 0)
     is_unique = bool(int(parsed.get("unique") or 0))
     prop_ids_all = {int(p.get("property_id") or 0) for p in (parsed.get("properties") or [])}
     is_scalable = (9115 in prop_ids_all) and (base_item_id not in (4000, 4100))
@@ -342,49 +320,22 @@ def resolve_uti_presentation(parsed: dict[str, Any]) -> dict[str, Any]:
     display_lines: list[str] = []
 
     base_speed = float(base_info.get("speed") or 1.0)
-    p_arm, p_res, p_atk, p_def = PROPERTY_DATA_BY_LEVEL.get(
-        min(30, max(1, effective_level)), PROPERTY_DATA_BY_LEVEL[1]
-    )
 
-    if slot == "main_hand" and base_item_id in (1000, 1001, 1100, 1101, 1102, 1200):
-        weapon_curves: dict[int, tuple[float, float, float, float]] = {
-            1000: (1.243, 1.342, 2.338, 2.523),  # Одноручное
-            1001: (1.429, 1.543, 2.343, 2.530),  # Двуручное
-            1100: (1.557, 1.682, 2.881, 3.111),  # Кинжал
-            1101: (4.983, 5.381, 4.684, 5.059),  # Лук
-            1102: (4.983, 5.381, 4.684, 5.059),  # Арбалет
-            1200: (1.714, 1.851, 2.331, 2.518),  # Посох
-        }
-        b_dmg, l_dmg, b_dps, l_dps = weapon_curves[base_item_id]
-        dmg_val = max(1, round(b_dmg + l_dmg * effective_level))
-        dps_val = max(1, round(b_dps + l_dps * effective_level))
-        elem_label = "дух" if base_item_id == 1200 else "физический"
-        display_lines.append(f"{dmg_val} урона ({elem_label}) ({dps_val} в сек.)")
+    if slot == "main_hand":
+        dmg_info = compute_weapon_damage_dps(base_item_id, effective_level)
+        if dmg_info is not None:
+            dmg_val, dps_val, elem_label = dmg_info
+            display_lines.append(f"{dmg_val} урона ({elem_label}) ({dps_val} в сек.)")
 
-    if slot in ("armor", "helm", "gloves", "boots", "off_hand") and base_item_id in (2000, 2100, 2200, 2300, 2400):
-        icon_low = icon.lower()
-        if slot == "off_hand" or base_item_id == 2400:
-            prop_scale = 0.5
-        elif "heavy" in icon_low:
-            prop_scale = 0.5
-        elif "medium" in icon_low:
-            prop_scale = 0.4625
-        else:
-            prop_scale = 0.425
-        armor_val = max(1, round(p_arm * prop_scale * powerscale))
+    armor_val = compute_armor_rating(slot, base_item_id, effective_level, powerscale, icon)
+    if armor_val is not None:
         stat_bonuses["Armor_Scaled"] = round(stat_bonuses.get("Armor_Scaled", 0.0) + armor_val, 2)
         display_lines.append(f"{armor_val} ед. брони")
 
     def _make_req_line(tpl: str, pwr: float) -> str:
-        req_scale = 1.1 if (is_unique or powerscale > 1.05 or material_id > 0) else 1.0
-        low_tpl = tpl.lower()
-        if slot in ("armor", "helm", "gloves", "boots"):
-            if any(w in low_tpl for w in ("телослож", "воли", "constitution", "willpower")):
-                req_val = round((10.0 + 0.25 * effective_level) * req_scale)
-            else:
-                req_val = round((10.0 + 0.75 * effective_level) * req_scale)
-        else:
-            req_val = round((10.0 + effective_level) * req_scale * 1.1)
+        req_val = compute_requirement_value(
+            slot, effective_level, tpl, is_unique, powerscale, material_id
+        )
         return _format_property_line(float(req_val), tpl, power=pwr)
 
     for prop in parsed.get("properties") or []:
@@ -408,58 +359,18 @@ def resolve_uti_presentation(parsed: dict[str, Any]) -> dict[str, Any]:
             continue
 
         skey_preview = DA2_SAVE_STAT_INDEX_MAP.get(int0, "") if effect_id == 104 else ""
-
-        wiki_other_curves: dict[str, tuple[float, float]] = {
-            "Strength": (1.0, 0.1),
-            "Dexterity": (1.0, 0.1),
-            "Magic": (1.0, 0.1),
-            "Cunning": (1.0, 0.1),
-            "Willpower": (1.0, 0.1),
-            "Constitution": (1.0, 0.1),
-            "Critical_Hit_Chance_Bonus": (4.0, 0.1),
-            "Damage_Critical_Bonus_Factor": (10.0, 0.25),
-            "Damage_Physical_Bonus_Factor": (8.0, 0.1),
-            "Damage_Ability_Bonus_Factor": (8.0, 0.1),
-            "Damage_Fire_Bonus_Factor": (10.0, 0.25),
-            "Damage_Cold_Bonus_Factor": (10.0, 0.25),
-            "Damage_Electricity_Bonus_Factor": (10.0, 0.25),
-            "Damage_Nature_Bonus_Factor": (10.0, 0.25),
-            "Damage_Spirit_Bonus_Factor": (10.0, 0.25),
-            "Animation_Speed_Modifier": (4.0, 0.05),
-            "Damage_Resistance": (5.0, 0.25),
-            "Magic_Resistance": (5.0, 0.25),
-            "Force_Resistance": (8.0, 0.25),
-            "Threat_Modifier": (15.0, 0.25),
-        }
-
-        if int0 == -1000:
-            raw_val = float(round((1.0 + 0.025 * effective_level) * powerscale * power))
-        elif scaling_vec and skey_preview in ("Defense_Absolute", "Defense_Scaled"):
-            raw_val = float(round(p_def * 0.25 * powerscale * power))
-        elif scaling_vec and skey_preview in ("Attack_Absolute", "Attack_Scaled"):
-            raw_val = float(round(p_atk * 0.5 * powerscale * power))
-        elif scaling_vec and skey_preview.endswith("_Resistance_Scaled"):
-            raw_val = float(round(p_res * powerscale * power))
-        elif scaling_vec and skey_preview in ("Health", "Mana"):
-            raw_val = float(round((2.0 + 2.0 * effective_level) * powerscale * power))
-        elif skey_preview.startswith(("Health_Regeneration", "Mana_Regeneration")):
-            base_regen = float1 if float1 > 0 else 5.0
-            raw_val = float(round(base_regen * powerscale * power))
-        elif scaling_vec and skey_preview in wiki_other_curves:
-            b_val, l_val = wiki_other_curves[skey_preview]
-            raw_val = float(round((b_val + l_val * effective_level) * powerscale * power))
-        elif scaling_vec and "к урону от" in tlk_template.lower() and "%" not in tlk_template:
-            weapon_base_dmg = (
-                1.714 + 1.851 * effective_level
-                if base_item_id == 1200
-                else (1.429 + 1.543 * effective_level)
-            )
-            raw_val = float(round(weapon_base_dmg * 0.2 * powerscale * power))
-        elif scaling_vec and tlk_template.lower().endswith("урона") and "%" in tlk_template:
-            raw_val = float(round((8.0 + 0.1 * effective_level) * powerscale * power))
-        else:
-            raw_val = (float1 + effective_level * float0 * powerscale * power) if scaling_vec else float1
-        val = round(raw_val, 2)
+        val = compute_property_magnitude(
+            effective_level=effective_level,
+            powerscale=powerscale,
+            power=power,
+            scaling_vec=scaling_vec,
+            int0=int0,
+            float0=float0,
+            float1=float1,
+            stat_key=skey_preview,
+            tlk_template=tlk_template,
+            base_item_id=base_item_id,
+        )
 
         stat_key_for_scale = ""
         if effect_id == 104 and ptype in (1, 5):
@@ -490,17 +401,12 @@ def resolve_uti_presentation(parsed: dict[str, Any]) -> dict[str, Any]:
             display_lines.append(_make_req_line(tlk_template, power))
         elif ptype in (1, 5) and effect_id == 104:
             if int0 == -1000:
-                for attr in (
-                        "Strength",
-                        "Dexterity",
-                        "Magic",
-                        "Cunning",
-                        "Willpower",
-                        "Constitution",
-                ):
+                for attr in PRIMARY_ATTRIBUTES:
                     stat_bonuses[attr] = round(stat_bonuses.get(attr, 0.0) + val, 2)
                 display_lines.append(
-                    _format_property_line(val, tlk_template, "ALL_ATTRIBUTES", str(pmeta["label"]), power=power)
+                    _format_property_line(
+                        val, tlk_template, "ALL_ATTRIBUTES", str(pmeta["label"]), power=power
+                    )
                 )
             elif int0 in DA2_SAVE_STAT_INDEX_MAP:
                 skey = DA2_SAVE_STAT_INDEX_MAP[int0]
@@ -510,7 +416,9 @@ def resolve_uti_presentation(parsed: dict[str, Any]) -> dict[str, Any]:
                 )
             else:
                 display_lines.append(
-                    _format_property_line(val, tlk_template, power=power) if tlk_template else str(pmeta["label"])
+                    _format_property_line(val, tlk_template, power=power)
+                    if tlk_template
+                    else str(pmeta["label"])
                 )
         else:
             display_lines.append(
@@ -558,16 +466,65 @@ _UTI_SYNC_IN_PROGRESS: set[int] = set()
 _UTI_SYNC_LOCK = threading.Lock()
 
 
+def _clean_uti_str(val: Any, max_len: int = 250) -> str:
+    return str(val or "").replace("\x00", "").strip()[:max_len]
+
+
+def build_item_payload_from_uti(raw_bytes: bytes, fallback_tag: str = "") -> dict[str, Any]:
+    """Разбирает байты .uti/.xml и формирует единый словарь полей для сохранения в БД."""
+    parsed = parse_uti_item(raw_bytes)
+    tlk = load_tlk_strings()
+
+    tag_val = _clean_uti_str(parsed.get("tag") or parsed.get("resref") or fallback_tag, 120)
+    resolved = resolve_uti_presentation(parsed)
+
+    parsed["tag"] = _clean_uti_str(parsed.get("tag"), 120)
+    parsed["resref"] = _clean_uti_str(parsed.get("resref"), 120)
+    parsed["base_type_name"] = _clean_uti_str(resolved["base_type_name"], 120)
+    parsed["material_name"] = _clean_uti_str(resolved["material_name"], 120)
+    parsed["material_color"] = _clean_uti_str(resolved["material_color"], 32)
+    parsed["item_level"] = int(resolved["item_level"])
+    parsed["level_req"] = int(resolved["level_req"])
+    parsed["is_scalable"] = bool(resolved["is_scalable"])
+    parsed["powerscale"] = float(resolved["powerscale"])
+    parsed["base_speed"] = float(resolved["base_speed"])
+    parsed["base_item_id"] = int(resolved["base_item_id"])
+    parsed["is_unique"] = bool(resolved["is_unique"])
+    parsed["scalable_props"] = resolved["scalable_props"]
+    parsed["display_lines"] = [_clean_uti_str(x, 250) for x in resolved["display_lines"]]
+    parsed["name"] = _clean_uti_str(parsed.get("name"), 250)
+    parsed["description"] = str(parsed.get("description") or "").replace("\x00", "").strip()
+
+    name_strref = int(parsed.get("name_strref") or 0)
+    desc_strref = int(parsed.get("desc_strref") or 0)
+    item_name = _clean_uti_str(
+        parsed["name"] or tlk.get(name_strref, "") or tag_val or parsed["base_type_name"],
+        250,
+    )
+    item_desc = (
+        str(parsed["description"] or tlk.get(desc_strref, "") or "").replace("\x00", "").strip()
+    )
+
+    return {
+        "item_tag": tag_val,
+        "name": item_name,
+        "slot": _clean_uti_str(resolved["slot"], 32),
+        "item_type": _clean_uti_str(resolved["base_type_name"], 64),
+        "level_req": int(resolved["level_req"]),
+        "icon": _clean_uti_str(resolved["icon"], 120),
+        "description": item_desc,
+        "stats": resolved["stat_bonuses"],
+        "raw_fields": parsed,
+    }
+
+
 def _run_uti_sync_for_user(
-        session: Any, user_id: int, uti_files: list[Path], sig: tuple[int, float]
+    session: Any, user_id: int, uti_files: list[Path], sig: tuple[int, float]
 ) -> int:
     """Выполняет пакетную синхронизацию .uti файлов в БД пользователя."""
     from sqlalchemy import select
 
     from infrastructure.models import EquipmentItemModel
-
-    def _clean_str(val: Any, max_len: int = 250) -> str:
-        return str(val or "").replace("\x00", "").strip()[:max_len]
 
     existing_by_tag = {
         row.item_tag: row
@@ -576,87 +533,48 @@ def _run_uti_sync_for_user(
         ).all()
         if row.item_tag
     }
-    tlk = load_tlk_strings()
+
     changed_count = 0
 
     for fpath in uti_files:
         try:
-            parsed = parse_uti_item(fpath.read_bytes())
+            item_data = build_item_payload_from_uti(fpath.read_bytes(), fpath.stem)
         except Exception:
             continue
 
-        tag_val = _clean_str(parsed.get("tag") or parsed.get("resref") or fpath.stem, 120)
+        tag_val = item_data["item_tag"]
         if not tag_val:
             continue
 
-        resolved = resolve_uti_presentation(parsed)
-        parsed["tag"] = _clean_str(parsed.get("tag"), 120)
-        parsed["resref"] = _clean_str(parsed.get("resref"), 120)
-        parsed["base_type_name"] = _clean_str(resolved["base_type_name"], 120)
-        parsed["material_name"] = _clean_str(resolved["material_name"], 120)
-        parsed["material_color"] = _clean_str(resolved["material_color"], 32)
-        parsed["item_level"] = int(resolved["item_level"])
-        parsed["level_req"] = int(resolved["level_req"])
-        parsed["is_scalable"] = bool(resolved["is_scalable"])
-        parsed["powerscale"] = float(resolved["powerscale"])
-        parsed["base_speed"] = float(resolved["base_speed"])
-        parsed["base_item_id"] = int(resolved["base_item_id"])
-        parsed["is_unique"] = bool(resolved["is_unique"])
-        parsed["scalable_props"] = resolved["scalable_props"]
-        parsed["display_lines"] = [_clean_str(x, 250) for x in resolved["display_lines"]]
-        parsed["name"] = _clean_str(parsed.get("name"), 250)
-        parsed["description"] = str(parsed.get("description") or "").replace("\x00", "").strip()
-
-        name_strref = int(parsed.get("name_strref") or 0)
-        desc_strref = int(parsed.get("desc_strref") or 0)
-        item_name = _clean_str(
-            parsed["name"] or tlk.get(name_strref, "") or tag_val or parsed["base_type_name"],
-            250,
-        )
-        item_desc = (
-            str(parsed["description"] or tlk.get(desc_strref, "") or "").replace("\x00", "").strip()
-        )
-        item_slot = _clean_str(resolved["slot"], 32)
-        item_type = _clean_str(resolved["base_type_name"], 64)
-        item_icon = _clean_str(resolved["icon"], 120)
-        item_level_req = int(resolved["level_req"])
-
+        parsed = item_data["raw_fields"]
         existing_row = existing_by_tag.get(tag_val)
         if existing_row is not None:
             old_raw = existing_row.raw_fields or {}
             if (
-                    existing_row.icon != item_icon
-                    or existing_row.name != item_name
-                    or existing_row.description != item_desc
-                    or existing_row.level_req != item_level_req
-                    or existing_row.stats != resolved["stat_bonuses"]
-                    or old_raw.get("item_level") != parsed["item_level"]
-                    or old_raw.get("display_lines") != parsed["display_lines"]
-                    or old_raw.get("scalable_props") != parsed["scalable_props"]
+                existing_row.icon != item_data["icon"]
+                or existing_row.name != item_data["name"]
+                or existing_row.description != item_data["description"]
+                or existing_row.level_req != item_data["level_req"]
+                or existing_row.stats != item_data["stats"]
+                or old_raw.get("item_level") != parsed["item_level"]
+                or old_raw.get("display_lines") != parsed["display_lines"]
+                or old_raw.get("scalable_props") != parsed["scalable_props"]
             ):
-                existing_row.name = item_name
-                existing_row.slot = item_slot
-                existing_row.item_type = item_type
-                existing_row.level_req = item_level_req
-                existing_row.icon = item_icon
-                existing_row.description = item_desc
-                existing_row.stats = resolved["stat_bonuses"]
+                existing_row.name = item_data["name"]
+                existing_row.slot = item_data["slot"]
+                existing_row.item_type = item_data["item_type"]
+                existing_row.level_req = item_data["level_req"]
+                existing_row.icon = item_data["icon"]
+                existing_row.description = item_data["description"]
+                existing_row.stats = item_data["stats"]
                 existing_row.raw_fields = parsed
                 changed_count += 1
             continue
 
         new_item = EquipmentItemModel(
             user_id=user_id,
-            item_tag=tag_val,
-            name=item_name,
-            slot=item_slot,
-            item_type=item_type,
             class_restriction="all",
-            level_req=item_level_req,
-            icon=item_icon,
-            description=item_desc,
-            stats=resolved["stat_bonuses"],
-            raw_fields=parsed,
+            **item_data,
         )
         session.add(new_item)
         existing_by_tag[tag_val] = new_item
@@ -669,7 +587,7 @@ def _run_uti_sync_for_user(
 
 
 def _uti_sync_background_worker(
-        user_id: int, uti_files: list[Path], sig: tuple[int, float]
+    user_id: int, uti_files: list[Path], sig: tuple[int, float]
 ) -> None:
     """Фоновый воркер загрузки больших каталогов .uti без блокировки страницы /gear."""
     from infrastructure.db import SessionLocal
@@ -713,58 +631,15 @@ def sync_user_items_from_server(session: Any, user_id: int) -> int:
     return 0
 
 
-STAT_KEY_TO_RU: dict[str, tuple[str, bool]] = {
-    "Strength": ("к силе", False),
-    "Dexterity": ("к ловкости", False),
-    "Magic": ("к магии", False),
-    "Cunning": ("к хитрости", False),
-    "Willpower": ("к силе воли", False),
-    "Constitution": ("к телосложению", False),
-    "Health": ("к здоровью", False),
-    "Mana": ("к мане / выносливости", False),
-    "Attack_Absolute": ("к атаке", False),
-    "Defense_Absolute": ("к защите", False),
-    "Armor_Scaled": ("к броне", False),
-    "Critical_Hit_Chance_Bonus": ("шанса критического удара", True),
-    "Damage_Critical_Bonus_Factor": ("критического урона", True),
-    "Animation_Speed_Modifier": ("скорости атаки", True),
-    "Damage_Physical_Bonus_Factor": ("физического урона", True),
-    "Damage_Ability_Bonus_Factor": ("урона от способностей", True),
-    "Damage_Resistance": ("сопротивления урону", True),
-    "Magic_Resistance": ("сопротивления магии", True),
-    "Force_Resistance": ("устойчивости к отбрасыванию", False),
-    "Fire_Resistance_Scaled": ("сопротивления огню", False),
-    "Cold_Resistance_Scaled": ("сопротивления холоду", False),
-    "Electricity_Resistance_Scaled": ("сопротивления электричеству", False),
-    "Nature_Resistance_Scaled": ("сопротивления силам природы", False),
-    "Spirit_Resistance_Scaled": ("сопротивления магии духа", False),
-    "Damage_Fire_Bonus_Factor": ("урона от огня", True),
-    "Damage_Cold_Bonus_Factor": ("урона от холода", True),
-    "Damage_Electricity_Bonus_Factor": ("урона от электричества", True),
-    "Damage_Nature_Bonus_Factor": ("урона от сил природы", True),
-    "Damage_Spirit_Bonus_Factor": ("урона от магии духа", True),
-    "Health_Regeneration": ("восстановления здоровья", False),
-    "Mana_Regeneration": ("восстановления маны / выносливости", False),
-    "Threat_Modifier": ("уровня угрозы", True),
-    "Money_Drop_Bonus": ("находимого золота", True),
-    "XP_Bonus": ("получаемого опыта", True),
-    "Defense_Scaled": ("к защите", False),
-    "Attack_Scaled": ("к атаке", False),
-    "Health_Regeneration_Combat": ("к восстановлению здоровья в бою", False),
-    "Health_Regeneration_Out_Of_Combat": ("к восстановлению здоровья вне боя", False),
-    "Mana_Regeneration_Combat": ("к восстановлению маны / выносливости в бою", False),
-    "Mana_Regeneration_Out_Of_Combat": ("к восстановлению маны / выносливости вне боя", False),
-}
-
-
 def _format_property_line(
-        val: float,
-        tlk_template: str,
-        stat_key: str = "",
-        fallback_label: str = "",
-        power: float = 1.0,
+    val: float,
+    tlk_template: str,
+    stat_key: str = "",
+    fallback_label: str = "",
+    power: float = 1.0,
 ) -> str:
-    """Форматирует строку свойства предмета из TLK-шаблона (namestrref) или русского словаря статов."""
+    """Форматирует строку свойства предмета из TLK-шаблона (namestrref)
+    или русского словаря статов."""
     val_str = f"{abs(val):g}"
     pow_str = f"{abs(power):g}"
     sign = "+" if val >= 0 else "-"
@@ -772,7 +647,15 @@ def _format_property_line(
     if tlk_template:
         tpl = tlk_template.strip()
         if tpl.lower().startswith(("требование:", "ограничение:", "requires", "restriction")):
-            for placeholder in ("<powervalue/>", "<PowerValue/>", "<Value>", "<value>", "#Value#", "%d", "%s"):
+            for placeholder in (
+                "<powervalue/>",
+                "<PowerValue/>",
+                "<Value>",
+                "<value>",
+                "#Value#",
+                "%d",
+                "%s",
+            ):
                 tpl = tpl.replace(placeholder, val_str)
             return tpl
 
@@ -786,17 +669,17 @@ def _format_property_line(
             return tpl
 
         for placeholder in (
-                "<powervalue/>",
-                "<PowerValue/>",
-                "<powervaluex100/>",
-                "<PowerValuex100/>",
-                "<Value>",
-                "<value>",
-                "#Value#",
-                "#value#",
-                "%d",
-                "%s",
-                "%f",
+            "<powervalue/>",
+            "<PowerValue/>",
+            "<powervaluex100/>",
+            "<PowerValuex100/>",
+            "<Value>",
+            "<value>",
+            "#Value#",
+            "#value#",
+            "%d",
+            "%s",
+            "%f",
         ):
             if placeholder in tpl:
                 return tpl.replace(placeholder, val_str)

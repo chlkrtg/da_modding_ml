@@ -121,7 +121,8 @@ def compute_property_magnitude(
     elif scaling_vec and stat_key in ("Attack_Absolute", "Attack_Scaled"):
         raw_val = float(round(p_atk * 0.5 * powerscale * power))
     elif scaling_vec and stat_key.endswith("_Resistance_Scaled"):
-        raw_val = float(round(p_res * powerscale * power))
+        rune_mult = 2.0 if int(base_item_id) in (4000, 4100) else 1.0
+        raw_val = float(round(p_res * rune_mult * powerscale * power))
     elif scaling_vec and stat_key in ("Health", "Mana"):
         raw_val = float(round((2.0 + 2.0 * lvl) * powerscale * power))
     elif stat_key.startswith(("Health_Regeneration", "Mana_Regeneration")):
@@ -131,9 +132,7 @@ def compute_property_magnitude(
         b_val, l_val = STAT_SCALING_CURVES[stat_key]
         raw_val = float(round((b_val + l_val * lvl) * powerscale * power))
     elif scaling_vec and "к урону от" in tlk_template.lower() and "%" not in tlk_template:
-        weapon_base_dmg = (
-            1.714 + 1.851 * lvl if base_item_id == 1200 else (1.429 + 1.543 * lvl)
-        )
+        weapon_base_dmg = 1.714 + 1.851 * lvl if base_item_id == 1200 else (1.429 + 1.543 * lvl)
         raw_val = float(round(weapon_base_dmg * 0.2 * powerscale * power))
     elif scaling_vec and tlk_template.lower().endswith("урона") and "%" in tlk_template:
         raw_val = float(round((8.0 + 0.1 * lvl) * powerscale * power))
@@ -169,3 +168,106 @@ def calculate_character_stats(
             totals[sk] = totals.get(sk, 0.0) + float(val or 0.0)
 
     return {k: round(v, 2) for k, v in totals.items()}
+
+
+ARMOR_BASE_IDS: frozenset[int] = frozenset({2000, 2100, 2200, 2300, 2400})
+ARMOR_SLOTS: frozenset[str] = frozenset({"armor", "helm", "gloves", "boots", "off_hand"})
+
+
+def compute_weapon_damage_dps(
+    base_item_id: int, effective_level: int
+) -> tuple[int, int, str] | None:
+    """Возвращает (урон, урон_в_сек, стихия) для оружия по BaseItem и уровню предмета."""
+    curve = WEAPON_SCALING_CURVES.get(int(base_item_id))
+    if curve is None:
+        return None
+    lvl = max(1, int(effective_level))
+    b_dmg, l_dmg, b_dps, l_dps = curve
+    dmg_val = max(1, round(b_dmg + l_dmg * lvl))
+    dps_val = max(1, round(b_dps + l_dps * lvl))
+    elem_label = "дух" if int(base_item_id) == 1200 else "физический"
+    return dmg_val, dps_val, elem_label
+
+
+def compute_armor_rating(
+    slot: str,
+    base_item_id: int,
+    effective_level: int,
+    powerscale: float,
+    icon_name: str = "",
+) -> int | None:
+    """Возвращает рейтинг брони для доспеха, шлема, перчаток, сапог или щита."""
+    if slot not in ARMOR_SLOTS or int(base_item_id) not in ARMOR_BASE_IDS:
+        return None
+    p_arm, _, _, _ = get_property_data_row(effective_level)
+    icon_low = icon_name.lower()
+    if slot == "off_hand" or int(base_item_id) == 2400 or "heavy" in icon_low:
+        prop_scale = 0.5
+    elif "medium" in icon_low:
+        prop_scale = 0.4625
+    else:
+        prop_scale = 0.425
+    return max(1, round(p_arm * prop_scale * float(powerscale)))
+
+
+def compute_requirement_value(
+    slot: str,
+    effective_level: int,
+    template: str,
+    is_unique: bool = False,
+    powerscale: float = 1.0,
+    material_id: int = 0,
+) -> int:
+    """Вычисляет числовое требование к атрибуту для экипировки."""
+    lvl = max(1, int(effective_level))
+    req_scale = 1.1 if (is_unique or powerscale > 1.05 or material_id > 0) else 1.0
+    low_tpl = template.lower()
+    if slot in ("armor", "helm", "gloves", "boots"):
+        if any(w in low_tpl for w in ("телослож", "воли", "constitution", "willpower")):
+            return round((10.0 + 0.25 * lvl) * req_scale)
+        return round((10.0 + 0.75 * lvl) * req_scale)
+    return round((10.0 + lvl) * req_scale * 1.1)
+
+
+STAT_KEY_TO_RU: dict[str, tuple[str, bool]] = {
+    "Strength": ("к силе", False),
+    "Dexterity": ("к ловкости", False),
+    "Magic": ("к магии", False),
+    "Cunning": ("к хитрости", False),
+    "Willpower": ("к силе воли", False),
+    "Constitution": ("к телосложению", False),
+    "Health": ("к здоровью", False),
+    "Mana": ("к мане / выносливости", False),
+    "Attack_Absolute": ("к атаке", False),
+    "Defense_Absolute": ("к защите", False),
+    "Armor_Scaled": ("к броне", False),
+    "Critical_Hit_Chance_Bonus": ("шанса критического удара", True),
+    "Damage_Critical_Bonus_Factor": ("критического урона", True),
+    "Animation_Speed_Modifier": ("скорости атаки", True),
+    "Damage_Physical_Bonus_Factor": ("физического урона", True),
+    "Damage_Ability_Bonus_Factor": ("урона от способностей", True),
+    "Damage_Resistance": ("сопротивления урону", True),
+    "Magic_Resistance": ("сопротивления магии", True),
+    "Force_Resistance": ("устойчивости к отбрасыванию", False),
+    "Fire_Resistance_Scaled": ("сопротивления огню", False),
+    "Cold_Resistance_Scaled": ("сопротивления холоду", False),
+    "Electricity_Resistance_Scaled": ("сопротивления электричеству", False),
+    "Nature_Resistance_Scaled": ("сопротивления силам природы", False),
+    "Spirit_Resistance_Scaled": ("сопротивления магии духа", False),
+    "Damage_Fire_Bonus_Factor": ("урона от огня", True),
+    "Damage_Cold_Bonus_Factor": ("урона от холода", True),
+    "Damage_Electricity_Bonus_Factor": ("урона от электричества", True),
+    "Damage_Nature_Bonus_Factor": ("урона от сил природы", True),
+    "Damage_Spirit_Bonus_Factor": ("урона от магии духа", True),
+    "Health_Regeneration": ("восстановления здоровья", False),
+    "Mana_Regeneration": ("восстановления маны / выносливости", False),
+    "Threat_Modifier": ("уровня угрозы", True),
+    "Money_Drop_Bonus": ("находимого золота", True),
+    "XP_Bonus": ("получаемого опыта", True),
+    "Defense_Scaled": ("к защите", False),
+    "Attack_Scaled": ("к атаке", False),
+    "Health_Regeneration_Combat": ("к восстановлению здоровья в бою", False),
+    "Health_Regeneration_Out_Of_Combat": ("к восстановлению здоровья вне боя", False),
+    "Mana_Regeneration_Combat": ("к восстановлению маны / выносливости в бою", False),
+    "Mana_Regeneration_Out_Of_Combat": ("к восстановлению маны / выносливости вне боя", False),
+}

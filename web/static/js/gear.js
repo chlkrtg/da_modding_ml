@@ -184,13 +184,11 @@ document.addEventListener("DOMContentLoaded", () => {
         return characters.find((c) => c.id === activeCharId) || null;
     }
 
-    const PROP_DATA_STR = "1:90,90,60,60|2:98,98,64,64|3:107,107,68,68|4:116,116,73,73|5:126,126,78,78|6:137,137,83,83|7:149,149,89,89|8:162,162,95,95|9:177,177,102,102|10:193,193,109,109|11:211,211,117,117|12:230,230,125,125|13:251,251,134,134|14:274,274,143,143|15:299,299,153,153|16:326,326,164,164|17:356,356,176,176|18:389,389,189,189|19:425,425,203,203|20:464,464,218,218|21:507,507,234,234|22:554,554,251,251|23:605,605,269,269|24:661,661,289,289|25:722,722,310,310|26:789,789,333,333|27:862,862,357,357|28:942,942,383,383|29:1029,1029,411,411|30:1124,1124,441,441";
-    const PROP_DATA_BY_LEVEL = Object.fromEntries(
-        PROP_DATA_STR.split("|").map((row) => {
-            const parts = row.split(":");
-            return [Number(parts[0]), parts[1].split(",").map(Number)];
-        })
-    );
+    const SCALING_TABLES = JSON.parse(stageEl.dataset.scalingTables || "{}");
+    const PROP_DATA_BY_LEVEL = SCALING_TABLES.property_data || {};
+    const WEAPON_CURVES = SCALING_TABLES.weapon_curves || {};
+    const OTHER_CURVES = SCALING_TABLES.stat_curves || {};
+
 
     function applySocketedRunes(raw, stats, displayLines) {
         if (!Array.isArray(raw.socketed_runes) || !raw.socketed_runes.length) return;
@@ -231,21 +229,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const powerscale = Number(raw.powerscale || 1.0);
         const baseItemId = Number(raw.base_item_id || 0);
-        const [pArm, pRes, pAtk, pDef] = PROP_DATA_BY_LEVEL[effLevel] || PROP_DATA_BY_LEVEL[1];
+        const propRow = PROP_DATA_BY_LEVEL[String(effLevel)] || PROP_DATA_BY_LEVEL["1"] || new Array(90, 90, 60, 60);
+        const [pArm, pRes, pAtk, pDef] = propRow;
+
         const stats = {};
         const displayLines = [];
 
-        const weaponCurves = {
-            1000: [1.243, 1.342, 2.338, 2.523],
-            1001: [1.429, 1.543, 2.343, 2.530],
-            1100: [1.557, 1.682, 2.881, 3.111],
-            1101: [4.983, 5.381, 4.684, 5.059],
-            1102: [4.983, 5.381, 4.684, 5.059],
-            1200: [1.714, 1.851, 2.331, 2.518]
-        };
-
-        if (item.slot === "main_hand" && weaponCurves[baseItemId]) {
-            const [bDmg, lDmg, bDps, lDps] = weaponCurves[baseItemId];
+        const wCurve = WEAPON_CURVES[String(baseItemId)];
+        if (item.slot === "main_hand" && wCurve) {
+            const [bDmg, lDmg, bDps, lDps] = wCurve;
             const dmgVal = Math.max(1, Math.round(bDmg + lDmg * effLevel));
             const dpsVal = Math.max(1, Math.round(bDps + lDps * effLevel));
             const elemLabel = baseItemId === 1200 ? "дух" : "физический";
@@ -261,18 +253,6 @@ document.addEventListener("DOMContentLoaded", () => {
             stats.Armor_Scaled = armorVal;
             displayLines.push(`${armorVal} ед. брони`);
         }
-
-        const otherCurves = {
-            Strength: [1.0, 0.1], Dexterity: [1.0, 0.1], Magic: [1.0, 0.1],
-            Cunning: [1.0, 0.1], Willpower: [1.0, 0.1], Constitution: [1.0, 0.1],
-            Critical_Hit_Chance_Bonus: [4.0, 0.1], Damage_Critical_Bonus_Factor: [10.0, 0.25],
-            Damage_Physical_Bonus_Factor: [8.0, 0.1], Damage_Ability_Bonus_Factor: [8.0, 0.1],
-            Damage_Fire_Bonus_Factor: [10.0, 0.25], Damage_Cold_Bonus_Factor: [10.0, 0.25],
-            Damage_Electricity_Bonus_Factor: [10.0, 0.25], Damage_Nature_Bonus_Factor: [10.0, 0.25],
-            Damage_Spirit_Bonus_Factor: [10.0, 0.25], Animation_Speed_Modifier: [4.0, 0.05],
-            Damage_Resistance: [5.0, 0.25], Magic_Resistance: [5.0, 0.25],
-            Force_Resistance: [8.0, 0.25], Threat_Modifier: [15.0, 0.25]
-        };
 
         const props = Array.isArray(raw.scalable_props) ? raw.scalable_props : [];
         props.forEach((p) => {
@@ -296,8 +276,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 rawVal = Math.round((2.0 + 2.0 * effLevel) * powerscale * pwr);
             } else if (sk.startsWith("Health_Regeneration") || sk.startsWith("Mana_Regeneration")) {
                 rawVal = Math.round((f1 > 0 ? f1 : 5.0) * powerscale * pwr);
-            } else if (sc && otherCurves[sk]) {
-                const [bv, lv] = otherCurves[sk];
+            } else if (sc && OTHER_CURVES[sk]) {
+                const [bv, lv] = OTHER_CURVES[sk];
                 rawVal = Math.round((bv + lv * effLevel) * powerscale * pwr);
             }
 
@@ -438,8 +418,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function renderDollAndStats() {
         const ch = getActiveChar();
-        document.getElementById("dollHeroTitle").textContent = ch ? ch.name : "Персонаж не выбран";
-        document.getElementById("dollHeroSub").textContent = ch ? ("Уровень " + ch.level) : "";
+        const titleEl = document.getElementById("dollHeroTitle");
+        if (titleEl) titleEl.textContent = ch ? ch.name : "Персонаж не выбран";
+        const subEl = document.getElementById("dollHeroSub");
+        if (subEl) subEl.textContent = ch ? ("Уровень " + ch.level) : "";
         document.getElementById("dollCenterName").textContent = ch ? ch.name : "Нет героя";
 
         const crestEl = document.getElementById("dollClassCrest");

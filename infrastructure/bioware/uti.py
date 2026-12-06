@@ -81,7 +81,9 @@ def _parse_uti_xml(blob: bytes) -> dict[str, Any]:
         "base_item": int(fields_by_label.get("BaseItem") or 0),
         "material": int(fields_by_label.get("Material") or 0),
         "item_level": int(fields_by_label.get("Level") or 0),
-        "level_req": int(fields_by_label.get("MinLevel") or fields_by_label.get("LevelRestriction") or 1),
+        "level_req": int(
+            fields_by_label.get("MinLevel") or fields_by_label.get("LevelRestriction") or 1
+        ),
         "cost": int(fields_by_label.get("CostModifier") or 0),
         "model_variation": int(fields_by_label.get("ModelVariation") or 0),
         "unique": int(fields_by_label.get("Unique") or 0),
@@ -173,7 +175,7 @@ def parse_uti_item(blob: bytes) -> dict[str, Any]:
         "desc_strref": desc_strref,
         "base_item": int(root.get(GFF_ITEM_BASEID) or 0),
         "material": int(root.get(GFF_ITEM_MATERIAL) or 0),
-        "item_level": int(root.get(1025) if root.get(1025) is not None else 0),
+        "item_level": int(root.get(1025) or 0),
         "level_req": int(root.get(1026) or 1),
         "cost": int(root.get(GFF_ITEM_COST) or 0),
         "model_variation": int(root.get(GFF_ITEM_MODELVARIATION) or 0),

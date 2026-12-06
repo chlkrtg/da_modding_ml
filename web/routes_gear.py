@@ -9,11 +9,15 @@ from flask_login import current_user, login_required
 from sqlalchemy import select
 
 from domain.ability_tree import CLASS_META
+from domain.equipment import (
+    PROPERTY_DATA_BY_LEVEL,
+    STAT_KEY_TO_RU,
+    STAT_SCALING_CURVES,
+    WEAPON_SCALING_CURVES,
+)
 from infrastructure.bioware import (
     load_passive_abilities_map,
     load_properties_map,
-    load_tlk_strings,
-    parse_uti_item,
 )
 from infrastructure.db import SessionLocal
 from infrastructure.models import (
@@ -70,22 +74,22 @@ GEAR_STAT_FIELDS: tuple[tuple[str, str], ...] = (
     ("Damage_Spirit_Bonus_Factor", "Урон от магии духа (%)"),
 )
 
-stat_labels = dict(GEAR_STAT_FIELDS)
-stat_labels.update({
-    "Primary_Attribute": "Основная характеристика",
-    "Health_Regeneration": "Восстановление здоровья",
-    "Mana_Regeneration": "Восстановление маны / выносливости",
-    "Health_Regeneration_Combat": "Восстановление здоровья в бою",
-    "Health_Regeneration_Out_Of_Combat": "Восстановление здоровья вне боя",
-    "Mana_Regeneration_Combat": "Восстановление маны / выносливости в бою",
-    "Mana_Regeneration_Out_Of_Combat": "Восстановление маны / выносливости вне боя",
-    "Threat_Modifier": "Уровень угрозы (%)",
-    "Money_Drop_Bonus": "Находимое золото (%)",
-    "XP_Bonus": "Получаемый опыт (%)",
-    "Defense_Scaled": "Защита",
-    "Attack_Scaled": "Атака",
-    "Armor": "Броня",
-})
+stat_labels = {
+    k: (
+        f"{ru[2:].capitalize() if ru.startswith('к ') else ru.capitalize()}"
+        f"{' (%)' if is_pct else ''}"
+    )
+    for k, (ru, is_pct) in STAT_KEY_TO_RU.items()
+}
+
+stat_labels.update(dict(GEAR_STAT_FIELDS))
+stat_labels.update(
+    {
+        "Primary_Attribute": "Основная характеристика",
+        "Armor": "Броня",
+    }
+)
+
 
 def _build_passive_bonuses_for_user(
     session: Any, user_id: int, module_uid: str
@@ -158,6 +162,7 @@ def gear_page() -> str:
         chars_data = [c.to_dict() for c in chars]
 
         from services.item_catalog_service import sync_user_items_from_server
+
         sync_user_items_from_server(session, current_user.id)
 
         items = list(
@@ -172,6 +177,12 @@ def gear_page() -> str:
         active_mod = modules_list[-1]["uid"] if len(modules_list) > 1 else "campaign"
         passive_bonuses = _build_passive_bonuses_for_user(session, current_user.id, active_mod)
 
+    scaling_tables = {
+        "property_data": {str(k): list(v) for k, v in PROPERTY_DATA_BY_LEVEL.items()},
+        "weapon_curves": {str(k): list(v) for k, v in WEAPON_SCALING_CURVES.items()},
+        "stat_curves": {k: list(v) for k, v in STAT_SCALING_CURVES.items()},
+    }
+
     return render_template(
         "gear.html",
         class_meta=CLASS_META,
@@ -183,6 +194,7 @@ def gear_page() -> str:
         passive_bonuses=passive_bonuses,
         selected_char_id=selected_char_id,
         stat_labels=stat_labels,
+        scaling_tables=scaling_tables,
     )
 
 
@@ -295,9 +307,8 @@ def api_import_uti_item() -> Response | tuple[Response, int]:
     if not uploaded_files:
         return jsonify({"error": "Выберите хотя бы один файл предмета (.uti)"}), 400
 
-    from services.item_catalog_service import resolve_uti_presentation
+    from services.item_catalog_service import build_item_payload_from_uti
 
-    tlk = load_tlk_strings()
     imported_items: list[dict[str, Any]] = []
     errors: list[str] = []
 
@@ -311,67 +322,30 @@ def api_import_uti_item() -> Response | tuple[Response, int]:
         }
 
         for uploaded in uploaded_files:
-            raw_bytes = uploaded.read()
             try:
-                parsed = parse_uti_item(raw_bytes)
+                item_data = build_item_payload_from_uti(uploaded.read(), uploaded.filename or "")
             except Exception as exc:
                 errors.append(f"{uploaded.filename}: {exc}")
                 continue
 
-            resolved = resolve_uti_presentation(parsed)
-            parsed["base_type_name"] = resolved["base_type_name"]
-            parsed["material_name"] = resolved["material_name"]
-            parsed["material_color"] = resolved["material_color"]
-            parsed["item_level"] = int(resolved["item_level"])
-            parsed["level_req"] = int(resolved["level_req"])
-            parsed["is_scalable"] = bool(resolved["is_scalable"])
-            parsed["powerscale"] = float(resolved["powerscale"])
-            parsed["base_speed"] = float(resolved["base_speed"])
-            parsed["base_item_id"] = int(resolved["base_item_id"])
-            parsed["is_unique"] = bool(resolved["is_unique"])
-            parsed["scalable_props"] = resolved["scalable_props"]
-            parsed["display_lines"] = resolved["display_lines"]
-
-            name_strref = int(parsed.get("name_strref") or 0)
-            desc_strref = int(parsed.get("desc_strref") or 0)
-            tag_val = str(
-                parsed.get("tag") or parsed.get("resref") or uploaded.filename or ""
-            ).strip()
-
-            item_name = (
-                    str(parsed.get("name") or "").strip()
-                    or tlk.get(name_strref, "")
-                    or tag_val
-                    or str(resolved["base_type_name"])
-            )
-            item_desc = str(parsed.get("description") or "").strip() or tlk.get(desc_strref, "")
-            item_level_req = int(resolved["level_req"])
-
+            tag_val = item_data["item_tag"]
             existing = existing_by_tag.get(tag_val)
             if existing is not None:
-                existing.name = item_name
-                existing.slot = resolved["slot"]
-                existing.item_type = resolved["base_type_name"]
-                existing.level_req = item_level_req
-                existing.icon = resolved["icon"]
-                existing.description = item_desc
-                existing.stats = resolved["stat_bonuses"]
-                existing.raw_fields = parsed
+                existing.name = item_data["name"]
+                existing.slot = item_data["slot"]
+                existing.item_type = item_data["item_type"]
+                existing.level_req = item_data["level_req"]
+                existing.icon = item_data["icon"]
+                existing.description = item_data["description"]
+                existing.stats = item_data["stats"]
+                existing.raw_fields = item_data["raw_fields"]
                 session.flush()
                 imported_items.append(existing.to_dict())
             else:
                 item = EquipmentItemModel(
                     user_id=current_user.id,
-                    item_tag=tag_val or "imported_uti",
-                    name=item_name,
-                    slot=resolved["slot"],
-                    item_type=resolved["base_type_name"],
                     class_restriction="all",
-                    level_req=item_level_req,
-                    icon=resolved["icon"],
-                    description=item_desc,
-                    stats=resolved["stat_bonuses"],
-                    raw_fields=parsed,
+                    **{**item_data, "item_tag": tag_val or "imported_uti"},
                 )
                 session.add(item)
                 session.flush()
