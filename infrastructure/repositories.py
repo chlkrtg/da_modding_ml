@@ -345,6 +345,9 @@ class SqlAlchemyProfileRepository:
         return True
 
     def ensure_user_items_synced(self, user_id: int) -> list[EquipmentItemModel]:
+        from services.item_catalog_service import sync_user_items_from_server
+
+        sync_user_items_from_server(self._session, user_id)
         return list(
             self._session.scalars(
                 select(EquipmentItemModel).where(EquipmentItemModel.user_id == user_id)

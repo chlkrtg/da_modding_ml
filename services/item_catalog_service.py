@@ -526,15 +526,23 @@ def _run_uti_sync_for_user(
 
     from infrastructure.models import EquipmentItemModel
 
-    existing_by_tag = {
-        row.item_tag: row
-        for row in session.scalars(
-            select(EquipmentItemModel).where(EquipmentItemModel.user_id == user_id)
+    all_rows = list(
+        session.scalars(
+            select(EquipmentItemModel)
+            .where(EquipmentItemModel.user_id == user_id)
+            .order_by(EquipmentItemModel.id.asc())
         ).all()
-        if row.item_tag
-    }
-
+    )
+    existing_by_tag: dict[str, EquipmentItemModel] = {}
     changed_count = 0
+    for row in all_rows:
+        if not row.item_tag:
+            continue
+        if row.item_tag in existing_by_tag:
+            session.delete(row)
+            changed_count += 1
+        else:
+            existing_by_tag[row.item_tag] = row
 
     for fpath in uti_files:
         try:
@@ -601,13 +609,17 @@ def _uti_sync_background_worker(
 
 
 def sync_user_items_from_server(session: Any, user_id: int) -> int:
-    """Синхронизирует предметы из data/uti/ (синхронно при пустой БД, в фоне при обновлении)."""
+    """Синхронизирует предметы из data/uti/ (синхронно при неполном каталоге,
+    в фоне при обновлении)."""
     from infrastructure.models import EquipmentItemModel
 
     if not UTI_SERVER_DIR.exists():
         return 0
 
-    uti_files = sorted(list(UTI_SERVER_DIR.rglob("*.uti")) + list(UTI_SERVER_DIR.rglob("*.xml")))
+    uti_only = sorted(UTI_SERVER_DIR.rglob("*.uti"))
+    uti_stems = {p.stem.lower() for p in uti_only}
+    xml_only = [p for p in sorted(UTI_SERVER_DIR.rglob("*.xml")) if p.stem.lower() not in uti_stems]
+    uti_files = uti_only + xml_only
     if not uti_files:
         return 0
 
@@ -617,8 +629,11 @@ def sync_user_items_from_server(session: Any, user_id: int) -> int:
         return 0
 
     existing_count = session.query(EquipmentItemModel).filter_by(user_id=user_id).count()
-    if len(uti_files) <= 50 or existing_count == 0:
-        return _run_uti_sync_for_user(session, user_id, uti_files, sig)
+    if len(uti_files) <= 50 or existing_count < len(uti_files):
+        with _UTI_SYNC_LOCK:
+            if _UTI_SYNC_STATE.get(user_id) == sig:
+                return 0
+            return _run_uti_sync_for_user(session, user_id, uti_files, sig)
 
     with _UTI_SYNC_LOCK:
         if user_id in _UTI_SYNC_IN_PROGRESS:

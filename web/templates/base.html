@@ -18,7 +18,15 @@
             transition: none !important;
         }
     </style>
-    <link href="{{ url_for('static', filename='css/da2.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/da2_base.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/da2_start.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/da2_chat.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/da2_auth.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/da2_history.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/da2_tree.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/da2_profile.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/da2_gear.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/da2_info.css') }}" rel="stylesheet">
     <script>
         if (sessionStorage.getItem("da2_menu_entered") === "1") {
             document.documentElement.classList.add("da2-already-entered");

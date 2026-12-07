@@ -6,8 +6,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const CSRF_TOKEN = stageEl.dataset.csrf || "";
     let characters = JSON.parse(stageEl.dataset.characters || "[]");
     const items = JSON.parse(stageEl.dataset.items || "[]");
-    if (!items.length && !sessionStorage.getItem("da2_gear_synced")) {
-        sessionStorage.setItem("da2_gear_synced", "1");
+    if (items.length < 100) {
         const curtain = document.getElementById("daPageCurtain");
         const title = document.getElementById("daCurtainTitle");
         const step = document.getElementById("daCurtainStep");
@@ -238,7 +237,8 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!isScalable || effLevel === baseItemLevel) {
             const baseStats = Object.assign({}, item.stats || {});
             const baseLines = Array.isArray(raw.display_lines) ? raw.display_lines.slice() : [];
-            applySocketedRunes(raw, baseStats, baseLines);
+            const dummyStats = {};
+            applySocketedRunes(raw, dummyStats, baseLines);
             return {
                 effectiveLevel: baseItemLevel,
                 isScalable,
@@ -382,6 +382,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     str.toLowerCase().includes("пустая ячейка для рун")
                 ) {
                     baseLines.push(str);
+                } else if (!/^[+-]?0(?:[.,]0+)?(?:\s|%|$)/.test(str)) {
+                    bonusLines.push(str);
                 } else {
                     bonusLines.push(str);
                 }
@@ -614,10 +616,22 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             return true;
         });
-        document.getElementById("invCountLabel").textContent = String(filtered.length);
+        const seenKeys = new Set();
+        const uniqueFiltered = filtered.filter((it) => {
+            const evalIt = evaluateItemForHero(it, ch ? ch.level : 1);
+            const sortedStats = Object.keys(evalIt.stats || {})
+                .sort()
+                .map((k) => `${k}:${evalIt.stats[k]}`)
+                .join(";");
+            const sig = `${it.name}|${it.slot}|${evalIt.effectiveLevel}|${sortedStats}`;
+            if (seenKeys.has(sig)) return false;
+            seenKeys.add(sig);
+            return true;
+        });
+        document.getElementById("invCountLabel").textContent = String(uniqueFiltered.length);
 
         listEl.innerHTML = "";
-        const visibleItems = filtered.slice(0, 200);
+        const visibleItems = uniqueFiltered.slice(0, 200);
         visibleItems.forEach((it) => {
             const isEq = equippedIds.has(it.id);
             const evalIt = evaluateItemForHero(it, ch ? ch.level : 1);

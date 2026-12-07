@@ -4,26 +4,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!stage) return;
 
     const CSRF_TOKEN = stage.dataset.csrf || "";
-    if (Number(stage.dataset.itemsCount || 0) === 0 && !sessionStorage.getItem("da2_gear_synced")) {
-        sessionStorage.setItem("da2_gear_synced", "1");
-        const curtain = document.getElementById("daPageCurtain");
-        const title = document.getElementById("daCurtainTitle");
-        const step = document.getElementById("daCurtainStep");
-        if (curtain) curtain.classList.add("active");
-        if (title) title.textContent = "Первичная синхронизация...";
-        if (step) step.textContent = "Архивариус подготавливает каталог предметов и профили...";
-
-        fetch("/api/gear/sync", {
-            method: "POST",
-            headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF_TOKEN}
-        })
-            .then((r) => r.ok ? window.location.reload() : Promise.reject())
-            .catch(() => {
-                if (curtain) curtain.classList.remove("active");
-            });
-        return;
-    }
-
     let characters = JSON.parse(stage.dataset.characters || "[]");
     const CLASS_LABELS = {warrior: "Воин", mage: "Маг", rogue: "Разбойник"};
     let activeCharId = characters.length ? characters[0].id : null;

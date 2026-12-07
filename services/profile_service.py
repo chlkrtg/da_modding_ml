@@ -187,7 +187,6 @@ class ProfileService:
             "equipped_items": {},
             "source_save": "manual",
         }
-        self._repo.ensure_user_items_synced(user_id)
         return self._repo.create_character(user_id, data)
 
     def update_character(
