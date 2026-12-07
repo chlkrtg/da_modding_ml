@@ -24,9 +24,8 @@
 body {
   background-color: var(--da-bg-deep);
   background-image:
-    radial-gradient(ellipse at 50% 0%, var(--da-blood-glow) 0%, transparent 55%),
-    radial-gradient(circle at 85% 90%, rgba(110, 85, 41, 0.14) 0%, transparent 45%),
-    linear-gradient(180deg, #16110e 0%, var(--da-bg-deep) 100%);
+    radial-gradient(circle at 85% 90%, rgba(110, 85, 41, 0.12) 0%, transparent 45%),
+    linear-gradient(180deg, #120e0c 0%, var(--da-bg-deep) 100%);
   color: var(--da-text);
   font-family: "DA2Myriad", "Segoe UI", sans-serif;
   min-height: 100vh;

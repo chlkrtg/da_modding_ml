@@ -345,18 +345,6 @@ class SqlAlchemyProfileRepository:
         return True
 
     def ensure_user_items_synced(self, user_id: int) -> list[EquipmentItemModel]:
-        from services.item_catalog_service import UTI_SERVER_DIR, _run_uti_sync_for_user
-
-        existing_count = self._session.query(EquipmentItemModel).filter_by(user_id=user_id).count()
-        if existing_count == 0 and UTI_SERVER_DIR.exists():
-            uti_files = sorted(
-                list(UTI_SERVER_DIR.rglob("*.uti")) + list(UTI_SERVER_DIR.rglob("*.xml"))
-            )
-            if uti_files:
-                max_mtime = max(p.stat().st_mtime for p in uti_files)
-                _run_uti_sync_for_user(
-                    self._session, user_id, uti_files, (len(uti_files), max_mtime)
-                )
         return list(
             self._session.scalars(
                 select(EquipmentItemModel).where(EquipmentItemModel.user_id == user_id)

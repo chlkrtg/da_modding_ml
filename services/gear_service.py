@@ -112,7 +112,6 @@ class GearService:
         """Собирает контекст для рендера страницы /gear."""
         modules_list = self._repo.list_modules(user_id)
         chars_data = self._repo.list_characters(user_id)
-        self._repo.sync_server_items(user_id)
         items_data = self._repo.list_items(user_id)
 
         active_mod = modules_list[-1]["uid"] if len(modules_list) > 1 else "campaign"

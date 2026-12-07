@@ -6,6 +6,26 @@ document.addEventListener("DOMContentLoaded", () => {
     const CSRF_TOKEN = stageEl.dataset.csrf || "";
     let characters = JSON.parse(stageEl.dataset.characters || "[]");
     const items = JSON.parse(stageEl.dataset.items || "[]");
+    if (!items.length && !sessionStorage.getItem("da2_gear_synced")) {
+        sessionStorage.setItem("da2_gear_synced", "1");
+        const curtain = document.getElementById("daPageCurtain");
+        const title = document.getElementById("daCurtainTitle");
+        const step = document.getElementById("daCurtainStep");
+        if (curtain) curtain.classList.add("active");
+        if (title) title.textContent = "Первичная синхронизация...";
+        if (step) step.textContent = "Архивариус распаковывает базовые шаблоны .uti и руны...";
+
+        fetch("/api/gear/sync", {
+            method: "POST",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF_TOKEN}
+        })
+            .then((r) => r.ok ? window.location.reload() : Promise.reject())
+            .catch(() => {
+                if (curtain) curtain.classList.remove("active");
+            });
+        return;
+    }
+
     let activeSlotFilter = null;
     const PASSIVE_BONUSES = JSON.parse(stageEl.dataset.passives || "{}");
     const STAT_FIELDS = JSON.parse(stageEl.dataset.statFields || "[]");

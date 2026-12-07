@@ -74,3 +74,12 @@ def api_import_uti_item() -> Response | tuple[Response, int]:
             "errors": errors,
         }
     )
+
+
+@gear_bp.route("/api/gear/sync", methods=["POST"], endpoint="api_sync_gear_items")
+@login_required
+def api_sync_gear_items() -> Response:
+    """Асинхронно синхронизирует базовые предметы .uti сервера для пользователя."""
+    with get_gear_service() as gear_svc:
+        synced_count = gear_svc._repo.sync_server_items(current_user.id)
+    return jsonify({"ok": True, "synced": synced_count})

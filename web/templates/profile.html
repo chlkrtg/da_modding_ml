@@ -43,7 +43,8 @@
 <div class="da-profile-wrap" id="profileStage"
      data-characters='{{ characters | tojson | safe }}'
      data-csrf="{{ csrf_token() }}"
-     data-video-base="{{ url_for('static', filename='video/') }}">
+     data-video-base="{{ url_for('static', filename='video/') }}"
+     data-items-count="{{ summary.items_count }}">
 
     <!-- Левая колонка: Герои, Импорт .das, Сворачиваемый аккаунт -->
     <aside class="da-profile-sidebar">

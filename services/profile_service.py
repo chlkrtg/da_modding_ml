@@ -115,7 +115,6 @@ class ProfileService:
 
     def get_page_context(self, user_id: int) -> dict[str, Any]:
         """Собирает данные для страницы /profile."""
-        self._repo.ensure_user_items_synced(user_id)
         counts = self._repo.get_summary_counts(user_id)
         chars_data = self._repo.list_characters(user_id)
 

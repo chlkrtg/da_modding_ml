@@ -17,6 +17,11 @@ from sqlalchemy import text as _sql_text
 
 from domain.user import User
 from infrastructure import models  # noqa: F401
+from infrastructure.bioware import (
+    load_passive_abilities_map,
+    load_properties_map,
+    load_tlk_strings,
+)
 from infrastructure.db import Base, engine
 from infrastructure.ml_client import HttpMLClient
 from web.deps import ML_API_URL, get_app_service, logger
@@ -29,6 +34,10 @@ from web.routes_profile import profile_bp
 from web.routes_tree import tree_bp
 
 Base.metadata.create_all(bind=engine)
+# Прогрев кэшей при запуске приложения
+load_tlk_strings()
+load_passive_abilities_map()
+load_properties_map()
 
 if engine.dialect.name == "postgresql":
     with engine.begin() as _conn:
@@ -45,7 +54,6 @@ logging.basicConfig(
 
 app = Flask(__name__, template_folder="templates")
 app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "dev-dragon-age-secret-key-change-me")
-app.register_blueprint(modules_bp)
 
 csrf = CSRFProtect(app)
 login_manager = LoginManager(app)
@@ -58,6 +66,7 @@ app.register_blueprint(chat_bp)
 app.register_blueprint(tree_bp)
 app.register_blueprint(profile_bp)
 app.register_blueprint(gear_bp)
+app.register_blueprint(modules_bp)
 
 # Сохраняем короткие имена эндпоинтов для совместимости с url_for() во всех шаблонах
 app.add_url_rule(
