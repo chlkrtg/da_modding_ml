@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from flask_wtf import FlaskForm
 from wtforms import (
+    BooleanField,
     FloatField,
     IntegerField,
     PasswordField,
@@ -27,6 +28,19 @@ class AuthForm(FlaskForm):
         validators=[DataRequired(), Length(min=4, max=128)],
     )
     submit = SubmitField("Продолжить")
+
+
+class RegisterForm(AuthForm):
+    """Форма регистрации с обязательным согласием на обработку персональных данных."""
+
+    agree_privacy = BooleanField(
+        "Я согласен на обработку персональных данных и принимаю Политику конфиденциальности",
+        validators=[
+            DataRequired(
+                message="Для создания профиля необходимо принять Политику конфиденциальности."
+            )
+        ],
+    )
 
 
 class AbilityForm(FlaskForm):

@@ -9,10 +9,11 @@
   justify-content: center;
   padding: 1.5rem;
   background-image:
+    radial-gradient(ellipse at center, rgba(6, 5, 5, 0.72) 0%, rgba(2, 2, 2, 0.94) 100%),
     url("../img/startmenu_IFB.png"),
     url("../img/startmenu_IE9.png");
-  background-size: cover, cover;
-  background-position: center bottom, center;
+  background-size: cover, cover, cover;
+  background-position: center, center bottom, center;
   overflow: hidden;
 }
 
@@ -20,9 +21,24 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at center, rgba(6, 5, 5, 0.78) 0%, rgba(2, 2, 2, 0.95) 100%);
+  background: url("../img/startmenu_IF7.png") no-repeat center center / cover;
+  mix-blend-mode: screen;
   pointer-events: none;
   z-index: 1;
+  animation: daLightFlicker 8.5s infinite ease-in-out;
+}
+
+.da-auth-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(86vw, 840px);
+  height: min(62vh, 580px);
+  background: url("../img/startmenu_I128.png") no-repeat center center / contain;
+  pointer-events: none;
+  z-index: 1;
+  animation: daBloodBreath 5.2s infinite ease-in-out;
 }
 
 .da-auth-wrap {
@@ -148,4 +164,73 @@
   border-bottom: 1px solid rgba(212, 175, 99, 0.35);
   text-shadow: 0 2px 6px #000;
   animation: daAlertPop 0.3s ease both;
+}
+
+/* Строка согласия на обработку ПД в форме регистрации */
+.da-auth-consent {
+  margin-top: 1.15rem;
+  margin-bottom: 1.45rem;
+  padding: 0 0.35rem;
+}
+
+.da-auth-consent-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  color: #dcd0bc;
+  cursor: pointer;
+  user-select: none;
+}
+
+.da-auth-consent-label input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 0.15rem;
+  flex-shrink: 0;
+  background: rgba(12, 9, 8, 0.95);
+  border: 1px solid #8c6a32;
+  border-radius: 2px;
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.da-auth-consent-label input[type="checkbox"]:hover {
+  border-color: #d4af63;
+  box-shadow: 0 0 8px rgba(212, 175, 99, 0.25);
+}
+
+.da-auth-consent-label input[type="checkbox"]::before {
+  content: "◆";
+  font-size: 0.76rem;
+  color: #f7d98c;
+  transform: scale(0);
+  transition: transform 0.14s ease-in-out;
+  line-height: 1;
+}
+
+.da-auth-consent-label input[type="checkbox"]:checked {
+  background: radial-gradient(circle, rgba(110, 42, 24, 0.78) 0%, rgba(28, 18, 13, 0.98) 90%);
+  border-color: #e6c67c;
+}
+
+.da-auth-consent-label input[type="checkbox"]:checked::before {
+  transform: scale(1);
+}
+
+.da-auth-consent-link {
+  color: #f7d98c;
+  text-decoration: none;
+  border-bottom: 1px dotted rgba(247, 217, 140, 0.65);
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.da-auth-consent-link:hover {
+  color: #ffffff;
+  border-bottom-color: #ffffff;
 }

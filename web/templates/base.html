@@ -11,7 +11,7 @@
     }
   </script>
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
 <div class="da-page-curtain" id="daPageCurtain">
   <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt="" class="da-curtain-book mb-2">
   <div class="small text-gold text-uppercase" style="letter-spacing: 0.22em; font-size: 2rem;">Открытие хроник...</div>
@@ -35,6 +35,11 @@
 </main>
 
 {% block scripts %}{% endblock %}
+<script>
+  if (sessionStorage.getItem("da2_menu_entered") === "1") {
+    document.documentElement.classList.add("da2-already-entered");
+  }
+</script>
 <script>
   const curtain = document.getElementById("daPageCurtain");
   document.addEventListener("click", (e) => {

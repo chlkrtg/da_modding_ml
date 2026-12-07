@@ -6,25 +6,22 @@ import logging
 import os
 from typing import Any
 
-from flask import Flask, flash, redirect, render_template, url_for
+from flask import Flask, flash, render_template
 from flask_login import (
     LoginManager,
     current_user,
     login_required,
-    login_user,
-    logout_user,
 )
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import text as _sql_text
-from werkzeug.wrappers import Response as WerkzeugResponse
 
 from domain.user import User
 from infrastructure import models  # noqa: F401
 from infrastructure.db import Base, engine
 from infrastructure.ml_client import HttpMLClient
-from services.app_service import AuthError
 from web.deps import ML_API_URL, get_app_service, logger
-from web.forms import AbilityForm, AuthForm
+from web.forms import AbilityForm
+from web.routes_auth import auth_bp
 from web.routes_chat import chat_bp
 from web.routes_gear import gear_bp
 from web.routes_modules import modules_bp
@@ -56,10 +53,41 @@ login_manager.login_view = "login"
 login_manager.login_message = "Войдите в систему для доступа к этой странице."
 login_manager.login_message_category = "warning"
 
+app.register_blueprint(auth_bp)
 app.register_blueprint(chat_bp)
 app.register_blueprint(tree_bp)
 app.register_blueprint(profile_bp)
 app.register_blueprint(gear_bp)
+
+# Сохраняем короткие имена эндпоинтов для совместимости с url_for() во всех шаблонах
+app.add_url_rule(
+    "/privacy",
+    endpoint="privacy_page",
+    view_func=app.view_functions["auth_bp.privacy_page"],
+)
+app.add_url_rule(
+    "/about",
+    endpoint="about_page",
+    view_func=app.view_functions["auth_bp.about_page"],
+)
+app.add_url_rule(
+    "/register",
+    endpoint="register",
+    view_func=app.view_functions["auth_bp.register"],
+    methods=["GET", "POST"],
+)
+app.add_url_rule(
+    "/login",
+    endpoint="login",
+    view_func=app.view_functions["auth_bp.login"],
+    methods=["GET", "POST"],
+)
+app.add_url_rule(
+    "/logout",
+    endpoint="logout",
+    view_func=app.view_functions["auth_bp.logout"],
+)
+
 
 # Сохраняем короткие имена эндпоинтов для совместимости с url_for() во всех шаблонах
 app.add_url_rule("/gear", endpoint="gear_page", view_func=app.view_functions["gear_bp.gear_page"])
@@ -120,61 +148,6 @@ def index() -> str:
             len(service.get_user_history(current_user.id)) if current_user.is_authenticated else 0
         )
     return render_template("index.html", ml_online=ml_online, history_count=history_count)
-
-
-@app.route("/register", methods=["GET", "POST"])
-def register() -> str | WerkzeugResponse:
-    """Регистрация нового пользователя."""
-    if current_user.is_authenticated:
-        return redirect(url_for("index"))
-
-    form = AuthForm()
-    if form.validate_on_submit():
-        try:
-            with get_app_service() as service:
-                user = service.register_user(
-                    username=str(form.username.data or ""),
-                    password=str(form.password.data or ""),
-                )
-                login_user(user)
-            flash(f"Добро пожаловать в Киркволл, {user.username}!", "success")
-            return redirect(url_for("index"))
-        except AuthError as exc:
-            flash(str(exc), "danger")
-
-    return render_template("auth.html", form=form, mode="register")
-
-
-@app.route("/login", methods=["GET", "POST"])
-def login() -> str | WerkzeugResponse:
-    """Вход в систему."""
-    if current_user.is_authenticated:
-        return redirect(url_for("index"))
-
-    form = AuthForm()
-    if form.validate_on_submit():
-        try:
-            with get_app_service() as service:
-                user = service.authenticate_user(
-                    username=str(form.username.data or ""),
-                    password=str(form.password.data or ""),
-                )
-                login_user(user)
-            flash(f"С возвращением, {user.username}!", "success")
-            return redirect(url_for("index"))
-        except AuthError as exc:
-            flash(str(exc), "danger")
-
-    return render_template("auth.html", form=form, mode="login")
-
-
-@app.route("/logout")
-@login_required
-def logout() -> WerkzeugResponse:
-    """Выход из учётной записи."""
-    logout_user()
-    flash("Вы вышли из системы.", "info")
-    return redirect(url_for("index"))
 
 
 @app.route("/model", methods=["GET", "POST"])
