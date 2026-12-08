@@ -3,15 +3,11 @@
 <div class="da-auth-stage">
     <div class="da-auth-wrap">
         <!-- Крупный заголовок с гербом по центру над рамкой -->
-        <div style="display: flex; align-items: center; justify-content: center; gap: 0.75rem; width: 100%; margin-bottom: 1.1rem;">
-            <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt=""
-                 style="height: 0px; filter: brightness(0) invert(0.88) sepia(0.3);">
-            <span class="da-title"
-                  style="font-size: 2.5rem; color: #f7d98c; letter-spacing: 0.14em; text-shadow: 0 2px 10px #000; margin: 0;">
-        {{ title or ('Регистрация профиля' if mode == 'register' else 'Вход в профиль') }}
-      </span>
+        <div class="da-auth-header">
+            <span class="da-title da-auth-title">
+                {{ title or ('Регистрация профиля' if mode == 'register' else 'Вход в профиль') }}
+            </span>
         </div>
-
         <div class="da-auth-frame">
             <div class="da-auth-body">
                 <div class="da-frame-title">

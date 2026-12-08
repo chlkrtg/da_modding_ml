@@ -393,3 +393,131 @@ html.da2-already-entered .da-status-footer {
     filter: grayscale(1) contrast(1.5) brightness(0.6);
   }
 }
+
+.da-menu-sub {
+  font-size: 2.3rem;
+}
+
+/* === Адаптация под ноутбуки (1280px - 1440px и масштаб Windows 125%-150%) === */
+@media (max-width: 1440px) {
+  .da-menu-screen {
+    padding-right: clamp(2rem, 6vw, 5rem);
+  }
+  .da-menu-logo-img {
+    height: 118px;
+  }
+  .da-menu-sub {
+    font-size: 1.75rem;
+    letter-spacing: 0.22em;
+  }
+  .da-menu-link {
+    font-size: 1.22rem;
+  }
+  .da-menu-prow {
+    width: min(56vw, 760px);
+    height: min(78vh, 640px);
+  }
+}
+
+/* === Адаптация под планшеты и смартфоны === */
+@media (max-width: 768px) {
+  .da-menu-screen {
+    align-items: center;
+    padding: 1.5rem 1rem 3.5rem; /* Чуть уменьшили боковые отступы */
+  }
+  .da-menu-content {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    text-align: center;
+  }
+  .da-menu-content > .d-flex {
+    justify-content: center !important;
+  }
+  .da-menu-logo-img {
+    width: min(82vw, 340px);
+    height: auto;
+    max-height: 92px;
+    object-fit: contain;
+  }
+  .da-menu-sub {
+    font-size: clamp(1.05rem, 4.4vw, 1.45rem);
+    letter-spacing: 0.16em;
+  }
+  .da-menu-list {
+    margin-top: 1.35rem;
+    padding: 0;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .da-menu-list li {
+    margin-bottom: 0.45rem;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .da-menu-link {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    font-size: clamp(1.02rem, 4vw, 1.22rem);
+    letter-spacing: 0.08em;
+    padding: 0.55rem 0.5rem;
+    border: none !important;
+    background: linear-gradient(90deg, transparent, rgba(12, 9, 8, 0.55), transparent);
+  }
+  .da-menu-link:hover,
+  .da-menu-link:active {
+    padding-right: 0.5rem;
+    border: none !important;
+    background: linear-gradient(90deg, transparent, rgba(143, 29, 29, 0.45), transparent);
+  }
+
+  /* ФИКС: Убираем отрицательный left и ограничиваем ширину, чтобы не было скролла */
+  .da-menu-prow {
+    left: 0;
+    width: 100vw;
+    max-width: 100%;
+    height: 46vh;
+    opacity: 0.35 !important;
+    object-fit: cover;
+  }
+
+  /* Скрываем тяжелые элементы заставки на мобильных */
+  .da-half-left,
+  .da-half-right,
+  .da-menu-prow {
+    display: none !important;
+  }
+
+  .da-splash-logo-img {
+    width: 88vw;
+  }
+
+  .da-game-sub {
+    font-size: 0.9rem;
+    letter-spacing: 0.14em;
+    padding: 0 0.75rem;
+  }
+
+  .da-press-start {
+    margin-top: 2rem;
+    font-size: 0.95rem;
+    letter-spacing: 0.12em;
+    line-height: 1.5;
+    padding: 0 1rem;
+  }
+
+  /* Фикс футера, чтобы он не прилипал к краям */
+  .da-site-footer {
+    padding: 0 10px;
+    box-sizing: border-box;
+    width: 100%;
+  }
+}
+
+/* === Глобальный фикс горизонтального скролла === */
+html, body {
+    overflow-x: hidden;
+    max-width: 100vw;
+}

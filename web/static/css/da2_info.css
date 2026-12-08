@@ -195,3 +195,127 @@
         font-size: 1.65rem;
     }
 }
+
+/* === Адаптация информационных страниц (/about и /privacy) под ноутбуки и смартфоны === */
+.da-info-page .da-auth-stage {
+    justify-content: flex-start;
+    overflow-y: auto;
+}
+
+.da-info-page .da-info-wrap {
+    margin: auto;
+}
+
+@media (max-width: 1440px) {
+    .da-info-page .da-info-title {
+        font-size: 1.85rem;
+    }
+    .da-info-page .da-info-frame {
+        padding: 2.3rem 9% 2.6rem;
+    }
+    .da-info-page .da-info-scroll {
+        max-height: 56vh;
+    }
+}
+
+@media (max-width: 768px) {
+    .da-info-page .da-auth-stage {
+        padding: 1rem 0.75rem 3rem;
+    }
+
+    .da-info-page .da-info-header {
+        margin-bottom: 0.75rem;
+        text-align: center;
+    }
+
+    .da-info-page .da-info-title {
+        font-size: clamp(1.22rem, 5.2vw, 1.65rem);
+        letter-spacing: 0.08em;
+        line-height: 1.28;
+    }
+
+    /* Заменяем узкую PNG-рамку на обсидиановую карточку с золотой обводкой */
+    .da-info-page .da-info-frame {
+        padding: 1.1rem 0.95rem 1.2rem;
+        background: linear-gradient(180deg, rgba(24, 19, 16, 0.96) 0%, rgba(12, 9, 8, 0.98) 100%) !important;
+        border: 1px solid var(--da-gold-dim);
+        box-shadow:
+            inset 0 0 0 1px rgba(212, 175, 99, 0.14),
+            0 12px 28px rgba(0, 0, 0, 0.9);
+        border-radius: 2px;
+        filter: none;
+    }
+
+    .da-info-page .da-info-frame::after {
+        display: none;
+    }
+
+    .da-info-page .da-info-frame-title {
+        font-size: 0.85rem;
+        flex-wrap: wrap;
+        gap: 0.3rem;
+    }
+
+    .da-info-page .da-info-scroll {
+        max-height: none;
+        overflow: visible;
+        padding-right: 0;
+        font-size: 0.94rem;
+    }
+
+    .da-info-page .da-about-grid {
+        grid-template-columns: 1fr;
+        gap: 0.7rem;
+    }
+
+    .da-info-page .da-info-footer-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+        gap: 0.75rem;
+        margin-top: 1.25rem;
+    }
+
+    .da-info-page .da-info-nav-btn {
+        box-sizing: border-box !important;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-width: 0;
+        height: 44px;
+        padding: 0 1rem;
+        font-size: 0.94rem;
+        background: linear-gradient(90deg, rgba(20, 14, 12, 0.92), rgba(110, 28, 24, 0.55), rgba(20, 14, 12, 0.92)) !important;
+        border: 1px solid rgba(212, 175, 99, 0.55) !important;
+        border-radius: 2px;
+    }
+
+    .da-info-page .da-info-footer-actions .da-auth-back-link {
+        display: block;
+        width: 100%;
+        text-align: center;
+        font-size: 0.82rem;
+    }
+}
+
+/* На ноутбуках и низких экранах держим рамку вписанной в 1 экран со скроллом внутри */
+@media (max-height: 760px) {
+    .da-info-page .da-auth-stage {
+        padding: 0.75rem 1.25rem;
+    }
+    .da-info-page .da-info-header {
+        margin-top: 0.25rem;
+        margin-bottom: 0.5rem;
+    }
+    .da-info-page .da-info-title {
+        font-size: 1.55rem;
+    }
+    .da-info-page .da-info-frame {
+        padding: 2rem 8.5% 2.3rem;
+    }
+    .da-info-page .da-info-scroll {
+        max-height: 46vh;
+        overflow-y: auto;
+    }
+}
+
