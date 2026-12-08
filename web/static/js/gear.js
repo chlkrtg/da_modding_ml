@@ -806,6 +806,23 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+        // Корректное поведение тултипа на сенсорных экранах без залипания
+    function forceHideGearTooltip() {
+        const tt = document.getElementById("gearTooltip");
+        if (tt) tt.style.display = "none";
+    }
+
+    document.addEventListener("pointerdown", (e) => {
+        if (!e.target.closest(".da-equip-slot, .da-inv-row, #gearTooltip")) {
+            forceHideGearTooltip();
+        }
+    });
+    window.addEventListener("scroll", forceHideGearTooltip, { passive: true });
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") forceHideGearTooltip();
+    });
+
+
     renderHeroSelector();
     renderDollAndStats();
     renderInventoryList();

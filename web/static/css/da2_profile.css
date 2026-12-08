@@ -113,11 +113,13 @@
 .da-sidebar-inner {
     height: 100%;
     overflow-y: auto;
+    overflow-x: hidden;
     padding-right: 8px;
     display: flex;
     flex-direction: column;
     gap: 12px;
 }
+
 
 .da-sidebar-inner::-webkit-scrollbar {
     width: 5px;
@@ -148,6 +150,7 @@
 .da-main-inner {
     height: 100%;
     overflow-y: auto;
+    overflow-x: hidden;
     padding-right: 8px;
     display: flex;
     flex-direction: column;
@@ -754,3 +757,373 @@
     margin: 0;
 }
 
+/* === Адаптация Профиля под ноутбуки (1061px - 1480px и масштаб Windows 125%-150%) === */
+@media (max-width: 1480px) {
+    .da-profile-topbar {
+        padding: 12px 20px 8px;
+        box-sizing: border-box;
+    }
+
+    .da-profile-crest {
+        height: 42px;
+    }
+
+    .da-profile-heading {
+        font-size: 1.22rem;
+    }
+
+    .da-profile-topbar .da-nav-btn {
+        min-width: 140px;
+        height: 42px;
+        padding: 0 1.1rem;
+        font-size: 0.96rem;
+    }
+
+    .da-profile-wrap {
+        padding: 8px 20px 24px;
+        grid-template-columns: 490px minmax(0, 1fr);
+        gap: 16px;
+        box-sizing: border-box;
+    }
+
+    .da-profile-sidebar {
+        min-width: 0;
+        height: calc(100vh - 96px);
+        min-height: 640px;
+        padding: 162px 20px 134px 164px;
+    }
+
+    .da-sidebar-inner .da-profile-title {
+        font-size: 1.12rem;
+        flex-wrap: nowrap;
+        gap: 8px;
+    }
+
+    .da-sidebar-inner .da-profile-title > span {
+        white-space: nowrap;
+    }
+
+    #newHeroBtn {
+        min-width: 108px !important;
+        height: 34px !important;
+        padding: 0 0.7rem !important;
+        font-size: 0.88rem !important;
+        white-space: nowrap;
+    }
+
+    .da-profile-main {
+        min-width: 0;
+        height: calc(100vh - 96px);
+        min-height: 640px;
+        padding: 52px 54px 78px;
+    }
+
+    .da-main-inner,
+    .da-sidebar-inner {
+        min-width: 0;
+    }
+
+    .da-hero-passport {
+        flex-wrap: wrap;
+        gap: 14px;
+    }
+
+    .da-hero-emblem {
+        width: 86px;
+        height: 86px;
+    }
+
+    .da-passport-fields {
+        min-width: 220px;
+    }
+
+    .da-passport-field {
+        font-size: 1.1rem;
+    }
+
+    .da-passport-field label {
+        min-width: 88px;
+    }
+
+    .da-passport-actions {
+        flex-direction: row;
+        width: 100%;
+        gap: 8px;
+    }
+
+    .da-passport-actions .da-btn-compact {
+        flex: 1;
+        width: auto !important;
+        min-width: 0 !important;
+        height: 40px !important;
+        margin-top: 0 !important;
+        padding: 0 0.75rem !important;
+        font-size: 0.94rem !important;
+    }
+
+    .da-stat-tab {
+        padding: 10px 12px;
+        font-size: 0.88rem;
+    }
+
+    .da-stats-grid {
+        gap: 10px;
+    }
+
+    .da-stat-field {
+        min-width: 0;
+        min-height: 48px;
+        padding: 8px 10px;
+        gap: 6px;
+    }
+
+    .da-stat-field label {
+        font-size: 0.88rem;
+        line-height: 1.2;
+    }
+
+    .da-stat-field input {
+        width: 68px;
+        flex-shrink: 0;
+        height: 32px;
+        padding: 4px 6px;
+        font-size: 0.96rem;
+    }
+}
+
+/* === Адаптация Профиля под планшеты и узкие экраны (<= 1060px) === */
+@media (max-width: 1060px) {
+    .da-profile-topbar {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 12px 14px 8px;
+        gap: 10px;
+    }
+
+    .da-profile-brand {
+        justify-content: center;
+    }
+
+    .da-profile-nav {
+        margin-left: 0;
+        justify-content: center;
+        width: 100%;
+        gap: 8px;
+    }
+
+    .da-bg-switcher {
+        width: 100%;
+        justify-content: space-between;
+        height: 40px;
+    }
+
+    .da-bg-select {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .da-profile-nav .da-nav-btn {
+        box-sizing: border-box;
+        flex: 1 1 calc(33.33% - 8px);
+        min-width: 0;
+        height: 40px;
+        padding: 0 0.65rem;
+        font-size: 0.86rem;
+        background: linear-gradient(90deg, rgba(20, 14, 12, 0.92), rgba(110, 28, 24, 0.55), rgba(20, 14, 12, 0.92)) !important;
+        border: 1px solid rgba(212, 175, 99, 0.5) !important;
+        border-radius: 2px;
+    }
+
+    .da-profile-wrap {
+        grid-template-columns: 1fr;
+        padding: 10px 14px 36px;
+        gap: 16px;
+    }
+
+    /* Заменяем громоздкие PNG-рамки на обсидиановые карточки с золотой обводкой */
+    .da-profile-sidebar,
+    .da-profile-main {
+        height: auto;
+        min-height: 0;
+        padding: 1.1rem 1rem 1.2rem;
+        background: linear-gradient(180deg, rgba(24, 19, 16, 0.96) 0%, rgba(12, 9, 8, 0.98) 100%) !important;
+        border: 1px solid var(--da-gold-dim);
+        box-shadow: inset 0 0 0 1px rgba(212, 175, 99, 0.14),
+        0 12px 28px rgba(0, 0, 0, 0.9);
+        border-radius: 2px;
+        filter: none;
+        overflow: visible;
+    }
+
+    .da-sidebar-inner,
+    .da-main-inner {
+        height: auto;
+        overflow: visible;
+        padding-right: 0;
+    }
+
+    .da-hero-passport {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px;
+    }
+
+    .da-hero-emblem {
+        width: 84px;
+        height: 84px;
+        margin: 0 auto;
+    }
+
+    .da-passport-actions {
+        flex-direction: row;
+        flex-wrap: wrap;
+        width: 100%;
+    }
+
+    .da-passport-actions .da-btn-compact {
+        flex: 1 1 calc(33.33% - 8px);
+        width: auto !important;
+        min-width: 0 !important;
+        height: 42px !important;
+        font-size: 0.92rem !important;
+        margin-top: 0 !important;
+        background: linear-gradient(90deg, rgba(20, 14, 12, 0.92), rgba(110, 28, 24, 0.55), rgba(20, 14, 12, 0.92)) !important;
+        border: 1px solid rgba(212, 175, 99, 0.5) !important;
+        border-radius: 2px;
+    }
+
+    .da-profile-topbar,
+    .da-profile-wrap,
+    .da-profile-sidebar,
+    .da-profile-main {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 100%;
+    }
+
+    #newHeroBtn,
+    #dasImportForm button[type="submit"],
+    #emptyCreateHeroBtn,
+    #changePasswordForm button[type="submit"] {
+        box-sizing: border-box;
+        min-width: 0 !important;
+        height: 42px !important;
+        padding: 0 0.9rem !important;
+        font-size: 0.94rem !important;
+        background: linear-gradient(90deg, rgba(20, 14, 12, 0.92), rgba(110, 28, 24, 0.55), rgba(20, 14, 12, 0.92)) !important;
+        border: 1px solid rgba(212, 175, 99, 0.55) !important;
+        border-radius: 2px;
+    }
+}
+
+/* Отключаем фоновое видео и селектор сцены на смартфонах (<= 768px) для экономии батареи и трафика */
+@media (max-width: 768px) {
+    .da-video-bg-wrap,
+    .da-bg-switcher {
+        display: none !important;
+    }
+}
+
+/* === Адаптация Профиля под смартфоны (<= 640px) === */
+@media (max-width: 640px) {
+    .da-profile-heading {
+        font-size: 1.2rem;
+        letter-spacing: 0.08em;
+    }
+
+    .da-profile-nav .da-nav-btn {
+        flex: 1 1 calc(50% - 8px);
+    }
+
+    .da-profile-nav .da-nav-btn:last-child {
+        flex: 1 1 100%;
+    }
+
+    #newHeroBtn,
+    #dasImportForm button[type="submit"],
+    #emptyCreateHeroBtn,
+    #changePasswordForm button[type="submit"] {
+        box-sizing: border-box !important;
+        min-width: 0 !important;
+        max-width: 100%;
+        height: 42px !important;
+        padding: 0 0.9rem !important;
+        font-size: 0.94rem !important;
+        background: linear-gradient(90deg, rgba(20, 14, 12, 0.92), rgba(110, 28, 24, 0.55), rgba(20, 14, 12, 0.92)) !important;
+        border: 1px solid rgba(212, 175, 99, 0.55) !important;
+        border-radius: 2px;
+    }
+
+    .da-passport-field {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 5px;
+        font-size: 1rem;
+    }
+
+    .da-passport-field label {
+        min-width: 0;
+        font-size: 0.92rem !important;
+        color: var(--da-gold-bright) !important;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+
+    .da-passport-field .da-gothic-input,
+    .da-passport-field .da-gothic-select {
+        box-sizing: border-box !important;
+        width: 100%;
+        height: 48px !important;
+        min-height: 48px !important;
+        padding: 0 0.95rem !important;
+        font-size: 1.08rem !important;
+        line-height: 46px !important;
+        border-radius: 2px;
+        filter: none !important;
+    }
+
+    .da-passport-field .da-gothic-select {
+        padding-right: 2.4rem !important;
+        background-position: right 10px center !important;
+    }
+
+    .da-passport-actions {
+        flex-direction: column;
+        width: 100%;
+    }
+
+    .da-passport-actions .da-btn-compact {
+        box-sizing: border-box !important;
+        flex: none;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 0.85rem !important;
+    }
+
+    .da-stat-tabs,
+    .da-stats-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+
+    .da-stat-field {
+        min-height: 50px;
+        padding: 8px 12px;
+    }
+
+    .da-stat-field label {
+        font-size: 0.94rem;
+    }
+
+    .da-stat-field input {
+        width: 104px;
+        height: 42px;
+        font-size: 1.05rem;
+    }
+
+    .da-profile-tooltip {
+        min-width: 200px;
+        max-width: 90vw;
+        font-size: 0.9rem;
+    }
+}
