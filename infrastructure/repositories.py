@@ -47,11 +47,14 @@ class SqlAlchemyUserRepository:
         return self._to_domain(row) if row is not None else None
 
     def create(self, username: str, hashed_password: str) -> User:
+        from services.item_catalog_service import schedule_user_items_sync
+
         row = UserModel(username=username, hashed_password=hashed_password)
         self._session.add(row)
         self._session.commit()
         self._session.refresh(row)
         schedule_user_abilities_seed(row.id)
+        schedule_user_items_sync(row.id)
         return self._to_domain(row)
 
 
@@ -353,6 +356,11 @@ class SqlAlchemyProfileRepository:
                 select(EquipmentItemModel).where(EquipmentItemModel.user_id == user_id)
             ).all()
         )
+
+    def schedule_items_sync(self, user_id: int) -> None:
+        from services.item_catalog_service import schedule_user_items_sync
+
+        schedule_user_items_sync(user_id)
 
     def add_character_and_flush(self, user_id: int, data: dict[str, Any]) -> CharacterModel:
         char = CharacterModel(user_id=user_id, **data)

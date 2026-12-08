@@ -6,24 +6,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const CSRF_TOKEN = stageEl.dataset.csrf || "";
     let characters = JSON.parse(stageEl.dataset.characters || "[]");
     const items = JSON.parse(stageEl.dataset.items || "[]");
-    if (items.length < 100) {
-        const curtain = document.getElementById("daPageCurtain");
-        const title = document.getElementById("daCurtainTitle");
-        const step = document.getElementById("daCurtainStep");
-        if (curtain) curtain.classList.add("active");
-        if (title) title.textContent = "Первичная синхронизация...";
-        if (step) step.textContent = "Архивариус распаковывает базовые шаблоны .uti и руны...";
-
-        fetch("/api/gear/sync", {
-            method: "POST",
-            headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF_TOKEN}
-        })
-            .then((r) => r.ok ? window.location.reload() : Promise.reject())
-            .catch(() => {
-                if (curtain) curtain.classList.remove("active");
-            });
-        return;
-    }
 
     let activeSlotFilter = null;
     const PASSIVE_BONUSES = JSON.parse(stageEl.dataset.passives || "{}");
@@ -150,7 +132,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    if (bgSelect && bgVideo) {
+    if (bgSelect && bgVideo && !window.matchMedia("(max-width: 768px)").matches) {
         const savedScene = localStorage.getItem("da2_profile_bg_scene") || "ls_cave.mp4";
         bgSelect.value = savedScene;
         applyBgScene(savedScene, true);
@@ -274,9 +256,30 @@ document.addEventListener("DOMContentLoaded", () => {
             displayLines.push(`${armorVal} ед. брони`);
         }
 
+        const reqScale = raw.is_unique ? 1.1 : 1.05;
+        const isWeaponSlot = item.slot === "main_hand";
         const props = Array.isArray(raw.scalable_props) ? raw.scalable_props : [];
         props.forEach((p) => {
-            if (p.is_req) return;
+            const tpl = String(p.tlk_template || "");
+            if (p.is_req) {
+                const lowTpl = tpl.toLowerCase();
+                let reqVal = 10;
+                if (/уровен|level/.test(lowTpl)) {
+                    reqVal = effLevel;
+                } else if (isWeaponSlot) {
+                    reqVal = Math.round((10 + effLevel) * reqScale * 1.1);
+                } else if (/телослож|хитрост|сил[аы] воли|constitution|cunning|willpower/.test(lowTpl)) {
+                    reqVal = Math.round((10 + 0.25 * effLevel) * reqScale);
+                } else {
+                    reqVal = Math.round((10 + 0.75 * effLevel) * reqScale);
+                }
+                const formattedReq = tpl
+                    .replace(/<powervalue\/>/gi, String(reqVal))
+                    .replace(/<value>|#value#|%d|%s/gi, String(reqVal));
+                displayLines.push(formattedReq);
+                return;
+            }
+
             const sk = String(p.stat_key || "");
             const pwr = Number(p.power || 1.0);
             const f0 = Number(p.float0 || 0.0);
@@ -367,13 +370,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (lines.length) {
             lines.forEach((line) => {
-                const str = String(line || "").trim();
+                let str = String(line || "").trim();
                 if (!str || str.includes("(Base Item)") || str.includes("(Treasure)")) return;
+                if (str.startsWith("%")) str = `5${str}`;
 
                 if (str.startsWith("◈")) {
                     runeLines.push(str);
                 } else if (str.toLowerCase().includes("улучшается с повышением уровня")) {
                     if (!topNoteLines.includes(str)) topNoteLines.push(str);
+                } else if (/^требование:\s*уровень\s+\d+/i.test(str)) {
+                    reqHtml.push(`Требование: уровень ${evalItem.effectiveLevel}`);
                 } else if (str.includes("Ограничение:") || str.includes("Требование:")) {
                     reqHtml.push(str);
                 } else if (
@@ -402,8 +408,12 @@ document.addEventListener("DOMContentLoaded", () => {
             ? `Уровень предмета: ${evalItem.effectiveLevel} (масштабируется)`
             : `Уровень предмета: ${evalItem.effectiveLevel}`;
 
-        if (reqLvl > 1) {
-            reqHtml.push(`Требуемый уровень: ${reqLvl}`);
+        const effectiveReqLvl = evalItem.isScalable && reqLvl > 1
+            ? evalItem.effectiveLevel
+            : reqLvl;
+
+        if (effectiveReqLvl > 1) {
+            reqHtml.push(`Требуемый уровень: ${effectiveReqLvl}`);
         }
 
         tt.innerHTML = `
@@ -806,7 +816,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-        // Корректное поведение тултипа на сенсорных экранах без залипания
+    // Корректное поведение тултипа на сенсорных экранах без залипания
     function forceHideGearTooltip() {
         const tt = document.getElementById("gearTooltip");
         if (tt) tt.style.display = "none";
@@ -817,7 +827,7 @@ document.addEventListener("DOMContentLoaded", () => {
             forceHideGearTooltip();
         }
     });
-    window.addEventListener("scroll", forceHideGearTooltip, { passive: true });
+    window.addEventListener("scroll", forceHideGearTooltip, {passive: true});
     document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") forceHideGearTooltip();
     });

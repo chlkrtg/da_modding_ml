@@ -115,7 +115,9 @@ class ProfileService:
 
     def get_page_context(self, user_id: int) -> dict[str, Any]:
         """Собирает данные для страницы /profile."""
+        self._repo.schedule_items_sync(user_id)
         counts = self._repo.get_summary_counts(user_id)
+
         chars_data = self._repo.list_characters(user_id)
 
         mod_names = counts["mod_names"]
@@ -187,6 +189,8 @@ class ProfileService:
             "equipped_items": {},
             "source_save": "manual",
         }
+
+        self._repo.schedule_items_sync(user_id)
         return self._repo.create_character(user_id, data)
 
     def update_character(

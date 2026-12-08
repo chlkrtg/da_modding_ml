@@ -518,13 +518,43 @@ def build_item_payload_from_uti(raw_bytes: bytes, fallback_tag: str = "") -> dic
     }
 
 
+@lru_cache(maxsize=1)
+def _load_parsed_server_uti_catalog() -> list[dict[str, Any]]:
+    """Один раз парсит и кэширует все эталонные .uti/.xml из data/uti/ в памяти."""
+    if not UTI_SERVER_DIR.exists():
+        return []
+
+    uti_only = sorted(UTI_SERVER_DIR.rglob("*.uti"))
+    uti_stems = {p.stem.lower() for p in uti_only}
+    xml_only = [p for p in sorted(UTI_SERVER_DIR.rglob("*.xml")) if p.stem.lower() not in uti_stems]
+    uti_files = uti_only + xml_only
+
+    catalog: list[dict[str, Any]] = []
+    seen_tags: set[str] = set()
+    for fpath in uti_files:
+        try:
+            item_data = build_item_payload_from_uti(fpath.read_bytes(), fpath.stem)
+        except Exception:
+            continue
+        tag_val = str(item_data.get("item_tag") or "").strip()
+        if not tag_val or tag_val in seen_tags:
+            continue
+        seen_tags.add(tag_val)
+        catalog.append(item_data)
+    return catalog
+
+
 def _run_uti_sync_for_user(
     session: Any, user_id: int, uti_files: list[Path], sig: tuple[int, float]
 ) -> int:
-    """Выполняет пакетную синхронизацию .uti файлов в БД пользователя."""
+    """Пакетно синхронизирует кэшированный каталог .uti в БД пользователя за доли секунды."""
     from sqlalchemy import select
 
     from infrastructure.models import EquipmentItemModel
+
+    catalog = _load_parsed_server_uti_catalog()
+    if not catalog:
+        return 0
 
     all_rows = list(
         session.scalars(
@@ -544,16 +574,9 @@ def _run_uti_sync_for_user(
         else:
             existing_by_tag[row.item_tag] = row
 
-    for fpath in uti_files:
-        try:
-            item_data = build_item_payload_from_uti(fpath.read_bytes(), fpath.stem)
-        except Exception:
-            continue
-
+    new_models: list[EquipmentItemModel] = []
+    for item_data in catalog:
         tag_val = item_data["item_tag"]
-        if not tag_val:
-            continue
-
         parsed = item_data["raw_fields"]
         existing_row = existing_by_tag.get(tag_val)
         if existing_row is not None:
@@ -584,10 +607,12 @@ def _run_uti_sync_for_user(
             class_restriction="all",
             **item_data,
         )
-        session.add(new_item)
+        new_models.append(new_item)
         existing_by_tag[tag_val] = new_item
         changed_count += 1
 
+    if new_models:
+        session.add_all(new_models)
     if changed_count > 0:
         session.commit()
     _UTI_SYNC_STATE[user_id] = sig
@@ -609,44 +634,43 @@ def _uti_sync_background_worker(
 
 
 def sync_user_items_from_server(session: Any, user_id: int) -> int:
-    """Синхронизирует предметы из data/uti/ (синхронно при неполном каталоге,
-    в фоне при обновлении)."""
+    """Синхронизирует предметы из кэшированного каталога data/uti/."""
     from infrastructure.models import EquipmentItemModel
 
-    if not UTI_SERVER_DIR.exists():
+    catalog = _load_parsed_server_uti_catalog()
+    if not catalog:
         return 0
 
-    uti_only = sorted(UTI_SERVER_DIR.rglob("*.uti"))
-    uti_stems = {p.stem.lower() for p in uti_only}
-    xml_only = [p for p in sorted(UTI_SERVER_DIR.rglob("*.xml")) if p.stem.lower() not in uti_stems]
-    uti_files = uti_only + xml_only
-    if not uti_files:
+    existing_count = int(session.query(EquipmentItemModel).filter_by(user_id=user_id).count() or 0)
+    sig = (len(catalog), float(len(catalog)))
+    if _UTI_SYNC_STATE.get(user_id) == sig and existing_count >= len(catalog):
         return 0
 
-    max_mtime = max(p.stat().st_mtime for p in uti_files)
-    sig = (len(uti_files), max_mtime)
-    if _UTI_SYNC_STATE.get(user_id) == sig:
-        return 0
+    with _UTI_SYNC_LOCK:
+        if _UTI_SYNC_STATE.get(user_id) == sig and existing_count >= len(catalog):
+            return 0
+        return _run_uti_sync_for_user(session, user_id, [], sig)
 
-    existing_count = session.query(EquipmentItemModel).filter_by(user_id=user_id).count()
-    if len(uti_files) <= 50 or existing_count < len(uti_files):
-        with _UTI_SYNC_LOCK:
-            if _UTI_SYNC_STATE.get(user_id) == sig:
-                return 0
-            return _run_uti_sync_for_user(session, user_id, uti_files, sig)
+
+def schedule_user_items_sync(user_id: int) -> None:
+    """Запускает фоновую синхронизацию каталога .uti в
+    отдельной сессии БД без блокировки запроса."""
+    from infrastructure.db import SessionLocal
 
     with _UTI_SYNC_LOCK:
         if user_id in _UTI_SYNC_IN_PROGRESS:
-            return 0
+            return
         _UTI_SYNC_IN_PROGRESS.add(user_id)
 
-    worker = threading.Thread(
-        target=_uti_sync_background_worker,
-        args=(user_id, uti_files, sig),
-        daemon=True,
-    )
-    worker.start()
-    return 0
+    def _worker() -> None:
+        try:
+            with SessionLocal() as bg_session:
+                sync_user_items_from_server(bg_session, user_id)
+        finally:
+            with _UTI_SYNC_LOCK:
+                _UTI_SYNC_IN_PROGRESS.discard(user_id)
+
+    threading.Thread(target=_worker, daemon=True).start()
 
 
 def _format_property_line(
@@ -664,6 +688,8 @@ def _format_property_line(
 
     if tlk_template:
         tpl = tlk_template.strip()
+        if tpl.startswith("%"):
+            tpl = f"{pow_str}{tpl}"
         if tpl.lower().startswith(("требование:", "ограничение:", "requires", "restriction")):
             for placeholder in (
                 "<powervalue/>",

@@ -213,20 +213,22 @@ def compute_armor_rating(
 def compute_requirement_value(
     slot: str,
     effective_level: int,
-    template: str,
-    is_unique: bool = False,
-    powerscale: float = 1.0,
-    material_id: int = 0,
+    tlk_template: str,
+    is_unique: bool,
+    powerscale: float,
+    material_id: int,
 ) -> int:
-    """Вычисляет числовое требование к атрибуту для экипировки."""
-    lvl = max(1, int(effective_level))
-    req_scale = 1.1 if (is_unique or powerscale > 1.05 or material_id > 0) else 1.0
-    low_tpl = template.lower()
-    if slot in ("armor", "helm", "gloves", "boots"):
-        if any(w in low_tpl for w in ("телослож", "воли", "constitution", "willpower")):
-            return round((10.0 + 0.25 * lvl) * req_scale)
-        return round((10.0 + 0.75 * lvl) * req_scale)
-    return round((10.0 + lvl) * req_scale * 1.1)
+    low = tlk_template.lower()
+    if "уровен" in low or "level" in low:
+        return int(effective_level)
+    req_scale = 1.1 if is_unique else 1.05
+    if slot == "main_hand":
+        return int(round((10.0 + effective_level) * req_scale * 1.1))
+    if any(
+        w in low for w in ("телослож", "хитрост", "воли", "constitution", "cunning", "willpower")
+    ):
+        return int(round((10.0 + 0.25 * effective_level) * req_scale))
+    return int(round((10.0 + 0.75 * effective_level) * req_scale))
 
 
 STAT_KEY_TO_RU: dict[str, tuple[str, bool]] = {
