@@ -84,9 +84,12 @@ function focusOnSchool(card) {
     const cardW = card.offsetWidth || 460;
     const cardH = card.offsetHeight || 450;
 
-    const targetScale = Math.min(1.45, Math.max(1.05, (vpH * 0.82) / cardH));
+    const isCompactScreen = window.matchMedia("(max-width: 1280px)").matches;
+    const targetScale = isCompactScreen
+        ? Math.min(1.15, Math.max(0.68, Math.min((vpW * 0.92) / cardW, (vpH * 0.88) / cardH)))
+        : Math.min(1.45, Math.max(1.05, (vpH * 0.82) / cardH));
     scale = targetScale;
-    panX = vpW * 0.30 - (card.offsetLeft + cardW / 2) * targetScale;
+    panX = (isCompactScreen ? vpW * 0.50 : vpW * 0.30) - (card.offsetLeft + cardW / 2) * targetScale;
     panY = vpH / 2 - (card.offsetTop + cardH / 2) * targetScale;
     applyTransform(true);
 }
@@ -181,7 +184,9 @@ function bindNodeInteractions(nodeEl) {
         }
 
         const wasMoved = dragNodeMoved;
-        setTimeout(() => { dragNodeMoved = false; }, 0);
+        setTimeout(() => {
+            dragNodeMoved = false;
+        }, 0);
 
         if (cancelled || !wasMoved) return;
         const data = NODES_BY_ID[nodeEl.dataset.nodeId];
@@ -238,7 +243,7 @@ function bindNodeInteractions(nodeEl) {
     nodeEl.addEventListener("pointerup", (e) => finishNodeDrag(e, false));
     nodeEl.addEventListener("pointercancel", (e) => finishNodeDrag(e, true));
 
-        nodeEl.addEventListener("click", async (e) => {
+    nodeEl.addEventListener("click", async (e) => {
         if (hasDragged || dragNodeMoved) {
             dragNodeMoved = false;
             return;
@@ -269,6 +274,7 @@ function bindNodeInteractions(nodeEl) {
         }
     });
 }
+
 document.querySelectorAll(".da-node").forEach((el) => {
     el.style.left = el.dataset.left + "%";
     el.style.top = el.dataset.top + "%";
@@ -314,6 +320,31 @@ window.addEventListener("mousemove", (e) => {
 window.addEventListener("mouseup", () => {
     isDragging = false;
     viewport.classList.remove("dragging");
+});
+viewport.addEventListener("touchstart", (e) => {
+    if (isLocked || e.touches.length !== 1) return;
+    const touch = e.touches.item(0);
+    if (!touch) return;
+    isDragging = true;
+    hasDragged = false;
+    startX = touch.clientX - panX;
+    startY = touch.clientY - panY;
+}, {passive: true});
+
+viewport.addEventListener("touchmove", (e) => {
+    if (isLocked || !isDragging || e.touches.length !== 1) return;
+    const touch = e.touches.item(0);
+    if (!touch) return;
+    const dx = (touch.clientX - startX) - panX;
+    const dy = (touch.clientY - startY) - panY;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) hasDragged = true;
+    panX = touch.clientX - startX;
+    panY = touch.clientY - startY;
+    applyTransform(false);
+}, {passive: true});
+
+viewport.addEventListener("touchend", () => {
+    isDragging = false;
 });
 viewport.addEventListener("wheel", (e) => {
     e.preventDefault();

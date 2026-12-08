@@ -302,18 +302,6 @@
     z-index: 1;
 }
 
-@media (max-width: 1000px) {
-    .da-tree-workspace {
-        flex-direction: column;
-        overflow-y: auto;
-    }
-
-    .da-tree-inspector {
-        width: 100%;
-        padding: 3.8rem 11% 4.5rem;
-    }
-}
-
 /* === Детализированное оформление карточки инспектора DA2 === */
 .da-insp-header {
     display: flex;
@@ -888,4 +876,287 @@
 .da-passive-custom-badge {
   color: #5bc0eb;
   font-size: 0.88rem;
+}
+
+/* === Адаптация Древа способностей под ноутбуки (1281px - 1480px и масштаб Windows 125%-150%) === */
+@media (max-width: 1480px) {
+    .da-tree-stage {
+        padding: 0.9rem 1.25rem 1.1rem;
+    }
+    .da-tree-brand-icon {
+        height: 44px;
+    }
+    .da-tree-brand-title {
+        font-size: 1.65rem;
+    }
+    .da-class-tab {
+        min-width: 118px;
+        height: 38px;
+        padding: 0 1rem;
+        font-size: 1rem;
+    }
+    .da-tree-nav-row .da-nav-btn,
+    .da-module-bar .da-nav-btn {
+        min-width: 0;
+        height: 38px;
+        padding: 0 0.85rem;
+        font-size: 0.88rem;
+    }
+    #inspectorColumn {
+        top: 56px;
+        right: 14px;
+        bottom: 12px;
+        width: 640px;
+        max-width: 48vw;
+    }
+    .da-tree-inspector {
+        padding: 3.3rem 4.2rem 3.8rem;
+    }
+    .da-insp-title {
+        font-size: 1.12rem;
+    }
+    .da-insp-desc {
+        font-size: 1.05rem;
+        padding: 0.65rem 0.8rem;
+    }
+    .da-insp-drag-label {
+        font-size: 1.05rem;
+    }
+}
+
+/* === Единый мобильный/планшетный переход (<= 1280px, синхронно с Профилем и Снаряжением) === */
+/* === Единый мобильный/планшетный переход (<= 1280px, синхронно с Профилем и Снаряжением) === */
+@media (max-width: 1280px) {
+    html,
+    body {
+        overflow: hidden !important;
+        height: 100dvh !important;
+    }
+
+    .da-tree-stage {
+        position: fixed !important;
+        inset: 0 !important;
+        height: 100dvh !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        padding: 0.85rem 0.75rem 3rem;
+    }
+
+    .da-tree-workspace,
+    #inspectorColumn,
+    .da-tree-inspector,
+    #nodeInspectorContent {
+        overflow: visible !important;
+        height: auto !important;
+        max-height: none !important;
+    }
+
+    .da-tree-topbar-layout {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.65rem;
+        padding-bottom: 0.5rem;
+    }
+
+    .da-tree-topbar-left {
+        align-items: stretch;
+        width: 100%;
+    }
+
+    .da-tree-brand-row {
+        justify-content: center;
+    }
+
+    .da-tree-brand-icon {
+        height: 40px;
+    }
+
+    .da-tree-brand-title {
+        font-size: 1.45rem;
+        letter-spacing: 0.1em;
+    }
+
+    .da-class-tabs {
+        width: 100%;
+        gap: 6px;
+    }
+
+    .da-class-tab {
+        box-sizing: border-box;
+        flex: 1;
+        min-width: 0;
+        height: 40px;
+        padding: 0 0.5rem;
+        font-size: 0.92rem;
+        letter-spacing: 0.06em;
+        background: linear-gradient(90deg, rgba(20, 14, 12, 0.92), rgba(75, 52, 24, 0.55), rgba(20, 14, 12, 0.92)) !important;
+        border: 1px solid rgba(212, 175, 99, 0.42);
+        border-radius: 2px;
+        filter: none;
+    }
+
+    .da-class-tab.active {
+        border-color: var(--da-gold-bright);
+        background: linear-gradient(90deg, rgba(38, 22, 16, 0.96), rgba(143, 29, 29, 0.65), rgba(38, 22, 16, 0.96)) !important;
+        filter: none;
+    }
+
+    .da-tree-nav-row {
+        width: 100%;
+        gap: 6px;
+    }
+
+    .da-tree-nav-row .da-nav-btn {
+        box-sizing: border-box;
+        flex: 1;
+        min-width: 0;
+        height: 40px;
+        padding: 0 0.65rem;
+        font-size: 0.88rem;
+        background: linear-gradient(90deg, rgba(20, 14, 12, 0.92), rgba(110, 28, 24, 0.55), rgba(20, 14, 12, 0.92)) !important;
+        border: 1px solid rgba(212, 175, 99, 0.5) !important;
+        border-radius: 2px;
+    }
+
+    .da-right-module-wrap {
+        margin-left: 0;
+        width: 100%;
+        align-items: stretch;
+    }
+
+    .da-module-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .da-module-bar > span {
+        width: 100%;
+    }
+
+    .da-module-bar .da-gothic-select-inline {
+        flex: 1 1 100%;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .da-module-bar .da-nav-btn {
+        box-sizing: border-box;
+        flex: 1 1 calc(50% - 6px);
+        min-width: 0;
+        height: 38px !important;
+        padding: 0 0.6rem !important;
+        font-size: 0.84rem !important;
+        background: linear-gradient(90deg, rgba(20, 14, 12, 0.92), rgba(110, 28, 24, 0.55), rgba(20, 14, 12, 0.92)) !important;
+        border: 1px solid rgba(212, 175, 99, 0.5) !important;
+        border-radius: 2px;
+    }
+
+    .da-tree-workspace {
+        flex: none;
+        flex-direction: column;
+        gap: 0.9rem;
+    }
+
+    .da-schools-viewport {
+        flex: none;
+        width: 100%;
+        height: 54vh;
+        min-height: 360px;
+        max-height: 520px;
+        border: 1px solid rgba(212, 175, 99, 0.35);
+        background: rgba(8, 6, 5, 0.55);
+        border-radius: 2px;
+    }
+
+    /* Инспектор переходит из fixed-окна в полноценную карточку под полотном */
+    #inspectorColumn {
+        position: relative !important;
+        top: auto !important;
+        right: auto !important;
+        bottom: auto !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin-top: 0.85rem;
+        z-index: 10;
+    }
+
+    #inspectorToolbar {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    #inspectorToolbar .da-nav-btn {
+        box-sizing: border-box;
+        flex: 1 1 calc(33.33% - 6px);
+        min-width: 0;
+        height: 38px !important;
+        font-size: 0.84rem !important;
+        background: linear-gradient(90deg, rgba(20, 14, 12, 0.92), rgba(110, 28, 24, 0.55), rgba(20, 14, 12, 0.92)) !important;
+        border: 1px solid rgba(212, 175, 99, 0.5) !important;
+        border-radius: 2px;
+    }
+
+    .da-insp-drag-label {
+        font-size: 0.95rem;
+        width: 100%;
+        justify-content: flex-end;
+    }
+
+    .da-tree-inspector {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 1rem 0.95rem 1.15rem;
+        background: linear-gradient(180deg, rgba(24, 19, 16, 0.96) 0%, rgba(12, 9, 8, 0.98) 100%) !important;
+        border: 1px solid var(--da-gold-dim);
+        box-shadow:
+            inset 0 0 0 1px rgba(212, 175, 99, 0.14),
+            0 12px 28px rgba(0, 0, 0, 0.9);
+        border-radius: 2px;
+        filter: none;
+    }
+
+    .da-tree-inspector::after {
+        display: none;
+    }
+
+    #nodeInspectorContent {
+        overflow-y: visible;
+        padding-right: 0;
+    }
+
+    .da-gothic-modal-box--wide {
+        padding: 1.25rem 1rem 1.4rem;
+        background: linear-gradient(180deg, rgba(24, 19, 16, 0.98) 0%, rgba(12, 9, 8, 0.99) 100%) !important;
+        border: 1px solid var(--da-gold-dim);
+        filter: none;
+    }
+}
+
+/* === Смартфоны (<= 640px) === */
+@media (max-width: 640px) {
+    .da-insp-stats-grid,
+    .da-editor-grid-2,
+    .da-editor-grid-3 {
+        grid-template-columns: 1fr !important;
+    }
+
+    .da-insp-title {
+        font-size: 1.1rem;
+    }
+
+    .da-insp-desc {
+        font-size: 1rem;
+    }
+
+    .da-passive-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .da-passive-toolbar .da-gothic-select {
+        width: 100%;
+    }
 }

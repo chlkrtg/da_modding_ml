@@ -403,9 +403,12 @@ class ModTreeService:
         if target is None:
             target = self._clone_campaign_ability(user_id, module_uid, ability_id)
 
-        new_shape = str(payload.get("shape") or target.shape).strip()
+        default_type_use = 4 if target.is_upgrade else int(target.type_use or 0)
+        new_shape = str(
+            payload.get("shape") or ("upgrade" if target.is_upgrade else target.shape)
+        ).strip()
         raw_type_use = payload.get("type_use")
-        new_type_use = int(raw_type_use if raw_type_use is not None else (target.type_use or 0))
+        new_type_use = int(raw_type_use if raw_type_use is not None else default_type_use)
 
         if (target.is_upgrade or int(target.type_use or 0) == 4) and (
             new_shape != "upgrade" or new_type_use != 4
