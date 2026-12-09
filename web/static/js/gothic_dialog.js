@@ -8,7 +8,7 @@ function escAttr(val) {
         .replace(/>/g, "&gt;");
 }
 
-function openGothicDialog({title, message, fields = [], okText = "Подтвердить", danger = false}) {
+function openGothicDialog({title, message, fields = [], okText = "", danger = false}) {
     return new Promise((resolve) => {
         const modal = document.getElementById("daGothicModal");
         const titleEl = document.getElementById("daModalTitle");
@@ -18,10 +18,11 @@ function openGothicDialog({title, message, fields = [], okText = "Подтвер
         const cancelBtn = document.getElementById("daModalCancelBtn");
         const closeBtn = document.getElementById("daModalCloseBtn");
 
-        titleEl.textContent = title || "Архивариус Киркволла";
+        const dict = (typeof TREE_I18N !== "undefined" && TREE_I18N) ? TREE_I18N : {};
+        titleEl.textContent = title || dict.chat_title || "";
         msgEl.textContent = message || "";
-        okBtn.textContent = okText;
-        okBtn.style.color = danger ? "#f28b82" : "";
+        okBtn.textContent = okText || dict.tree_modal_ok || "";
+        okBtn.classList.toggle("text-danger", Boolean(danger));
 
         inputsEl.innerHTML = "";
         const inputRefs = {};
@@ -52,6 +53,7 @@ function openGothicDialog({title, message, fields = [], okText = "Подтвер
 
         const cleanup = (result) => {
             modal.style.display = "none";
+            okBtn.classList.remove("text-danger");
             okBtn.onclick = null;
             cancelBtn.onclick = null;
             closeBtn.onclick = null;

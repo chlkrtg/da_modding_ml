@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from flask import Blueprint, Response, jsonify, render_template, request, send_file
+from flask import session as flask_session
 from flask_login import current_user, login_required
 
 from infrastructure.xls_generator import generate_xls
@@ -22,8 +23,9 @@ tree_bp = Blueprint("tree_bp", __name__)
 def tree_page(class_key: str = "mage") -> str:
     """Интерактивное древо способностей класса и конструктор модов."""
     module_uid = str(request.args.get("module") or "campaign").strip() or "campaign"
+    lang = str(flask_session.get("lang") or request.cookies.get("da2_lang") or "ru").lower()
     with get_tree_service() as tree_svc:
-        ctx = tree_svc.get_tree_page_context(current_user.id, class_key, module_uid)
+        ctx = tree_svc.get_tree_page_context(current_user.id, class_key, module_uid, lang=lang)
     return render_template("tree.html", **ctx)
 
 

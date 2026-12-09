@@ -491,10 +491,12 @@ def build_user_class_trees(
     user_id: int,
     class_key: str,
     module_uid: str = "campaign",
+    lang: str = "ru",
 ) -> list[dict[str, Any]]:
-    """Возвращает деревья класса для выбранного модуля (с локальными правками пользователя)."""
+    """Возвращает деревья класса для выбранного модуля с учётом выбранного языка ('ru' / 'en')."""
+    norm_lang = "en" if str(lang).strip().lower() == "en" else "ru"
     safe_module = (module_uid or "campaign").strip() or "campaign"
-    cache_key = (user_id, f"{class_key}:{safe_module}")
+    cache_key = (user_id, f"{class_key}:{safe_module}:{norm_lang}")
     if cache_key in _USER_TREES_CACHE:
         return _USER_TREES_CACHE[cache_key]
 
@@ -528,15 +530,43 @@ def build_user_class_trees(
 
     if not base_rows and not mod_rows:
         schedule_user_abilities_seed(user_id)
-        return _get_cached_base_templates().get(class_key, [])
+        base_tpls = _get_cached_base_templates().get(class_key, [])
+        if norm_lang == "ru":
+            return base_tpls
+        import copy
 
-    # Объединяем базовую кампанию с локальными оверрайдами выбранного модуля
+        tlk_en = load_tlk_strings("en")
+        cloned_tpls = copy.deepcopy(base_tpls)
+        for school in cloned_tpls:
+            for nd in school.get("nodes") or []:
+                rf = nd.get("raw_fields") or {}
+                s_name = int(rf.get("string_name") or 0)
+                s_desc = int(rf.get("string_description") or 0)
+                if s_name and tlk_en.get(s_name):
+                    nd["name"] = tlk_en[s_name].strip()
+                if s_desc and tlk_en.get(s_desc):
+                    nd["description"] = tlk_en[s_desc].strip()
+                    if nd.get("has_upgrades") and nd.get("upgraded_stats"):
+                        nd["upgraded_description"] = format_da2_description(
+                            tlk_en[s_desc], nd["upgraded_stats"], lang="en"
+                        )
+                    else:
+                        nd["upgraded_description"] = nd["description"]
+            root_nd = next(
+                (x for x in (school.get("nodes") or []) if x.get("shape") == "root"), None
+            )
+            if root_nd and root_nd.get("name"):
+                school["title"] = root_nd["name"]
+        return cloned_tpls
+
     merged_by_id: dict[int, UserAbilityModel] = {int(r.ability_id): r for r in base_rows}
     for mr in mod_rows:
         merged_by_id[int(mr.ability_id)] = mr
 
     active_rows = [r for r in merged_by_id.values() if not r.is_deleted]
     active_rows.sort(key=lambda r: int(r.ability_id))
+
+    tlk_target = load_tlk_strings(norm_lang) if norm_lang == "en" else {}
 
     by_school: dict[str, list[UserAbilityModel]] = {}
     for row in active_rows:
@@ -545,7 +575,26 @@ def build_user_class_trees(
     trees: list[dict[str, Any]] = []
     for school_prefix, school_rows in by_school.items():
         root_row = next((r for r in school_rows if r.shape == "root"), school_rows[0])
-        nodes = [r.to_node_dict() for r in school_rows]
+        nodes: list[dict[str, Any]] = []
+        for r in school_rows:
+            nd = r.to_node_dict()
+            if norm_lang == "en" and not r.is_custom and r.module_uid == "campaign":
+                rf = r.raw_fields or {}
+                s_name = int(rf.get("string_name") or 0)
+                s_desc = int(rf.get("string_description") or 0)
+                if s_name and tlk_target.get(s_name):
+                    nd["name"] = tlk_target[s_name].strip()
+                if s_desc and tlk_target.get(s_desc):
+                    raw_en_desc = tlk_target[s_desc].strip()
+                    nd["description"] = raw_en_desc
+                    if nd.get("has_upgrades") and nd.get("upgraded_stats"):
+                        nd["upgraded_description"] = format_da2_description(
+                            raw_en_desc, nd["upgraded_stats"], lang="en"
+                        )
+                    else:
+                        nd["upgraded_description"] = raw_en_desc
+            nodes.append(nd)
+
         id_to_coords = {int(n["id"]): (float(n["x"]), float(n["y"])) for n in nodes}
 
         edges: list[dict[str, float]] = []
@@ -570,7 +619,12 @@ def build_user_class_trees(
         fallback_title = (
             root_row.label.replace(class_prefix, "").replace("_ROOT", "").replace("_", " ")
         )
-        school_title = root_row.name if root_row.name else fallback_title
+        root_node_dict = next((n for n in nodes if n.get("shape") == "root"), None)
+        school_title = (
+            str(root_node_dict["name"])
+            if root_node_dict and root_node_dict.get("name")
+            else (root_row.name if root_row.name else fallback_title)
+        )
         trees.append(
             {
                 "root_id": int(root_row.ability_id),

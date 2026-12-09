@@ -3,15 +3,15 @@
     <div class="da-gothic-modal-box">
         <div class="da-modal-header">
             <span id="daModalTitle" class="text-gold text-uppercase fw-bold small da-modal-title">
-                Подтверждение
+                {{ t('tree_modal_confirm') }}
             </span>
             <button type="button" id="daModalCloseBtn" class="da-modal-close-btn">✕</button>
         </div>
         <div id="daModalMessage" class="da-modal-message"></div>
         <div id="daModalInputs" class="da-modal-inputs"></div>
         <div class="da-modal-actions">
-            <button type="button" id="daModalCancelBtn" class="da-nav-btn flex-fill">Отмена</button>
-            <button type="button" id="daModalOkBtn" class="da-nav-btn flex-fill">Подтвердить</button>
+            <button type="button" id="daModalCancelBtn" class="da-nav-btn flex-fill">{{ t('tree_modal_cancel') }}</button>
+            <button type="button" id="daModalOkBtn" class="da-nav-btn flex-fill">{{ t('tree_modal_ok') }}</button>
         </div>
     </div>
 </div>
@@ -21,15 +21,15 @@
     <div class="da-gothic-modal-box da-gothic-modal-box--wide">
         <div class="da-modal-header">
             <span class="text-gold text-uppercase fw-bold da-modal-title">
-                Экспорт аддона: Addins/{{ active_module.uid }}/
+                {{ t('tree_exp_title').replace('{uid}', active_module.uid) }}
             </span>
             <button type="button" id="closeExportModalBtn" class="da-modal-close-btn">✕</button>
         </div>
 
         <div class="da-export-meta">
-            Последнее скачивание:
+            {{ t('tree_exp_last_dl') }}
             <strong id="lastExportedLabel" class="text-gold">
-                {{ active_module.last_exported_at or 'ещё не скачивался' }}
+                {{ active_module.last_exported_at or t('tree_exp_never') }}
             </strong>
         </div>
 
@@ -38,13 +38,12 @@
                 <div class="da-export-card-head">
                     <label class="da-export-check-row mb-0">
                         <input type="checkbox" class="da-export-part" value="manifest" checked>
-                        <span><strong>manifest.xml</strong> — паспорт аддона</span>
+                        <span><strong>manifest.xml</strong> {{ t('tree_exp_manifest_desc') }}</span>
                     </label>
                     <span class="da-export-path">{{ active_module.uid }}/manifest.xml</span>
                 </div>
                 <div class="da-export-preview">
-                    UID: {{ active_module.uid.upper() }} · ExtendedModuleUID="campaign_base" · v{{ active_module.version
-                    or '1.0' }}
+                    UID: {{ active_module.uid.upper() }} · ExtendedModuleUID="campaign_base" · v{{ active_module.version or '1.0' }}
                 </div>
             </div>
 
@@ -52,46 +51,45 @@
                 <div class="da-export-card-head">
                     <label class="da-export-check-row mb-0">
                         <input type="checkbox" class="da-export-part" value="abi" checked>
-                        <span><strong>abi_{{ active_module.uid }}.gda</strong> — способности</span>
+                        <span><strong>abi_{{ active_module.uid }}.gda</strong> {{ t('tree_exp_abi_desc') }}</span>
                     </label>
                     <span class="da-export-path">core/data/gda/abi_{{ active_module.uid }}.gda</span>
                 </div>
-                <div id="exportPreviewAbi" class="da-export-preview">Загрузка списка...</div>
+                <div id="exportPreviewAbi" class="da-export-preview">{{ t('tree_exp_loading') }}</div>
             </div>
 
             <div class="da-export-card">
                 <div class="da-export-card-head">
                     <label class="da-export-check-row mb-0">
                         <input type="checkbox" class="da-export-part" value="guitypes" checked>
-                        <span><strong>guitypes_{{ active_module.uid }}.gda</strong> — древа и специализации</span>
+                        <span><strong>guitypes_{{ active_module.uid }}.gda</strong> {{ t('tree_exp_gui_desc') }}</span>
                     </label>
                     <span class="da-export-path">core/data/gda/guitypes_{{ active_module.uid }}.gda</span>
                 </div>
-                <div id="exportPreviewGuitypes" class="da-export-preview">Загрузка списка...</div>
+                <div id="exportPreviewGuitypes" class="da-export-preview">{{ t('tree_exp_loading') }}</div>
             </div>
 
             <div class="da-export-card">
                 <div class="da-export-card-head">
                     <label class="da-export-check-row mb-0">
                         <input type="checkbox" class="da-export-part" value="passives" checked>
-                        <span><strong>passive_abilities_{{ active_module.uid }}.gda</strong> — пассивки</span>
+                        <span><strong>passive_abilities_{{ active_module.uid }}.gda</strong> {{ t('tree_exp_pas_desc') }}</span>
                     </label>
                     <span class="da-export-path">core/data/gda/passive_abilities_{{ active_module.uid }}.gda</span>
                 </div>
-                <div id="exportPreviewPassives" class="da-export-preview">Загрузка списка...</div>
+                <div id="exportPreviewPassives" class="da-export-preview">{{ t('tree_exp_loading') }}</div>
             </div>
 
             <div class="da-export-card">
                 <div class="da-export-card-head">
                     <label class="da-export-check-row mb-0">
                         <input type="checkbox" class="da-export-part" value="persistent">
-                        <span><strong>persistent.gda</strong> — области и радиусы (полная таблица)</span>
+                        <span><strong>persistent.gda</strong> {{ t('tree_exp_per_desc') }}</span>
                     </label>
                     <span class="da-export-path">core/data/gda/persistent.gda</span>
                 </div>
-                <div id="exportPreviewPersistent" class="da-export-preview">Загрузка списка...</div>
+                <div id="exportPreviewPersistent" class="da-export-preview">{{ t('tree_exp_loading') }}</div>
             </div>
-
 
             <div class="da-export-card">
                 <div class="da-export-card-head">
@@ -101,23 +99,23 @@
                     </label>
                     <span class="da-export-path">core/data/*.tlk</span>
                 </div>
-                <div id="exportPreviewStrings" class="da-export-preview">Загрузка списка...</div>
+                <div id="exportPreviewStrings" class="da-export-preview">{{ t('tree_exp_loading') }}</div>
             </div>
         </div>
 
         <div class="mb-3">
-            <label class="da-gothic-label">Режим ID строк (StrRef)</label>
+            <label class="da-gothic-label">{{ t('tree_exp_strref_lbl') }}</label>
             <select id="exportStrrefMode" class="da-gothic-select">
-                <option value="addon" selected>Новый диапазон (9500000+) — для отдельного аддона</option>
-                <option value="patch">Исходные StrRef — для патча базовых способностей</option>
+                <option value="addon" selected>{{ t('tree_exp_strref_addon') }}</option>
+                <option value="patch">{{ t('tree_exp_strref_patch') }}</option>
             </select>
         </div>
 
         <div id="exportStatusMsg" class="small mb-2"></div>
 
         <div class="da-modal-actions">
-            <button type="button" id="cancelExportModalBtn" class="da-nav-btn flex-fill">Отмена</button>
-            <button type="button" id="runExportBtn" class="da-nav-btn flex-fill">Скачать выбранное</button>
+            <button type="button" id="cancelExportModalBtn" class="da-nav-btn flex-fill">{{ t('tree_modal_cancel') }}</button>
+            <button type="button" id="runExportBtn" class="da-nav-btn flex-fill">{{ t('tree_exp_btn_download') }}</button>
         </div>
     </div>
 </div>

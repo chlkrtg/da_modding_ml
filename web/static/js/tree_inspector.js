@@ -11,29 +11,27 @@ const topBalanceBtn = document.getElementById("topBalanceBtn");
 const inspDragToggle = document.getElementById("inspDragToggle");
 
 const STAT_LABELS = {
-    cost: "Стоимость",
-    cooldown: "Перезарядка",
-    float_1: "Урон (float_1)",
-    float_2: "Сила (float_2)",
-    float_3: "Длительность (float_3)",
-    float_4: "Интервал (float_4)",
-    float_5: "Модификатор (float_5)",
-    float_6: "Параметр float_6",
-    float_7: "Параметр float_7",
-    float_8: "Параметр float_8",
-    float_9: "Параметр float_9",
-    float_10: "Параметр float_10",
-    float_11: "Параметр float_11",
-    float_12: "Параметр float_12",
-    int_1: "Параметр int_1",
-    int_2: "Параметр int_2",
-    int_3: "Параметр int_3"
+    cost: TREE_I18N.tree_stat_cost || "Стоимость",
+    cooldown: TREE_I18N.tree_stat_cd || "Перезарядка",
+    float_1: TREE_I18N.tree_stat_f1 || "Урон (float_1)",
+    float_2: TREE_I18N.tree_stat_f2 || "Сила (float_2)",
+    float_3: TREE_I18N.tree_stat_f3 || "Длительность (float_3)",
+    float_4: TREE_I18N.tree_stat_f4 || "Интервал (float_4)",
+    float_5: TREE_I18N.tree_stat_f5 || "Модификатор (float_5)",
 };
-for (let idx = 1; idx <= 12; idx++) {
-    STAT_LABELS["passive_" + idx] = "Пассивный эффект passive_" + idx;
+const paramTpl = TREE_I18N.tree_stat_param_tpl || "Параметр {key}";
+for (let fi = 6; fi <= 12; fi++) {
+    STAT_LABELS["float_" + fi] = paramTpl.replace("{key}", "float_" + fi);
 }
-STAT_LABELS["aoe_primary"] = "Основная область (aoe_primary)";
-STAT_LABELS["aoe_secondary"] = "Доп. область (aoe_secondary)";
+for (let ii = 1; ii <= 3; ii++) {
+    STAT_LABELS["int_" + ii] = paramTpl.replace("{key}", "int_" + ii);
+}
+const passiveTpl = TREE_I18N.tree_stat_passive_tpl || "Пассивный эффект passive_{idx}";
+for (let idx = 1; idx <= 12; idx++) {
+    STAT_LABELS["passive_" + idx] = passiveTpl.replace("{idx}", String(idx));
+}
+STAT_LABELS["aoe_primary"] = TREE_I18N.tree_stat_aoe1 || "Основная область (aoe_primary)";
+STAT_LABELS["aoe_secondary"] = TREE_I18N.tree_stat_aoe2 || "Доп. область (aoe_secondary)";
 const STAT_ORDER = Object.keys(STAT_LABELS);
 
 if (topEditBtn) {
@@ -53,7 +51,6 @@ if (topDeleteBtn) {
                 if (Number(nd.req_1) === delId) nd.req_1 = 0;
                 if (Number(nd.req_2) === delId) nd.req_2 = 0;
             }
-            // Очищаем слоты upgrade_1..4 у родительской способности
             if (nd.raw_fields) {
                 let clearedParent = false;
                 for (let u = 1; u <= 4; u++) {
@@ -63,7 +60,7 @@ if (topDeleteBtn) {
                     }
                 }
                 if (clearedParent) {
-                    nd.has_upgrades = [1, 2, 3, 4].some((u) => Number(nd.raw_fields["upgrade_" + u]) > 0);
+                    nd.has_upgrades = new Array(1, 2, 3, 4).some((u) => Number(nd.raw_fields["upgrade_" + u]) > 0);
                     if (!nd.has_upgrades) nd.upgraded_stats = {};
                 }
             }
@@ -82,7 +79,7 @@ if (topDeleteBtn) {
         selectedAbilityData = null;
         if (inspectorToolbar) inspectorToolbar.style.display = "none";
         inspectorContent.innerHTML =
-            '<div class="text-da-muted small">Способность помечена на удаление. Сохраните изменения при выходе или в редакторе.</div>';
+            `<div class="text-da-muted small">${TREE_I18N.tree_insp_marked_del || ""}</div>`;
     });
 }
 
@@ -95,7 +92,7 @@ if (topBalanceBtn) {
         const activeStats = (upCheck && upCheck.checked) ? upStats : baseStats;
         const statsSummary = Object.entries(activeStats).map(([k, v]) => k + " " + v).join(", ");
 
-        balanceResultBox.innerHTML = '<span class="text-da-muted">Запрос к локальной модели...</span>';
+        balanceResultBox.innerHTML = `<span class="text-da-muted">${TREE_I18N.tree_insp_bal_query || ""}</span>`;
         const resp = await fetch(CHAT_URL, {
             method: "POST",
             headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
@@ -103,19 +100,19 @@ if (topBalanceBtn) {
         });
         const res = await resp.json();
         if (!resp.ok) {
-            balanceResultBox.innerHTML = '<span class="text-danger">' + (res.error || "Ошибка оценки") + '</span>';
+            balanceResultBox.innerHTML = `<span class="text-danger">${res.error || TREE_I18N.tree_insp_bal_err || ""}</span>`;
             return;
         }
         const p = res.prediction;
         balanceResultBox.innerHTML =
-            '<div class="text-gold text-uppercase fw-bold mb-1">Вердикт локальной модели:</div>' +
-            '<div>Баланс: <span class="text-gold text-uppercase fw-bold">' + p.balance_verdict + '</span></div>' +
-            '<div>Соответствие лору: <strong>' + (p.lore_score * 100).toFixed(1) + '%</strong></div>';
+            `<div class="text-gold text-uppercase fw-bold mb-1">${TREE_I18N.tree_insp_bal_verdict || ""}</div>` +
+            `<div>${TREE_I18N.tree_insp_bal_label || ""} <span class="text-gold text-uppercase fw-bold">${p.balance_verdict}</span></div>` +
+            `<div>${TREE_I18N.tree_insp_lore_label || ""} <strong>${(p.lore_score * 100).toFixed(1)}%</strong></div>`;
     });
 }
 
 function formatStatValue(key, val) {
-    if (key === "cooldown") return val + " с";
+    if (key === "cooldown") return val + " " + (TREE_I18N.chat_unit_sec || "с");
     if (key === "float_1" || key === "float_2") return val + "x";
     if (key.startsWith("passive_") && Number(val) > 0) {
         const pInfo = PASSIVES_MAP[String(val)];
@@ -136,7 +133,7 @@ function buildBaseStats(d) {
         });
     }
     const raw = d.raw_fields || {};
-    ["aoe_primary", "aoe_secondary"].forEach((aoeKey) => {
+    new Array("aoe_primary", "aoe_secondary").forEach((aoeKey) => {
         const val = Number(raw[aoeKey] || d[aoeKey] || 0);
         if (val > 0) res[aoeKey] = val;
     });
@@ -146,7 +143,7 @@ function buildBaseStats(d) {
 function renderStatsHtml(currentStats, baseStats, isUpgradedMode) {
     const entries = STAT_ORDER
         .filter((k) => currentStats[k] !== undefined && Number(currentStats[k]) !== 0)
-        .map((k) => [k, currentStats[k]]);
+        .map((k) => new Array(k, currentStats[k]));
 
     if (!entries.length) return "";
     return '<div class="da-insp-stats-grid">' +
@@ -154,7 +151,7 @@ function renderStatsHtml(currentStats, baseStats, isUpgradedMode) {
             const changed = isUpgradedMode && (baseStats[k] === undefined || Number(baseStats[k]) !== Number(v));
             const label = STAT_LABELS[k] || k;
             return '<div class="da-stat-cell">' +
-                '<span class="da-stat-label" style="font-size: 1.05rem;">' + label + '</span>' +
+                '<span class="da-stat-label da-stat-label--lg">' + label + '</span>' +
                 '<span class="da-stat-val' + (changed ? ' upgraded-highlight' : '') + '">' + formatStatValue(k, v) + '</span>' +
                 '</div>';
         }).join("") +
@@ -206,9 +203,9 @@ function renderDescriptionHtml(rawDesc, abilityData = selectedAbilityData, isUpg
                 const pid = getNum("passive_" + n);
                 return (pid > 0 && PASSIVES_MAP[String(pid)]) ? escAttr(PASSIVES_MAP[String(pid)].summary) : "";
             })
-            .replace(/&lt;brittleicon\s*\/&gt;/gi, '<img src="/static/img/ico_brittle.png" class="da-status-inline-icon" onerror="this.style.display=\'none\'" alt="">')
-            .replace(/&lt;staggericon\s*\/&gt;/gi, '<img src="/static/img/ico_stagger.png" class="da-status-inline-icon" onerror="this.style.display=\'none\'" alt="">')
-            .replace(/&lt;disorienticon\s*\/&gt;/gi, '<img src="/static/img/ico_disorient.png" class="da-status-inline-icon" onerror="this.style.display=\'none\'" alt="">')
+            .replace(/&lt;brittleicon\s*\/&gt;/gi, '<img src="/static/img/ico_brittle.png" class="da-status-inline-icon" alt="">')
+            .replace(/&lt;staggericon\s*\/&gt;/gi, '<img src="/static/img/ico_stagger.png" class="da-status-inline-icon" alt="">')
+            .replace(/&lt;disorienticon\s*\/&gt;/gi, '<img src="/static/img/ico_disorient.png" class="da-status-inline-icon" alt="">')
             .replace(
                 /\[\[ICON:(ico_[a-z0-9_]+)\]\]/gi,
                 '<img src="/static/img/$1.png" class="da-status-inline-icon" onerror="this.style.display=\'none\'" alt="">'
@@ -233,7 +230,7 @@ function renderDescriptionHtml(rawDesc, abilityData = selectedAbilityData, isUpg
             return copyableLines.join("\n");
         }
         if (idx === 1) {
-            const passiveLines = [];
+            const passiveLines = new Array();
             for (let pIdx = 1; pIdx <= 12; pIdx++) {
                 const pid = getNum("passive_" + pIdx);
                 if (pid > 0 && PASSIVES_MAP[String(pid)]) {
@@ -247,19 +244,22 @@ function renderDescriptionHtml(rawDesc, abilityData = selectedAbilityData, isUpg
 
     let html = substituteTags(expanded, true);
 
-    const wordIcons = [
-        {re: /(^|[\s(>])(ОШЕЛОМЛ[ЕЁ]Н+[А-ЯЁ]*)/g, icon: "ico_stagger"},
-        {re: /(^|[\s(>])(ХРУПК[А-ЯЁ]*)/g, icon: "ico_brittle"},
-        {re: /(^|[\s(>])(ДЕЗОРИЕНТИРОВАН+[А-ЯЁ]*)/g, icon: "ico_disorient"}
+        const wordIcons = [
+        {re: /(^|[\s(>])(ОШЕЛОМЛ[ЕЁ]Н+[А-ЯЁ]*|STAGGER[A-Z]*)/g, icon: "ico_stagger"},
+        {re: /(^|[\s(>])(ХРУПК[А-ЯЁ]*|BRITTLE)/g, icon: "ico_brittle"},
+        {re: /(^|[\s(>])(ДЕЗОРИЕНТИРОВАН+[А-ЯЁ]*|DISORIENT[A-Z]*)/g, icon: "ico_disorient"}
     ];
     wordIcons.forEach(({re, icon}) => {
-        html = html.replace(
-            re,
-            '$1<img src="/static/img/' + icon + '.png" class="da-status-inline-icon" onerror="this.style.display=\'none\'" alt=""><strong>$2</strong>'
-        );
+        html = html.replace(re, (full, prefix, word, offset, str) => {
+            const before = str.slice(Math.max(0, offset - 180), offset);
+            if (before.includes(icon + ".png")) {
+                return prefix + "<strong>" + word + "</strong>";
+            }
+            return prefix + '<img src="/static/img/' + icon + '.png" class="da-status-inline-icon" alt=""><strong>' + word + '</strong>';
+        });
     });
 
-    const dedupedLines = [];
+    const dedupedLines = new Array();
     const seenNonEmpty = new Set();
     for (const ln of html.replace(/\n{3,}/g, "\n\n").trim().split("\n")) {
         const key = ln.trim();
@@ -317,7 +317,7 @@ function computeLiveUpgradedStats(data, baseStats) {
             const addI = Number(uBase[ik] ?? uRaw[ik] ?? 0);
             if (addI !== 0) merged[ik] = Number(merged[ik] || 0) + addI;
         }
-        ["aoe_primary", "aoe_secondary"].forEach((aoeKey) => {
+        new Array("aoe_primary", "aoe_secondary").forEach((aoeKey) => {
             const addAoe = Number(uRaw[aoeKey] || uBase[aoeKey] || 0);
             if (addAoe > 0) merged[aoeKey] = Number(merged[aoeKey] || 0) + addAoe;
         });
@@ -329,7 +329,7 @@ function openAbilityInspector(data) {
     selectedAbilityData = data;
     if (inspectorToolbar) inspectorToolbar.style.display = "flex";
     if (treeInspector) treeInspector.classList.remove("is-hidden");
-    if (inspectorHeaderTitle) inspectorHeaderTitle.textContent = "Инспектор умения";
+    if (inspectorHeaderTitle) inspectorHeaderTitle.textContent = TREE_I18N.tree_insp_title || "Инспектор умения";
     balanceResultBox.innerHTML = "";
 
     const baseStats = buildBaseStats(data);
@@ -337,19 +337,18 @@ function openAbilityInspector(data) {
     const upStats = computeLiveUpgradedStats(data, baseStats);
     const hasUpgrades = linkedUpgradeNodes.length > 0 || Boolean(data.has_upgrades || Object.keys(upStats).length > 0);
 
-
-    const reqItems = [];
+    const reqItems = new Array();
     if (data.prereq_level > 0) {
-        reqItems.push('<span class="da-req-pill">Уровень: <strong>' + data.prereq_level + '</strong></span>');
+        reqItems.push(`<span class="da-req-pill">${TREE_I18N.tree_insp_lvl || ""} <strong>${data.prereq_level}</strong></span>`);
     }
     if (data.prereq_investment > 0) {
-        reqItems.push('<span class="da-req-pill">Вложено очков: <strong>' + data.prereq_investment + '</strong></span>');
+        reqItems.push(`<span class="da-req-pill">${TREE_I18N.tree_insp_pts || ""} <strong>${data.prereq_investment}</strong></span>`);
     }
 
     const upgradeToggleHtml = hasUpgrades
         ? '<label class="da-upgrade-toggle">' +
         '<input type="checkbox" id="withUpgradesCheck">' +
-        '<span>С учётом улучшений</span>' +
+        `<span>${TREE_I18N.tree_insp_with_up || ""}</span>` +
         '</label>'
         : "";
 
@@ -365,16 +364,17 @@ function openAbilityInspector(data) {
         ? '<div id="abilityDescBox" class="da-insp-desc">' + renderDescriptionHtml(data.description, data) + '</div>'
         : "";
 
-    const linkedUpgrades = [];
+    const linkedUpgrades = new Array();
     for (let uIdx = 1; uIdx <= 4; uIdx++) {
         const upId = Number(rawF["upgrade_" + uIdx] || 0);
         if (upId > 0) {
             const upNode = NODES_BY_ID[String(upId)];
+            const clickCls = upNode ? " da-stat-cell--clickable" : "";
+            const jumpAttr = upNode ? (' data-jump-node="' + upId + '"') : "";
             linkedUpgrades.push(
-                '<div class="da-stat-cell" style="cursor:' + (upNode ? "pointer" : "default") + ';" ' +
-                (upNode ? ('data-jump-node="' + upId + '"') : "") + '>' +
-                '<span class="da-stat-label" style="font-size: 0.95rem;">Улучшение ' + uIdx + '</span>' +
-                '<span class="da-stat-val">' + escAttr(upNode ? upNode.name : ("ID " + upId)) + '</span>' +
+                `<div class="da-stat-cell${clickCls}"${jumpAttr}>` +
+                `<span class="da-stat-label da-stat-label--md">${TREE_I18N.tree_insp_up_slot || "Улучшение"} ${uIdx}</span>` +
+                `<span class="da-stat-val">${escAttr(upNode ? upNode.name : ("ID " + upId))}</span>` +
                 '</div>'
             );
         }
@@ -383,20 +383,22 @@ function openAbilityInspector(data) {
         ? '<div class="da-insp-stats-grid mt-2">' + linkedUpgrades.join("") + '</div>'
         : "";
 
-    inspectorContent.innerHTML =
-        '<div class="da-insp-header">' +
-        '<div class="da-insp-icon-wrap shape-' + data.shape + '">' +
-        '<img src="/static/img/' + data.icon + '.png" onerror="this.src=\'/static/img/ico_attack.png\'" alt="">' +
-        '</div>' +
-        '<div>' +
-        '<div class="da-insp-title">' + escAttr(data.name) + '</div>' +
-        '<div class="da-insp-code">' + escAttr(data.label) + ' · ID ' + data.id + '</div>' +
-        '</div>' +
-        '</div>' +
-        metaRowHtml +
-        descHtml +
-        '<div id="inspStatsContainer">' + renderStatsHtml(baseStats, baseStats, false) + '</div>' +
-        upgradesBlockHtml;
+    const headerParts = new Array();
+    headerParts.push('<div class="da-insp-header">');
+    headerParts.push('<div class="da-insp-icon-wrap shape-' + data.shape + '">');
+    headerParts.push('<img src="/static/img/' + data.icon + '.png" onerror="this.src=\'/static/img/ico_attack.png\'" alt="">');
+    headerParts.push('</div>');
+    headerParts.push('<div>');
+    headerParts.push('<div class="da-insp-title">' + escAttr(data.name) + '</div>');
+    headerParts.push('<div class="da-insp-code">' + escAttr(data.label) + ' · ID ' + data.id + '</div>');
+    headerParts.push('</div>');
+    headerParts.push('</div>');
+    headerParts.push(metaRowHtml);
+    headerParts.push(descHtml);
+    headerParts.push('<div id="inspStatsContainer">' + renderStatsHtml(baseStats, baseStats, false) + '</div>');
+    headerParts.push(upgradesBlockHtml);
+
+    inspectorContent.innerHTML = headerParts.join("");
 
     inspectorContent.querySelectorAll("[data-jump-node]").forEach((chip) => {
         chip.addEventListener("click", () => {
@@ -418,7 +420,7 @@ function openAbilityInspector(data) {
             const statsBox = document.getElementById("inspStatsContainer");
             if (upCheck.checked) {
                 const effectiveUpStats = {...upStats};
-                ["aoe_primary", "aoe_secondary"].forEach((aoeKey) => {
+                new Array("aoe_primary", "aoe_secondary").forEach((aoeKey) => {
                     let sumAoe = Number(baseStats[aoeKey] || 0);
                     for (let u = 1; u <= 4; u++) {
                         const uid = Number(rawF["upgrade_" + u] || 0);

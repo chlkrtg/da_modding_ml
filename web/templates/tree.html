@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block title %}{{ t('tree_page_title') }}{% endblock %}
 
 {% block content %}
 <div class="da-tree-stage">
@@ -13,31 +14,31 @@
             <div class="da-tree-brand-row">
                 <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt=""
                      class="da-tree-brand-icon">
-                <span class="da-title mb-0 da-tree-brand-title">Способности</span>
+                <span class="da-title mb-0 da-tree-brand-title">{{ t('tree_heading') }}</span>
             </div>
 
             <div class="da-class-tabs">
                 {% for key, info in class_meta.items() %}
                 <a href="{{ url_for('tree_page', class_key=key, module=active_module.uid) }}"
                    class="da-class-tab {% if class_key == key %}active{% endif %}">
-                    {{ info.title }}
+                    {{ t('prof_class_' + key) }}
                 </a>
                 {% endfor %}
             </div>
 
             <div class="da-tree-nav-row">
-                <button type="button" id="resetZoomBtn" class="da-nav-btn">Сбросить вид</button>
-                <a href="{{ url_for('index') }}" class="da-nav-btn">В меню</a>
+                <button type="button" id="resetZoomBtn" class="da-nav-btn">{{ t('tree_btn_reset_zoom') }}</button>
+                <a href="{{ url_for('index') }}" class="da-nav-btn">{{ t('tree_btn_menu') }}</a>
             </div>
         </div>
 
         <!-- Правая колонка: Панель модуля и паспорт manifest.xml -->
         <div id="rightModuleWrapper" class="da-right-module-wrap">
             <div id="moduleToolbarPanel" class="da-module-bar">
-                <span class="text-gold small fw-bold text-uppercase">Модуль:</span>
+                <span class="text-gold small fw-bold text-uppercase">{{ t('tree_mod_label') }}</span>
                 <select id="moduleSelect" class="da-gothic-select da-gothic-select-inline">
                     {% for mod in modules %}
-                    <option value="{{ mod.uid }}" {% if mod.uid== active_module.uid %}selected{% endif %}>
+                    <option value="{{ mod.uid }}" {% if mod.uid == active_module.uid %}selected{% endif %}>
                         {{ mod.title }} [{{ mod.uid }}]
                     </option>
                     {% endfor %}
@@ -45,28 +46,28 @@
 
                 {% if active_module.is_builtin %}
                 <button type="button" id="resetCampaignBtn" class="da-nav-btn py-1 px-2 small text-gold">
-                    Восстановить campaign
+                    {{ t('tree_btn_reset_campaign') }}
                 </button>
                 {% else %}
                 <button type="button" id="toggleManifestDrawerBtn" class="da-nav-btn py-1 px-2">
-                    Паспорт модуля
+                    {{ t('tree_btn_manifest') }}
                 </button>
                 <button type="button" id="openExportModalBtn"
                         data-url="{{ url_for('api_export_module', uid=active_module.uid) }}"
                         class="da-nav-btn py-1 px-2">
-                    Экспорт мода
+                    {{ t('tree_btn_export') }}
                 </button>
                 <button type="button" id="deleteModuleBtn"
                         data-uid="{{ active_module.uid }}"
                         class="da-nav-btn py-1 px-2 text-danger">
-                    Удалить модуль
+                    {{ t('tree_btn_delete_mod') }}
                 </button>
                 <button type="button" id="addSchoolBtn" class="da-nav-btn py-1 px-2">
-                    + Древо специализации
+                    {{ t('tree_btn_add_school') }}
                 </button>
                 {% endif %}
                 <button type="button" id="newModuleBtn" class="da-nav-btn py-1 px-2">
-                    + Новый модуль
+                    {{ t('tree_btn_new_mod') }}
                 </button>
             </div>
 
@@ -80,53 +81,52 @@
 
                 <div class="da-gothic-popover-header da-modal-header">
                     <span class="text-gold text-uppercase fw-bold da-modal-title">
-                        Метаданные manifest.xml
+                        {{ t('tree_manifest_title') }}
                     </span>
                     <button type="button" id="closeManifestDrawerBtn" class="da-modal-close-btn">✕</button>
                 </div>
                 <div class="da-editor-form">
                     <div>
-                        <label class="da-gothic-label">UID модуля (напр. <code>warrior_usurper_spec</code>)</label>
+                        <label class="da-gothic-label">{{ t('tree_mod_uid_lbl') | safe }}</label>
                         <input type="text" id="modUidInput" class="da-gothic-input"
                                value="{{ '' if active_module.is_builtin else active_module.uid }}"
                                placeholder="warrior_usurper_spec">
                     </div>
                     <div>
-                        <label class="da-gothic-label">Название модуля (Title)</label>
+                        <label class="da-gothic-label">{{ t('tree_mod_title_lbl') }}</label>
                         <input type="text" id="modTitleInput" class="da-gothic-input"
                                value="{{ '' if active_module.is_builtin else active_module.title }}"
-                               placeholder="Специализация: Узурпатор">
+                               placeholder="{{ t('tree_mod_title_ph') }}">
                     </div>
                     <div>
-                        <label class="da-gothic-label">Описание (Description)</label>
+                        <label class="da-gothic-label">{{ t('tree_mod_desc_lbl') }}</label>
                         <textarea id="modDescInput" rows="3" class="da-gothic-textarea"
-                                  placeholder="Добавляет новое древо специализации...">{{ '' if active_module.is_builtin else active_module.description }}</textarea>
+                                  placeholder="{{ t('tree_mod_desc_ph') }}">{{ '' if active_module.is_builtin else active_module.description }}</textarea>
                     </div>
                     <div class="da-editor-grid-3">
                         <div>
-                            <label class="da-gothic-label">Версия</label>
+                            <label class="da-gothic-label">{{ t('tree_mod_ver_lbl') }}</label>
                             <input type="text" id="modVersionInput" class="da-gothic-input"
                                    value="{{ active_module.version or '1.0' }}">
                         </div>
                         <div>
-                            <label class="da-gothic-label">Иконка</label>
+                            <label class="da-gothic-label">{{ t('tree_mod_icon_lbl') }}</label>
                             <input type="text" id="modImageInput" class="da-gothic-input"
                                    value="{{ active_module.image or '' }}" placeholder="spec_icon">
                         </div>
                         <div>
-                            <label class="da-gothic-label">Дата релиза</label>
+                            <label class="da-gothic-label">{{ t('tree_mod_date_lbl') }}</label>
                             <input type="text" id="modDateInput" class="da-gothic-input"
                                    value="{{ active_module.release_date or '' }}" placeholder="2026-11-30">
                         </div>
                     </div>
                     <div id="manifestStatusMsg" class="small"></div>
-                    <button type="button" id="saveModuleBtn" class="da-nav-btn w-100">Сохранить модуль</button>
+                    <button type="button" id="saveModuleBtn" class="da-nav-btn w-100">{{ t('tree_btn_save_mod') }}</button>
                 </div>
             </div>
         </div>
     </div>
-
-    <!-- Рабочая область дерева -->
+        <!-- Рабочая область дерева -->
     <div class="da-tree-workspace">
         <div class="da-schools-viewport" id="schoolsViewport"
              data-csrf="{{ csrf_token() }}"
@@ -135,6 +135,7 @@
              data-properties="{{ properties_catalog | tojson | forceescape }}"
              data-passives="{{ passives_map | tojson | forceescape }}"
              data-persistent="{{ persistent_map | tojson | forceescape }}"
+             data-i18n="{{ i18n | tojson | forceescape }}"
              data-class-key="{{ class_key }}"
              data-module-uid="{{ active_module.uid }}">
             <div class="da-schools-grid" id="schoolsGrid">
@@ -145,7 +146,7 @@
                         <span class="da-school-title">
                             {{ school.title }}
                             {% if school.is_spec %}
-                            <small class="da-school-spec-badge">[СПЕЦ.]</small>
+                            <small class="da-school-spec-badge">{{ t('tree_spec_badge') }}</small>
                             {% endif %}
                         </span>
                         {% if not active_module.is_builtin %}
@@ -155,15 +156,15 @@
                                     class="da-add-ability-btn add-ability-to-school-btn"
                                     data-school="{{ school.school_prefix }}"
                                     data-root-id="{{ school.root_id }}"
-                                    title="Добавить новую способность в эту ветку">
-                                + Способность
+                                    title="{{ t('tree_btn_add_ab_tt') }}">
+                                {{ t('tree_btn_add_ab') }}
                             </button>
                             {% if root_node and root_node.is_custom %}
                             <button type="button"
                                     class="da-nav-btn py-0 px-2 text-danger delete-school-btn"
                                     data-school="{{ school.school_prefix }}"
                                     data-title="{{ school.title }}"
-                                    title="Удалить пользовательскую специализацию/ветку">
+                                    title="{{ t('tree_btn_del_school_tt') }}">
                                 ✕
                             </button>
                             {% endif %}
@@ -208,23 +209,23 @@
     <div id="inspectorColumn">
         <div id="inspectorToolbar">
             {% if not active_module.is_builtin %}
-            <button type="button" id="topEditBtn" class="da-nav-btn py-1 px-2 text-nowrap">Редактировать</button>
-            <button type="button" id="topDeleteBtn" class="da-nav-btn py-1 px-2 text-danger text-nowrap">Удалить
+            <button type="button" id="topEditBtn" class="da-nav-btn py-1 px-2 text-nowrap">{{ t('tree_btn_edit') }}</button>
+            <button type="button" id="topDeleteBtn" class="da-nav-btn py-1 px-2 text-danger text-nowrap">{{ t('tree_btn_delete') }}
             </button>
             {% endif %}
-            <button type="button" id="topBalanceBtn" class="da-nav-btn py-1 px-2 text-nowrap">Оценить баланс</button>
+            <button type="button" id="topBalanceBtn" class="da-nav-btn py-1 px-2 text-nowrap">{{ t('tree_btn_balance') }}</button>
             {% if not active_module.is_builtin %}
             <label class="da-insp-drag-label">
                 <input type="checkbox" id="inspDragToggle">
-                <span>Перемещение X/Y</span>
+                <span>{{ t('tree_drag_xy') }}</span>
             </label>
             {% endif %}
         </div>
 
         <div class="da-tree-inspector is-hidden da-tree-inspector--docked" id="treeInspector">
             <div class="da-frame-title flex-shrink-0">
-                <span id="inspectorHeaderTitle">Инспектор умения</span>
-                <span class="ms-2 small text-muted">{{ class_meta[class_key].title }} · {{ active_module.uid }}</span>
+                <span id="inspectorHeaderTitle">{{ t('tree_insp_title') }}</span>
+                <span class="ms-2 small text-muted">{{ t('prof_class_' + class_key) }} · {{ active_module.uid }}</span>
             </div>
             <div id="nodeInspectorContent" class="p-2"></div>
             <div id="balanceResultBox" class="p-2 small flex-shrink-0"></div>

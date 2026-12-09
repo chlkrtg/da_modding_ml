@@ -32,7 +32,7 @@ function resetCamera(animated) {
     viewport.classList.remove("locked", "dragging");
     schoolsGrid.classList.remove("locked-mode");
     document.querySelectorAll(".da-school-card").forEach((c) => c.classList.remove("focused"));
-    resetZoomBtn.textContent = "Сбросить вид";
+    resetZoomBtn.textContent = tTree("tree_btn_reset_zoom");
 
     const rightWrap = document.getElementById("rightModuleWrapper");
     if (rightWrap) rightWrap.style.display = "flex";
@@ -62,7 +62,7 @@ function focusOnSchool(card) {
     schoolsGrid.classList.add("locked-mode");
     document.querySelectorAll(".da-school-card").forEach((c) => c.classList.remove("focused"));
     card.classList.add("focused");
-    resetZoomBtn.textContent = "← Назад";
+    resetZoomBtn.textContent = tTree("tree_cam_back");
 
     const inspCol = document.getElementById("inspectorColumn");
     if (inspCol) inspCol.style.display = "flex";
@@ -109,15 +109,15 @@ async function requestExitTree() {
         const cancelBtn = document.getElementById("daModalCancelBtn");
         const closeBtn = document.getElementById("daModalCloseBtn");
 
-        titleEl.textContent = "Несохранённые изменения";
-        msgEl.textContent = "В дереве остались несохранённые правки параметров, удалений или координат (X/Y).";
+        titleEl.textContent = tTree("tree_unsaved_title");
+        msgEl.textContent = tTree("tree_unsaved_msg");
         inputsEl.style.display = "flex";
         inputsEl.innerHTML =
-            '<button type="button" id="daDiscardExitBtn" class="da-nav-btn" style="width:100%;color:#e07a5f;">Выйти без сохранения</button>';
+            `<button type="button" id="daDiscardExitBtn" class="da-nav-btn w-100 text-danger">${tTree("tree_unsaved_discard")}</button>`;
 
-        okBtn.textContent = "Сохранить и выйти";
+        okBtn.textContent = tTree("tree_unsaved_save");
         okBtn.style.color = "";
-        cancelBtn.textContent = "Отмена (остаться)";
+        cancelBtn.textContent = tTree("tree_unsaved_stay");
 
         modal.style.zIndex = "20000";
         modal.style.display = "flex";
@@ -254,9 +254,9 @@ function bindNodeInteractions(nodeEl) {
 
         if (isEditorDirty && selectedAbilityData && String(selectedAbilityData.id) !== String(data.id)) {
             const okSwitch = await openGothicDialog({
-                title: "Несохранённые изменения",
-                message: "В редакторе способности «" + selectedAbilityData.name + "» есть несохранённые правки. Переключиться без сохранения?",
-                okText: "Переключить без сохранения",
+                title: tTree("tree_unsaved_title"),
+                message: tTree("tree_unsaved_switch_msg", {name: selectedAbilityData.name}),
+                okText: tTree("tree_unsaved_switch_ok"),
                 danger: true
             });
             if (!okSwitch) return;

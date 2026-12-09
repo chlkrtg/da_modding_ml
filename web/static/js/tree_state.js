@@ -9,6 +9,14 @@ const NODES_BY_ID = JSON.parse(viewport.dataset.nodes || "{}");
 const PROPERTIES_CATALOG = JSON.parse(viewport.dataset.properties || "[]");
 const PASSIVES_MAP = JSON.parse(viewport.dataset.passives || "{}");
 const PERSISTENT_MAP = JSON.parse(viewport.dataset.persistent || "{}");
+const TREE_I18N = JSON.parse(viewport.dataset.i18n || "{}");
+function tTree(key, vars = {}) {
+    let str = TREE_I18N[key] || key;
+    Object.entries(vars).forEach(([k, v]) => {
+        str = str.replace("{" + k + "}", String(v));
+    });
+    return str;
+}
 
 const dirtyCoords = {};
 const pendingDeletes = new Set();

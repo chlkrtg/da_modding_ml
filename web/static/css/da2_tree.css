@@ -652,10 +652,51 @@
 }
 
 .da-export-check-row {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 0.55rem;
     cursor: pointer;
+    user-select: none;
+}
+
+.da-export-check-row input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    background: rgba(12, 9, 8, 0.9);
+    border: 1.5px solid var(--da-gold);
+    display: inline-grid;
+    place-content: center;
+    cursor: pointer;
+    transition: box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.da-export-check-row input[type="checkbox"]::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    background: var(--da-gold-bright);
+    transform: scale(0) rotate(45deg);
+    transition: transform 0.16s ease;
+}
+
+.da-export-check-row input[type="checkbox"]:checked {
+    background: rgba(68, 42, 18, 0.85);
+    box-shadow: 0 0 10px rgba(242, 207, 133, 0.55);
+}
+
+.da-export-check-row input[type="checkbox"]:checked::before {
+    transform: scale(1) rotate(45deg);
+}
+
+.da-analogy-opts-row {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.4rem;
 }
 
 /* Верхняя панель /tree */
@@ -746,6 +787,38 @@
     cursor: pointer;
     margin: 0;
     white-space: nowrap;
+}
+
+.da-insp-drag-label input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    background: rgba(12, 9, 8, 0.9);
+    border: 1.5px solid var(--da-gold);
+    display: inline-grid;
+    place-content: center;
+    cursor: pointer;
+    transition: box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.da-insp-drag-label input[type="checkbox"]::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    background: var(--da-gold-bright);
+    transform: scale(0) rotate(45deg);
+    transition: transform 0.16s ease;
+}
+
+.da-insp-drag-label input[type="checkbox"]:checked {
+    background: rgba(68, 42, 18, 0.85);
+    box-shadow: 0 0 10px rgba(242, 207, 133, 0.55);
+}
+
+.da-insp-drag-label input[type="checkbox"]:checked::before {
+    transform: scale(1) rotate(45deg);
 }
 
 .da-tree-inspector--docked {
@@ -1159,4 +1232,42 @@
     .da-passive-toolbar .da-gothic-select {
         width: 100%;
     }
+}
+
+.da-stat-label--lg {
+    font-size: 1.05rem;
+}
+
+.da-stat-label--md {
+    font-size: 0.95rem;
+}
+
+.da-stat-cell--clickable {
+    cursor: pointer;
+}
+
+.da-tree-info-text {
+    color: #8ecae6;
+}
+
+.da-editor-sec-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+}
+
+.da-editor-mini-btn {
+    font-size: 0.75rem;
+}
+
+.da-editor-desc-area {
+    resize: vertical;
+    min-height: 250px;
+}
+
+.da-editor-actions-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 6px;
 }

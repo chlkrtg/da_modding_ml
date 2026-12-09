@@ -11,6 +11,8 @@ from domain.ability_tree import (
     build_user_class_trees,
     invalidate_user_trees_cache,
 )
+from domain.i18n import get_translator
+from infrastructure.bioware import load_properties_map, load_tlk_strings
 from infrastructure.models import UserAbilityModel
 from infrastructure.repositories import SqlAlchemyModTreeRepository
 from services.mod_export_service import (
@@ -43,17 +45,18 @@ class ModTreeService:
         self._repo = repo
 
     def get_tree_page_context(
-        self, user_id: int, class_key: str, module_uid: str
+        self, user_id: int, class_key: str, module_uid: str, lang: str = "ru"
     ) -> dict[str, Any]:
-        """Собирает данные для рендера страницы /tree."""
+        """Собирает данные для рендера страницы /tree с учётом выбранного языка."""
+        norm_lang = "en" if str(lang).strip().lower() == "en" else "ru"
+        tr = get_translator(norm_lang)
         norm_class = class_key if class_key in CLASS_META else "mage"
         user_mods = self._repo.list_modules(user_id)
         modules_list: list[dict[str, Any]] = [
             {
                 "uid": "campaign",
-                "title": "Основная кампания (campaign)",
-                "description": "Стандартное древо способностей Dragon Age II"
-                " (изменения сохраняются локально).",
+                "title": tr["tree_mod_campaign_title"],
+                "description": tr["tree_mod_campaign_desc"],
                 "version": "1.0",
                 "image": "",
                 "release_date": "",
@@ -66,7 +69,44 @@ class ModTreeService:
             next(iter(modules_list)),
         )
         active_uid = str(active_module["uid"])
-        trees = build_user_class_trees(user_id, norm_class, module_uid=active_uid)
+        trees = build_user_class_trees(user_id, norm_class, module_uid=active_uid, lang=norm_lang)
+
+        props_cat = [dict(item) for item in get_properties_catalog()]
+        passives_dict = {
+            k: dict(v) for k, v in get_passives_dictionary(user_id, active_uid).items()
+        }
+
+        if norm_lang == "en":
+            tlk_en = load_tlk_strings("en")
+            props_raw = load_properties_map()
+            for entry in props_cat:
+                pid = int(entry.get("id") or 0)
+                pinfo = props_raw.get(pid) or {}
+                sref = int(pinfo.get("name_strref") or 0)
+                if sref and tlk_en.get(sref):
+                    entry["name"] = tlk_en[sref].strip()
+
+            for p_entry in passives_dict.values():
+                prop_id = int(p_entry.get("property") or 0)
+                pinfo = props_raw.get(prop_id) or {}
+                sref = int(pinfo.get("name_strref") or 0)
+                if sref and tlk_en.get(sref):
+                    en_prop_name = tlk_en[sref].strip()
+                    p_entry["prop_name"] = en_prop_name
+                    mod_val = float(p_entry.get("modifier") or 0.0)
+                    sign = "+" if mod_val > 0 else ""
+                    if 0 < abs(mod_val) < 1.0:
+                        pct = mod_val * 100.0
+                        num_str = (
+                            f"{int(round(pct))}%" if abs(pct - round(pct)) < 1e-4 else f"{pct:.1f}%"
+                        )
+                    else:
+                        num_str = (
+                            str(int(mod_val))
+                            if mod_val.is_integer()
+                            else f"{mod_val:.2f}".rstrip("0").rstrip(".")
+                        )
+                    p_entry["label"] = f"{en_prop_name}: {sign}{num_str}"
 
         return {
             "class_key": norm_class,
@@ -75,8 +115,8 @@ class ModTreeService:
             "nodes_map": {str(n["id"]): n for s in trees for n in s["nodes"]},
             "modules": modules_list,
             "active_module": active_module,
-            "properties_catalog": get_properties_catalog(),
-            "passives_map": get_passives_dictionary(user_id, active_uid),
+            "properties_catalog": props_cat,
+            "passives_map": passives_dict,
             "persistent_map": get_persistent_dictionary(user_id, active_uid),
         }
 

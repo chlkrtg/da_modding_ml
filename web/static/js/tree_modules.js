@@ -20,9 +20,9 @@ function closeManifestDrawer() {
 if (resetCampaignBtn) {
     resetCampaignBtn.addEventListener("click", async () => {
         const ok = await openGothicDialog({
-            title: "Восстановление кампании",
-            message: "Сбросить все локальные изменения способностей в основной кампании (campaign) до исходных значений игры?",
-            okText: "Восстановить",
+            title: tTree("tree_cam_reset_title"),
+            message: tTree("tree_cam_reset_msg"),
+            okText: tTree("tree_cam_reset_ok"),
             danger: true
         });
         if (!ok) return;
@@ -42,8 +42,8 @@ if (toggleManifestDrawerBtn && manifestDrawer) {
             return;
         }
         manifestMode = "edit";
-        if (manifestHeaderTitle) manifestHeaderTitle.textContent = "Паспорт модуля (manifest.xml)";
-        saveModuleBtn.textContent = "Сохранить изменения";
+        if (manifestHeaderTitle) manifestHeaderTitle.textContent = tTree("tree_man_edit_title");
+        saveModuleBtn.textContent = tTree("tree_man_save_btn");
 
         document.getElementById("modUidInput").value = manifestDrawer.dataset.origUid || "";
         document.getElementById("modTitleInput").value = manifestDrawer.dataset.origTitle || "";
@@ -68,15 +68,15 @@ if (newModuleBtn && manifestDrawer) {
             return;
         }
         manifestMode = "create";
-        if (manifestHeaderTitle) manifestHeaderTitle.textContent = "Создание нового модуля";
-        saveModuleBtn.textContent = "Создать модуль";
+        if (manifestHeaderTitle) manifestHeaderTitle.textContent = tTree("tree_man_new_title");
+        saveModuleBtn.textContent = tTree("tree_man_create_btn");
         document.getElementById("modUidInput").value = "";
         document.getElementById("modTitleInput").value = "";
         document.getElementById("modDescInput").value = "";
         document.getElementById("modVersionInput").value = "1.0";
         document.getElementById("modImageInput").value = "";
         document.getElementById("modDateInput").value = "";
-        manifestStatusMsg.innerHTML = '<span style="color:#8ecae6;">Укажите уникальный UID и название нового модуля.</span>';
+        manifestStatusMsg.innerHTML = `<span class="da-tree-info-text">${tTree("tree_man_new_hint")}</span>`;
         manifestDrawer.style.display = "block";
     });
 }
@@ -115,11 +115,11 @@ if (runExportBtn && openExportModalBtn) {
     runExportBtn.addEventListener("click", async () => {
         const parts = Array.from(document.querySelectorAll(".da-export-part:checked")).map((cb) => cb.value);
         if (!parts.length) {
-            exportStatusMsg.innerHTML = '<span class="text-danger">Выберите хотя бы один файл.</span>';
+            exportStatusMsg.innerHTML = `<span class="text-danger">${tTree("tree_exp_pick_one")}</span>`;
             return;
         }
         const strrefMode = document.getElementById("exportStrrefMode").value;
-        exportStatusMsg.innerHTML = '<span class="text-da-muted">Сборка файлов...</span>';
+        exportStatusMsg.innerHTML = `<span class="text-da-muted">${tTree("tree_exp_building")}</span>`;
 
         const resp = await fetch(openExportModalBtn.dataset.url, {
             method: "POST",
@@ -128,7 +128,7 @@ if (runExportBtn && openExportModalBtn) {
         });
         if (!resp.ok) {
             const err = await resp.json().catch(() => ({}));
-            exportStatusMsg.innerHTML = '<span class="text-danger">' + (err.error || "Ошибка экспорта") + '</span>';
+            exportStatusMsg.innerHTML = `<span class="text-danger">${err.error || tTree("tree_exp_err")}</span>`;
             return;
         }
 
@@ -150,7 +150,7 @@ if (runExportBtn && openExportModalBtn) {
         link.remove();
         setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
 
-        exportStatusMsg.innerHTML = '<span style="color:#8ecae6;">Скачано: ' + escAttr(filename) + '</span>';
+        exportStatusMsg.innerHTML = `<span class="da-tree-info-text">${tTree("tree_exp_downloaded")} ${escAttr(filename)}</span>`;
     });
 }
 
@@ -159,9 +159,9 @@ if (deleteModuleBtn) {
         const uid = deleteModuleBtn.dataset.uid;
         if (!uid) return;
         const ok = await openGothicDialog({
-            title: "Удаление модуля",
-            message: "Удалить модуль «" + uid + "» и все созданные в нём способности?",
-            okText: "Удалить",
+            title: tTree("tree_mod_del_title"),
+            message: tTree("tree_mod_del_msg", {uid}),
+            okText: tTree("tree_btn_delete"),
             danger: true
         });
         if (!ok) return;
@@ -177,6 +177,7 @@ if (deleteModuleBtn) {
         }
     });
 }
+
 if (saveModuleBtn) {
     saveModuleBtn.addEventListener("click", async () => {
         const payload = {
@@ -189,7 +190,7 @@ if (saveModuleBtn) {
             image: document.getElementById("modImageInput").value.trim(),
             release_date: document.getElementById("modDateInput").value.trim()
         };
-        manifestStatusMsg.innerHTML = '<span class="text-da-muted">Сохранение модуля...</span>';
+        manifestStatusMsg.innerHTML = `<span class="text-da-muted">${tTree("tree_mod_saving")}</span>`;
         const resp = await fetch("/api/modules", {
             method: "POST",
             headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
@@ -197,7 +198,7 @@ if (saveModuleBtn) {
         });
         const data = await resp.json();
         if (!resp.ok) {
-            manifestStatusMsg.innerHTML = '<span class="text-danger">' + (data.error || "Ошибка сохранения") + '</span>';
+            manifestStatusMsg.innerHTML = `<span class="text-danger">${data.error || tTree("tree_mod_save_err")}</span>`;
             return;
         }
         if (manifestMode === "edit" && data.module.uid === ACTIVE_MODULE_UID) {
@@ -210,7 +211,7 @@ if (saveModuleBtn) {
 
             const activeOpt = moduleSelect ? moduleSelect.querySelector('option[value="' + ACTIVE_MODULE_UID + '"]') : null;
             if (activeOpt) activeOpt.textContent = data.module.title + " [" + data.module.uid + "]";
-            manifestStatusMsg.innerHTML = '<span style="color:#8ecae6;">Паспорт модуля обновлён</span>';
+            manifestStatusMsg.innerHTML = `<span class="da-tree-info-text">${tTree("tree_mod_updated")}</span>`;
             setTimeout(closeManifestDrawer, 650);
             return;
         }
@@ -224,19 +225,14 @@ if (saveModuleBtn) {
 if (addSchoolBtn) {
     addSchoolBtn.addEventListener("click", async () => {
         const form = await openGothicDialog({
-            title: "Новое древо специализации",
-            message: "Укажите название новой ветки и её системный код в стиле DA2:",
+            title: tTree("tree_sch_new_title"),
+            message: tTree("tree_sch_new_msg"),
             fields: [
-                {name: "title", label: "Название специализации", defaultValue: "Узурпатор", placeholder: "Узурпатор"},
-                {name: "code", label: "Системный код (латиницей)", defaultValue: "USURPER", placeholder: "USURPER"},
-                {
-                    name: "is_spec",
-                    label: "Тип ветки (1 — Специализация, 0 — Обычная ветка)",
-                    defaultValue: "1",
-                    placeholder: "1"
-                }
+                {name: "title", label: tTree("tree_sch_name_lbl"), defaultValue: tTree("tree_sch_name_def"), placeholder: tTree("tree_sch_name_def")},
+                {name: "code", label: tTree("tree_sch_code_lbl"), defaultValue: "USURPER", placeholder: "USURPER"},
+                {name: "is_spec", label: tTree("tree_sch_type_lbl"), defaultValue: "1", placeholder: "1"}
             ],
-            okText: "Создать древо"
+            okText: tTree("tree_sch_create_btn")
         });
         if (!form || !form.title) return;
 
@@ -262,29 +258,58 @@ if (addSchoolBtn) {
         card.dataset.school = rootNode.school_prefix;
         card.dataset.rootId = String(rootNode.id);
 
-        card.innerHTML =
-            '<div class="da-school-header d-flex justify-content-between align-items-center px-2">' +
-            '<span class="da-school-title">' + escAttr(rootNode.name) + '</span>' +
-            '<div class="d-flex align-items-center gap-1">' +
-            '<button type="button" class="da-add-ability-btn add-ability-to-school-btn" ' +
-            'data-school="' + escAttr(rootNode.school_prefix) + '" data-root-id="' + rootNode.id + '">+ Способность</button>' +
-            '<button type="button" class="da-nav-btn py-0 px-2 text-danger delete-school-btn" ' +
-            'data-school="' + escAttr(rootNode.school_prefix) + '" data-title="' + escAttr(rootNode.name) + '">✕</button>' +
-            '</div>' +
-            '</div>' +
-            '<div class="da-branch-canvas">' +
-            '<svg class="da-branch-lines" viewBox="-60 0 520 600" preserveAspectRatio="none"></svg>' +
-            '</div>';
+        const hdr = document.createElement("div");
+        hdr.className = "da-school-header d-flex justify-content-between align-items-center px-2";
 
-        const canvas = card.querySelector(".da-branch-canvas");
+        const titleSpan = document.createElement("span");
+        titleSpan.className = "da-school-title";
+        titleSpan.textContent = rootNode.name;
+
+        const btnBox = document.createElement("div");
+        btnBox.className = "d-flex align-items-center gap-1";
+
+        const addAbBtn = document.createElement("button");
+        addAbBtn.type = "button";
+        addAbBtn.className = "da-add-ability-btn add-ability-to-school-btn";
+        addAbBtn.dataset.school = rootNode.school_prefix;
+        addAbBtn.dataset.rootId = String(rootNode.id);
+        addAbBtn.textContent = tTree("tree_btn_add_ab");
+
+        const delSchBtn = document.createElement("button");
+        delSchBtn.type = "button";
+        delSchBtn.className = "da-nav-btn py-0 px-2 text-danger delete-school-btn";
+        delSchBtn.dataset.school = rootNode.school_prefix;
+        delSchBtn.dataset.title = rootNode.name;
+        delSchBtn.textContent = "✕";
+
+        btnBox.appendChild(addAbBtn);
+        btnBox.appendChild(delSchBtn);
+        hdr.appendChild(titleSpan);
+        hdr.appendChild(btnBox);
+
+        const canvas = document.createElement("div");
+        canvas.className = "da-branch-canvas";
+
+        const svgEl = document.createElementNS("http://w3.org", "svg");
+        svgEl.setAttribute("class", "da-branch-lines");
+        svgEl.setAttribute("viewBox", "-60 0 520 600");
+        svgEl.setAttribute("preserveAspectRatio", "none");
+        canvas.appendChild(svgEl);
+
         const rEl = document.createElement("div");
         rEl.className = "da-node shape-root is-in-module";
         rEl.dataset.nodeId = String(rootNode.id);
         rEl.dataset.school = rootNode.school_prefix;
         rEl.title = rootNode.name + " (" + rootNode.label + ")";
         setNodePosition(rEl, rootNode.x, rootNode.y);
-        rEl.innerHTML = '<img src="/static/img/' + escAttr(rootNode.icon || "ico_attack") + '.png" alt="' + escAttr(rootNode.name) + '">';
+        const rImg = document.createElement("img");
+        rImg.src = "/static/img/" + (rootNode.icon || "ico_attack") + ".png";
+        rImg.alt = rootNode.name;
+        rEl.appendChild(rImg);
         canvas.appendChild(rEl);
+
+        card.appendChild(hdr);
+        card.appendChild(canvas);
         bindNodeInteractions(rEl);
 
         schoolsGrid.appendChild(card);
@@ -292,10 +317,8 @@ if (addSchoolBtn) {
             if (hasDragged || isLocked) return;
             focusOnSchool(card);
         });
-        const newAddBtn = card.querySelector(".add-ability-to-school-btn");
-        if (newAddBtn) bindAddAbilityButton(newAddBtn);
-        const newDelBtn = card.querySelector(".delete-school-btn");
-        if (newDelBtn) bindDeleteSchoolButton(newDelBtn);
+        bindAddAbilityButton(addAbBtn);
+        bindDeleteSchoolButton(delSchBtn);
         focusOnSchool(card);
         document.querySelectorAll(".da-node").forEach((n) => n.classList.remove("selected"));
         rEl.classList.add("selected");
@@ -303,20 +326,19 @@ if (addSchoolBtn) {
     });
 }
 
-
 function bindAddAbilityButton(btn) {
     btn.addEventListener("click", async (e) => {
         e.stopPropagation();
         const form = await openGothicDialog({
-            title: "Новая способность",
-            message: "Введите название способности для добавления в выбранную школу:",
+            title: tTree("tree_ab_new_title"),
+            message: tTree("tree_ab_new_msg"),
             fields: [{
                 name: "name",
-                label: "Название способности",
-                defaultValue: "Новая способность",
-                placeholder: "Удар титана"
+                label: tTree("tree_ab_name_lbl"),
+                defaultValue: tTree("tree_ab_new_title"),
+                placeholder: tTree("tree_ab_name_ph")
             }],
-            okText: "Создать"
+            okText: tTree("tree_ab_create_btn")
         });
         if (!form || !form.name) return;
 
@@ -382,9 +404,9 @@ function bindDeleteSchoolButton(btn) {
         if (!schoolPrefix) return;
 
         const ok = await openGothicDialog({
-            title: "Удаление ветки специализации",
-            message: "Удалить пользовательскую ветку «" + schoolTitle + "» и все способности внутри неё?",
-            okText: "Удалить ветку",
+            title: tTree("tree_sch_del_title"),
+            message: tTree("tree_sch_del_msg", {title: schoolTitle}),
+            okText: tTree("tree_sch_del_btn"),
             danger: true
         });
         if (!ok) return;
@@ -412,14 +434,6 @@ function bindDeleteSchoolButton(btn) {
 
 document.querySelectorAll(".delete-school-btn").forEach(bindDeleteSchoolButton);
 
-function pluralRu(n, one, few, many) {
-    const mod10 = n % 10;
-    const mod100 = n % 100;
-    if (mod10 === 1 && mod100 !== 11) return one;
-    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
-    return many;
-}
-
 function populateExportPreview() {
     const modNodes = Object.values(NODES_BY_ID).filter((n) => n && n.in_module_db);
     const customRoots = modNodes.filter((n) => n.is_custom && n.shape === "root");
@@ -429,43 +443,49 @@ function populateExportPreview() {
     const abiBox = document.getElementById("exportPreviewAbi");
     if (abiBox) {
         abiBox.textContent = modNodes.length
-            ? (modNodes.length + " шт.: " + modNodes.map((n) => n.name + " (" + n.id + ")").join(", "))
-            : "0 записей (в текущем классе нет изменённых или новых способностей)";
+            ? tTree("tree_exp_abi_cnt", {
+                count: modNodes.length,
+                list: modNodes.map((n) => n.name + " (" + n.id + ")").join(", ")
+            })
+            : tTree("tree_exp_abi_empty");
     }
 
     const guiBox = document.getElementById("exportPreviewGuitypes");
     if (guiBox) {
         guiBox.textContent = customRoots.length
-            ? (customRoots.length + " " + pluralRu(customRoots.length, "ветка", "ветки", "веток") + ": " +
-                customRoots.map((n) => n.name + " [" + n.label + "]").join(", "))
-            : "0 веток (пустая таблица guitypes)";
+            ? tTree("tree_exp_gui_cnt", {
+                count: customRoots.length,
+                list: customRoots.map((n) => n.name + " [" + n.label + "]").join(", ")
+            })
+            : tTree("tree_exp_gui_empty");
     }
 
     const pasBox = document.getElementById("exportPreviewPassives");
     if (pasBox) {
         pasBox.textContent = customPassives.length
-            ? (customPassives.length + " шт.: " + customPassives.map((p) => p.summary + " [ID " + p.id + "]").join(", "))
-            : "0 пользовательских пассивок";
+            ? tTree("tree_exp_pas_cnt", {
+                count: customPassives.length,
+                list: customPassives.map((p) => p.summary + " [ID " + p.id + "]").join(", ")
+            })
+            : tTree("tree_exp_pas_empty");
     }
 
     const persBox = document.getElementById("exportPreviewPersistent");
     if (persBox) {
         const totalRows = Object.keys(PERSISTENT_MAP).length;
         persBox.textContent = customPersistent.length
-            ? ("Полная таблица (" + totalRows + " строк, включая " + customPersistent.length + " новых: " +
-                customPersistent.map((p) => p.summary + " [ID " + p.id + "]").join(", ") + ")")
-            : ("Полная таблица (" + totalRows + " базовых строк; отметьте при создании/правке областей)");
+            ? tTree("tree_exp_per_custom", {
+                total: totalRows,
+                custom: customPersistent.length,
+                list: customPersistent.map((p) => p.summary + " [ID " + p.id + "]").join(", ")
+            })
+            : tTree("tree_exp_per_base", {total: totalRows});
     }
 
     const strBox = document.getElementById("exportPreviewStrings");
     if (strBox) {
-        const strCount = modNodes.length * 2;
         strBox.textContent = modNodes.length
-            ? (strCount + " " + pluralRu(strCount, "строка", "строки", "строк") +
-                " (названия и описания для " + modNodes.length + " " +
-                pluralRu(modNodes.length, "способности", "способностей", "способностей") + ")")
-            : "0 строк";
+            ? tTree("tree_exp_str_cnt", {strings: modNodes.length * 2, nodes: modNodes.length})
+            : tTree("tree_exp_str_empty");
     }
 }
-
-

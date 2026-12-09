@@ -6,7 +6,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
     selectedAbilityData = data;
     if (inspectorToolbar) inspectorToolbar.style.display = "flex";
     if (treeInspector) treeInspector.classList.remove("is-hidden");
-    if (inspectorHeaderTitle) inspectorHeaderTitle.textContent = "Редактор (abi_base)";
+    if (inspectorHeaderTitle) inspectorHeaderTitle.textContent = tTree("tree_ed_title");
     balanceResultBox.innerHTML = "";
 
     const origX = data.x;
@@ -20,9 +20,9 @@ function openAbilityEditor(data, pendingX, pendingY) {
 
     const nameStrref = Number(raw.string_name || data.name_strref || 0);
     const descStrref = Number(raw.string_description || data.desc_strref || 0);
-    const nameStrrefHint = nameStrref > 0 ? ("string_name = " + nameStrref) : "string_name = авто";
-    const descStrrefHint = descStrref > 0 ? ("string_description = " + descStrref) : "string_description = авто";
-
+    const autoWord = tTree("tree_ed_auto");
+    const nameStrrefHint = nameStrref > 0 ? ("string_name = " + nameStrref) : ("string_name = " + autoWord);
+    const descStrrefHint = descStrref > 0 ? ("string_description = " + descStrref) : ("string_description = " + autoWord);
 
     const curSelfId = String(data.id);
     const schoolPeers = Object.values(NODES_BY_ID)
@@ -36,7 +36,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
 
     const buildReqOptions = (selectedId) => {
         const cur = Number(selectedId || 0);
-        const opts = ['<option value="0"' + (cur === 0 ? " selected" : "") + '>— Нет зависимости —</option>'];
+        const opts = ['<option value="0"' + (cur === 0 ? " selected" : "") + '>' + escAttr(tTree("tree_ed_no_req")) + '</option>'];
         schoolPeers.forEach((peer) => {
             const sel = Number(peer.id) === cur ? " selected" : "";
             opts.push(
@@ -58,7 +58,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
 
     const buildUpgradeOptions = (selectedId) => {
         const cur = Number(selectedId || 0);
-        const opts = ['<option value="0"' + (cur === 0 ? " selected" : "") + '>— Нет улучшения —</option>'];
+        const opts = ['<option value="0"' + (cur === 0 ? " selected" : "") + '>' + escAttr(tTree("tree_ed_no_up")) + '</option>'];
         upgradePeers.forEach((up) => {
             const sel = Number(up.id) === cur ? " selected" : "";
             opts.push(
@@ -73,9 +73,9 @@ function openAbilityEditor(data, pendingX, pendingY) {
     const upgradeSlotsHtml = [];
     if (!data.is_upgrade && (data.shape === "active" || data.shape === "modal")) {
         upgradeSlotsHtml.push(
-            '<div class="da-editor-section-title" style="display:flex;justify-content:space-between;align-items:center;">' +
-            '<span>Улучшения способности (upgrade_1..4)</span>' +
-            '<button type="button" id="createUpgradeBtn" class="da-nav-btn py-0 px-2" style="font-size:0.75rem;">+ Создать улучшение</button>' +
+            '<div class="da-editor-section-title da-editor-sec-row">' +
+            '<span>' + escAttr(tTree("tree_ed_up_sec")) + '</span>' +
+            '<button type="button" id="createUpgradeBtn" class="da-nav-btn py-0 px-2 da-editor-mini-btn">' + escAttr(tTree("tree_ed_up_new_btn")) + '</button>' +
             '</div>',
             '<div class="da-editor-grid-2">'
         );
@@ -111,11 +111,11 @@ function openAbilityEditor(data, pendingX, pendingY) {
     intGridHtml.push('</div>');
 
     const passiveGridHtml = [
-        '<div class="da-editor-section-title" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
-        '<span>Пассивные эффекты (passive_1..10)</span>' +
-        '<div style="display:flex;gap:6px;">' +
-        '<button type="button" id="browsePassivesBtn" class="da-nav-btn py-0 px-2" style="font-size:0.75rem;">Справочник</button>' +
-        '<button type="button" id="createCustomPassiveBtn" class="da-nav-btn py-0 px-2" style="font-size:0.75rem;">+ Своя пассивка</button>' +
+        '<div class="da-editor-section-title da-editor-sec-row">' +
+        '<span>' + escAttr(tTree("tree_ed_pas_sec")) + '</span>' +
+        '<div class="d-flex gap-2">' +
+        '<button type="button" id="browsePassivesBtn" class="da-nav-btn py-0 px-2 da-editor-mini-btn">' + escAttr(tTree("tree_ed_browse_btn")) + '</button>' +
+        '<button type="button" id="createCustomPassiveBtn" class="da-nav-btn py-0 px-2 da-editor-mini-btn">' + escAttr(tTree("tree_ed_pas_new_btn")) + '</button>' +
         '</div>' +
         '</div>',
         '<div class="da-editor-grid-2">'
@@ -126,7 +126,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
         const pInfo = pVal > 0 ? PASSIVES_MAP[String(pVal)] : null;
         const hint = pInfo ? escAttr(pInfo.summary) : "—";
         passiveGridHtml.push(
-            '<div><label class="da-gothic-label">' + key + ' <span id="edPassiveHint' + idx + '" style="color:#8ecae6;">(' + hint + ')</span></label>' +
+            '<div><label class="da-gothic-label">' + key + ' <span id="edPassiveHint' + idx + '" class="da-tree-info-text">(' + hint + ')</span></label>' +
             '<input type="number" step="1" id="edPassive' + idx + '" data-pidx="' + idx + '" class="da-gothic-input" value="' + pVal + '"></div>'
         );
     }
@@ -140,97 +140,219 @@ function openAbilityEditor(data, pendingX, pendingY) {
         return info ? info.summary : ("ID " + val);
     };
     const aoeGridHtml = [
-        '<div class="da-editor-section-title" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
-        '<span>Область действия (persistent.gda)</span>' +
-        '<div style="display:flex;gap:6px;">' +
-        '<button type="button" id="browsePersistentBtn" class="da-nav-btn py-0 px-2" style="font-size:0.75rem;">Справочник</button>' +
-        '<button type="button" id="createCustomPersistentBtn" class="da-nav-btn py-0 px-2" style="font-size:0.75rem;">+ Своя область</button>' +
+        '<div class="da-editor-section-title da-editor-sec-row">' +
+        '<span>' + escAttr(tTree("tree_ed_aoe_sec")) + '</span>' +
+        '<div class="d-flex gap-2">' +
+        '<button type="button" id="browsePersistentBtn" class="da-nav-btn py-0 px-2 da-editor-mini-btn">' + escAttr(tTree("tree_ed_browse_btn")) + '</button>' +
+        '<button type="button" id="createCustomPersistentBtn" class="da-nav-btn py-0 px-2 da-editor-mini-btn">' + escAttr(tTree("tree_ed_aoe_new_btn")) + '</button>' +
         '</div>' +
         '</div>',
         '<div class="da-editor-grid-2">',
-        '<div><label class="da-gothic-label">aoe_primary <span id="edAoePriHint" style="color:#8ecae6;">(' + escAttr(describeAoe(aoePriVal)) + ')</span></label>' +
+        '<div><label class="da-gothic-label">aoe_primary <span id="edAoePriHint" class="da-tree-info-text">(' + escAttr(describeAoe(aoePriVal)) + ')</span></label>' +
         '<input type="number" step="1" id="edAoePrimary" class="da-gothic-input" value="' + aoePriVal + '"></div>',
-        '<div><label class="da-gothic-label">aoe_secondary <span id="edAoeSecHint" style="color:#8ecae6;">(' + escAttr(describeAoe(aoeSecVal)) + ')</span></label>' +
+        '<div><label class="da-gothic-label">aoe_secondary <span id="edAoeSecHint" class="da-tree-info-text">(' + escAttr(describeAoe(aoeSecVal)) + ')</span></label>' +
         '<input type="number" step="1" id="edAoeSecondary" class="da-gothic-input" value="' + aoeSecVal + '"></div>',
         '</div>'
     ];
 
-    inspectorContent.innerHTML = [
-        '<div class="da-editor-form">',
-        '<div class="da-editor-section-title" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
-        '<span>Основные сведения</span>' +
-        '<button type="button" id="fillByAnalogyBtn" class="da-nav-btn py-0 px-2" style="font-size:0.75rem;">Заполнить по аналогии</button>' +
-        '</div>',
-        '<div class="da-editor-grid-2">',
-        '<div><label class="da-gothic-label">Название (' + nameStrrefHint + ')</label>',
-        '<input type="text" id="edName" class="da-gothic-input" value="' + escAttr(data.name) + '"></div>',
-        '<div><label class="da-gothic-label">Системный Label</label>',
-        '<input type="text" id="edLabel" class="da-gothic-input" value="' + escAttr(data.label) + '"></div>',
-        '</div>',
+        inspectorContent.innerHTML = "";
+    const formRoot = document.createElement("div");
+    formRoot.className = "da-editor-form";
 
-        '<div class="da-editor-grid-2">',
-        '<div><label class="da-gothic-label">Иконка (icon)</label>',
-        '<input type="text" id="edIcon" class="da-gothic-input" value="' + escAttr(data.icon) + '"></div>',
-        '<div><label class="da-gothic-label">Форма (type_use)</label>',
-        '<select id="edShape" class="da-gothic-select">',
-        '<option value="active"' + ((!data.is_upgrade && Number(data.type_use) !== 4 && data.shape === "active") ? " selected" : "") + '>Ромб (активная)</option>',
-        '<option value="passive"' + ((!data.is_upgrade && Number(data.type_use) !== 4 && data.shape === "passive") ? " selected" : "") + '>Круг (пассивная)</option>',
-        '<option value="modal"' + ((!data.is_upgrade && Number(data.type_use) !== 4 && data.shape === "modal") ? " selected" : "") + '>Многоугольник (модальная)</option>',
-        '<option value="upgrade"' + ((data.is_upgrade || Number(data.type_use) === 4 || data.shape === "upgrade") ? " selected" : "") + '>Улучшение</option>',
-        '<option value="root" disabled' + ((!data.is_upgrade && Number(data.type_use) !== 4 && data.shape === "root") ? " selected" : "") + '>Корень школы</option>',
-        '</select></div>',
-        '</div>',
+    const addSectionHeader = (titleKey, buttons = []) => {
+        const sec = document.createElement("div");
+        sec.className = "da-editor-section-title" + (buttons.length ? " da-editor-sec-row" : "");
+        const sp = document.createElement("span");
+        sp.textContent = tTree(titleKey);
+        sec.appendChild(sp);
+        if (buttons.length === 1) {
+            sec.appendChild(buttons[0]);
+        } else if (buttons.length > 1) {
+            const grp = document.createElement("div");
+            grp.className = "d-flex gap-2";
+            buttons.forEach((b) => grp.appendChild(b));
+            sec.appendChild(grp);
+        }
+        formRoot.appendChild(sec);
+    };
 
-        '<div class="da-editor-section-title">Позиция и связи в древе</div>',
-        '<div class="da-editor-grid-2">',
-        '<div><label class="da-gothic-label">Координата X</label>',
-        '<input type="number" id="edX" class="da-gothic-input" value="' + curX + '"></div>',
-        '<div><label class="da-gothic-label">Координата Y</label>',
-        '<input type="number" id="edY" class="da-gothic-input" value="' + curY + '"></div>',
-        '</div>',
+    const makeMiniBtn = (id, textKey) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.id = id;
+        b.className = "da-nav-btn py-0 px-2 da-editor-mini-btn";
+        b.textContent = tTree(textKey);
+        return b;
+    };
 
-        '<div class="da-editor-grid-2">',
-        '<div><label class="da-gothic-label">Зависит от способности 1 (req_1)</label>',
-        '<select id="edReq1" class="da-gothic-select">' + buildReqOptions(data.req_1) + '</select></div>',
-        '<div><label class="da-gothic-label">Зависит от способности 2 (req_2)</label>',
-        '<select id="edReq2" class="da-gothic-select">' + buildReqOptions(data.req_2) + '</select></div>',
-        '</div>',
+    const makeGrid = (cols, cells) => {
+        const g = document.createElement("div");
+        g.className = "da-editor-grid-" + cols;
+        cells.forEach((c) => g.appendChild(c));
+        formRoot.appendChild(g);
+    };
 
-        ...upgradeSlotsHtml,
+    const makeField = (labelText, controlEl, hintId = "", hintText = "") => {
+        const wrap = document.createElement("div");
+        const lbl = document.createElement("label");
+        lbl.className = "da-gothic-label";
+        lbl.textContent = labelText + " ";
+        if (hintId) {
+            const hSpan = document.createElement("span");
+            hSpan.id = hintId;
+            hSpan.className = "da-tree-info-text";
+            hSpan.textContent = "(" + hintText + ")";
+            lbl.appendChild(hSpan);
+        }
+        wrap.appendChild(lbl);
+        wrap.appendChild(controlEl);
+        return wrap;
+    };
 
-        '<div class="da-editor-grid-2">',
-        '<div><label class="da-gothic-label">Треб. уровень</label>',
-        '<input type="number" id="edLvl" class="da-gothic-input" value="' + (data.prereq_level || 0) + '"></div>',
-        '<div><label class="da-gothic-label">Вложено очков</label>',
-        '<input type="number" id="edInv" class="da-gothic-input" value="' + (data.prereq_investment || 0) + '"></div>',
-        '</div>',
+    const makeInput = (id, type, val, step = "") => {
+        const inp = document.createElement("input");
+        inp.type = type;
+        inp.id = id;
+        inp.className = "da-gothic-input";
+        if (step) inp.step = step;
+        inp.value = String(val);
+        return inp;
+    };
 
-        '<div class="da-editor-section-title">Параметры механики (abi_base)</div>',
-        '<div class="da-editor-grid-2">',
-        '<div><label class="da-gothic-label">Cost (Мана / Выносл.)</label>',
-        '<input type="number" step="0.1" id="edCost" class="da-gothic-input" value="' + pickStat("cost") + '"></div>',
-        '<div><label class="da-gothic-label">Cooldown (сек)</label>',
-        '<input type="number" step="0.1" id="edCd" class="da-gothic-input" value="' + pickStat("cooldown") + '"></div>',
-        '</div>',
+    const makeSelect = (id, optionsList, selectedVal) => {
+        const sel = document.createElement("select");
+        sel.id = id;
+        sel.className = "da-gothic-select";
+        optionsList.forEach(([v, txt, disabled = false]) => {
+            const opt = document.createElement("option");
+            opt.value = String(v);
+            opt.textContent = txt;
+            if (disabled) opt.disabled = true;
+            if (String(v) === String(selectedVal)) opt.selected = true;
+            sel.appendChild(opt);
+        });
+        return sel;
+    };
 
-        floatGridHtml.join(""),
-        intGridHtml.join(""),
-        passiveGridHtml.join(""),
-        aoeGridHtml.join(""),
+    addSectionHeader("tree_ed_main_sec", [makeMiniBtn("fillByAnalogyBtn", "tree_ed_analogy_btn")]);
+    makeGrid(2, [
+        makeField(tTree("tree_ed_name_lbl") + " (" + nameStrrefHint + ")", makeInput("edName", "text", data.name || "")),
+        makeField(tTree("tree_ed_label_lbl"), makeInput("edLabel", "text", data.label || ""))
+    ]);
 
-        '<div><label class="da-gothic-label">Описание (' + descStrrefHint + ')</label>',
-        '<textarea id="edDesc" rows="3" class="da-gothic-textarea" style="resize: vertical; min-height: 250px;">' + escAttr(data.description) + '</textarea></div>',
+    const curShapeVal = (data.is_upgrade || Number(data.type_use) === 4 || data.shape === "upgrade")
+        ? "upgrade"
+        : (data.shape || "active");
+    makeGrid(2, [
+        makeField(tTree("tree_ed_icon_lbl"), makeInput("edIcon", "text", data.icon || "")),
+        makeField(tTree("tree_ed_shape_lbl"), makeSelect("edShape", [
+            ["active", tTree("tree_ed_shape_active"), false],
+            ["passive", tTree("tree_ed_shape_passive"), false],
+            ["modal", tTree("tree_ed_shape_modal"), false],
+            ["upgrade", tTree("tree_ed_shape_upgrade"), false],
+            ["root", tTree("tree_ed_shape_root"), true]
+        ], curShapeVal))
+    ]);
 
-        '<div style="display: flex; gap: 10px; margin-top: 6px;">',
-        '<button type="button" id="saveAbilityBtn" class="da-nav-btn" style="flex: 1;">Сохранить в БД</button>',
-        (!data.is_custom && data.in_module_db)
-            ? '<button type="button" id="resetBaseAbilityBtn" class="da-nav-btn text-danger" style="flex: 1;">Сбросить к базовой</button>'
-            : '',
-        '<button type="button" id="cancelEditBtn" class="da-nav-btn" style="flex: 1;">Отмена</button>',
-        '</div>',
-        '</div>'
-    ].join("");
+    addSectionHeader("tree_ed_pos_sec");
+    makeGrid(2, [
+        makeField(tTree("tree_ed_x_lbl"), makeInput("edX", "number", curX)),
+        makeField(tTree("tree_ed_y_lbl"), makeInput("edY", "number", curY))
+    ]);
 
+    const reqOpts = [["0", tTree("tree_ed_no_req"), false]];
+    schoolPeers.forEach((p) => reqOpts.push([p.id, p.name + " (" + p.label + " · ID " + p.id + ")", false]));
+    makeGrid(2, [
+        makeField(tTree("tree_ed_req1_lbl"), makeSelect("edReq1", reqOpts, data.req_1 || 0)),
+        makeField(tTree("tree_ed_req2_lbl"), makeSelect("edReq2", reqOpts, data.req_2 || 0))
+    ]);
+
+    if (!data.is_upgrade && (data.shape === "active" || data.shape === "modal")) {
+        addSectionHeader("tree_ed_up_sec", [makeMiniBtn("createUpgradeBtn", "tree_ed_up_new_btn")]);
+        const upOpts = [["0", tTree("tree_ed_no_up"), false]];
+        upgradePeers.forEach((u) => upOpts.push([u.id, u.name + " (ID " + u.id + ")", false]));
+        const upCells = [];
+        for (let uIdx = 1; uIdx <= 4; uIdx++) {
+            upCells.push(makeField("upgrade_" + uIdx, makeSelect("edUpgrade" + uIdx, upOpts, raw["upgrade_" + uIdx] || 0)));
+        }
+        makeGrid(2, upCells);
+    }
+
+    makeGrid(2, [
+        makeField(tTree("tree_ed_lvl_lbl"), makeInput("edLvl", "number", data.prereq_level || 0)),
+        makeField(tTree("tree_ed_inv_lbl"), makeInput("edInv", "number", data.prereq_investment || 0))
+    ]);
+
+    addSectionHeader("tree_ed_mech_sec");
+    makeGrid(2, [
+        makeField(tTree("tree_ed_cost_lbl"), makeInput("edCost", "number", pickStat("cost"), "0.1")),
+        makeField(tTree("tree_ed_cd_lbl"), makeInput("edCd", "number", pickStat("cooldown"), "0.1"))
+    ]);
+
+    const fCells = [];
+    for (let idx = 1; idx <= 12; idx++) {
+        const key = "float_" + idx;
+        const val = idx <= 2 ? (data[key] ?? pickStat(key)) : pickStat(key);
+        fCells.push(makeField(key, makeInput("edFloat" + idx, "number", val, "0.1")));
+    }
+    makeGrid(3, fCells);
+
+    const iCells = [];
+    for (let idx = 1; idx <= 3; idx++) {
+        const key = "int_" + idx;
+        iCells.push(makeField(key, makeInput("edInt" + idx, "number", pickStat(key), "1")));
+    }
+    makeGrid(3, iCells);
+
+    addSectionHeader("tree_ed_pas_sec", [
+        makeMiniBtn("browsePassivesBtn", "tree_ed_browse_btn"),
+        makeMiniBtn("createCustomPassiveBtn", "tree_ed_pas_new_btn")
+    ]);
+    const pCells = [];
+    for (let idx = 1; idx <= 10; idx++) {
+        const key = "passive_" + idx;
+        const pVal = Number(pickStat(key) || 0);
+        const pInfo = pVal > 0 ? PASSIVES_MAP[String(pVal)] : null;
+        const inp = makeInput("edPassive" + idx, "number", pVal, "1");
+        inp.dataset.pidx = String(idx);
+        pCells.push(makeField(key, inp, "edPassiveHint" + idx, pInfo ? pInfo.summary : "—"));
+    }
+    makeGrid(2, pCells);
+
+    addSectionHeader("tree_ed_aoe_sec", [
+        makeMiniBtn("browsePersistentBtn", "tree_ed_browse_btn"),
+        makeMiniBtn("createCustomPersistentBtn", "tree_ed_aoe_new_btn")
+    ]);
+    makeGrid(2, [
+        makeField("aoe_primary", makeInput("edAoePrimary", "number", aoePriVal, "1"), "edAoePriHint", describeAoe(aoePriVal)),
+        makeField("aoe_secondary", makeInput("edAoeSecondary", "number", aoeSecVal, "1"), "edAoeSecHint", describeAoe(aoeSecVal))
+    ]);
+
+    const descArea = document.createElement("textarea");
+    descArea.id = "edDesc";
+    descArea.rows = 3;
+    descArea.className = "da-gothic-textarea da-editor-desc-area";
+    descArea.value = data.description || "";
+    formRoot.appendChild(makeField(tTree("tree_ed_desc_lbl") + " (" + descStrrefHint + ")", descArea));
+
+    const actionsRow = document.createElement("div");
+    actionsRow.className = "da-editor-actions-row";
+    const mkActionBtn = (id, textKey, extraCls = "") => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.id = id;
+        b.className = ("da-nav-btn flex-fill " + extraCls).trim();
+        b.textContent = tTree(textKey);
+        return b;
+    };
+    actionsRow.appendChild(mkActionBtn("saveAbilityBtn", "tree_ed_save_db"));
+    if (!data.is_custom && data.in_module_db) {
+        actionsRow.appendChild(mkActionBtn("resetBaseAbilityBtn", "tree_ed_reset_base", "text-danger"));
+    }
+    actionsRow.appendChild(mkActionBtn("cancelEditBtn", "tree_modal_cancel"));
+    formRoot.appendChild(actionsRow);
+
+    inspectorContent.appendChild(formRoot);
 
     const nodeEl = document.querySelector('.da-node[data-node-id="' + data.id + '"]');
 
@@ -252,8 +374,8 @@ function openAbilityEditor(data, pendingX, pendingY) {
             edShapeSelect.disabled = true;
             edShapeSelect.style.opacity = "0.65";
             edShapeSelect.title = selfIsUpgrade
-                ? "Форму существующего улучшения изменить нельзя"
-                : "Форму корневого узла ветки изменить нельзя";
+                ? tTree("tree_ed_lock_up")
+                : tTree("tree_ed_lock_root");
         }
         let hasAnyUpgrade = false;
         let hasFreeSlot = false;
@@ -272,7 +394,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
         const currentShape = edShapeSelect ? edShapeSelect.value : data.shape;
         const canHoldUpgrades = currentShape === "active" || currentShape === "modal";
 
-                if (!selfIsUpgrade && !selfIsRoot && edShapeSelect) {
+        if (!selfIsUpgrade && !selfIsRoot && edShapeSelect) {
             Array.from(edShapeSelect.options).forEach((opt) => {
                 if (opt.value === "upgrade" || opt.value === "root") {
                     opt.disabled = true;
@@ -280,9 +402,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
                     opt.disabled = hasAnyUpgrade;
                 }
             });
-            edShapeSelect.title = hasAnyUpgrade
-                ? "Нельзя перевести в пассивную: сначала отвяжите или удалите улучшения (upgrade_1..4)"
-                : "";
+            edShapeSelect.title = hasAnyUpgrade ? tTree("tree_ed_lock_pas") : "";
         }
 
         for (let uIdx = 1; uIdx <= 4; uIdx++) {
@@ -298,8 +418,8 @@ function openAbilityEditor(data, pendingX, pendingY) {
             createUpgradeBtn.style.opacity = allowCreate ? "1" : "0.45";
             createUpgradeBtn.style.cursor = allowCreate ? "pointer" : "not-allowed";
             createUpgradeBtn.title = !canHoldUpgrades
-                ? "Пассивная способность не может иметь улучшений"
-                : (hasFreeSlot ? "" : "Заняты все 4 слота улучшений (upgrade_1..4)");
+                ? tTree("tree_ed_up_pas_deny")
+                : (hasFreeSlot ? "" : tTree("tree_ed_up_full"));
         }
     };
 
@@ -325,15 +445,15 @@ function openAbilityEditor(data, pendingX, pendingY) {
             if (targetSlot === 0) return;
 
             const form = await openGothicDialog({
-                title: "Новое улучшение способности (" + targetSlot + "/4)",
-                message: "Улучшение будет привязано к «" + data.name + "» и размещено вдоль её грани:",
+                title: tTree("tree_ed_up_dlg_title", {slot: targetSlot}),
+                message: tTree("tree_ed_up_dlg_msg", {name: data.name}),
                 fields: [{
                     name: "name",
-                    label: "Название улучшения",
+                    label: tTree("tree_ed_up_dlg_lbl"),
                     defaultValue: data.name + " II",
-                    placeholder: "Усиленный удар"
+                    placeholder: tTree("tree_ed_up_dlg_ph")
                 }],
-                okText: "Создать улучшение"
+                okText: tTree("tree_ed_up_new_btn")
             });
             if (!form || !form.name) return;
 
@@ -390,7 +510,10 @@ function openAbilityEditor(data, pendingX, pendingY) {
                 upEl.dataset.school = createdUp.school_prefix;
                 upEl.title = createdUp.name + " (" + createdUp.label + ")";
                 setNodePosition(upEl, createdUp.x, createdUp.y);
-                upEl.innerHTML = '<img src="/static/img/' + escAttr(createdUp.icon || "ico_attack") + '.png" alt="' + escAttr(createdUp.name) + '">';
+                const upImg = document.createElement("img");
+                upImg.src = "/static/img/" + (createdUp.icon || "ico_attack") + ".png";
+                upImg.alt = createdUp.name;
+                upEl.appendChild(upImg);
                 canvas.appendChild(upEl);
                 bindNodeInteractions(upEl);
             }
@@ -445,7 +568,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
         wrap.appendChild(inp);
         wrap.appendChild(plusBtn);
 
-        const stepVal = parseFloat(inp.step) || 1;
+                const stepVal = parseFloat(inp.step) || 1;
         const decimals = (String(stepVal).split(".")[1] || "").length;
         const adjust = (dir) => {
             const cur = parseFloat(inp.value) || 0;
@@ -505,9 +628,9 @@ function openAbilityEditor(data, pendingX, pendingY) {
     if (resetBaseBtn) {
         resetBaseBtn.addEventListener("click", async () => {
             const ok = await openGothicDialog({
-                title: "Сброс к базовой кампании",
-                message: "Удалить изменения «" + data.name + "» из этого модуля? Способность вернётся к оригиналу и больше не попадёт в экспорт.",
-                okText: "Сбросить",
+                title: tTree("tree_ed_reset_dlg_title"),
+                message: tTree("tree_ed_reset_dlg_msg", {name: data.name}),
+                okText: tTree("tree_ed_reset_dlg_btn"),
                 danger: true
             });
             if (!ok) return;
@@ -538,7 +661,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
             }
 
             openAbilityInspector(restored);
-            balanceResultBox.innerHTML = '<span style="color:#8ecae6;">Способность сброшена к базовой кампании</span>';
+            balanceResultBox.innerHTML = `<span class="da-tree-info-text">${tTree("tree_ed_reset_done")}</span>`;
         });
     }
 
@@ -564,7 +687,6 @@ function openAbilityEditor(data, pendingX, pendingY) {
             const uid = uSel ? (parseInt(uSel.value, 10) || 0) : 0;
             extraRaw["upgrade_" + uIdx] = (uid > 0 && NODES_BY_ID[String(uid)] && !pendingDeletes.has(uid)) ? uid : 0;
         }
-
 
         const edAoePri = document.getElementById("edAoePrimary");
         const edAoeSec = document.getElementById("edAoeSecondary");
@@ -592,7 +714,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
             raw_fields: extraRaw
         };
 
-        balanceResultBox.innerHTML = '<span class="text-da-muted">Сохранение в БД...</span>';
+        balanceResultBox.innerHTML = `<span class="text-da-muted">${tTree("tree_ed_saving_db")}</span>`;
         delete dirtyCoords[data.id];
 
         const [resp, pendingOk] = await Promise.all([
@@ -605,7 +727,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
         ]);
         const res = await resp.json();
         if (!resp.ok || !pendingOk) {
-            balanceResultBox.innerHTML = '<span class="text-danger">' + (res.error || "Ошибка сохранения") + '</span>';
+            balanceResultBox.innerHTML = `<span class="text-danger">${res.error || tTree("tree_mod_save_err")}</span>`;
             return;
         }
 
@@ -644,8 +766,6 @@ function openAbilityEditor(data, pendingX, pendingY) {
         }
 
         openAbilityInspector(updatedNode);
-        balanceResultBox.innerHTML = '<span style="color:#8ecae6;">Изменения сохранены в БД</span>';
+        balanceResultBox.innerHTML = `<span class="da-tree-info-text">${tTree("tree_ed_saved_db")}</span>`;
     });
 }
-
-

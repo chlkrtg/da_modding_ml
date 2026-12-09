@@ -268,7 +268,7 @@ def load_tlk_strings(lang: str = "ru") -> dict[int, str]:
     return strings
 
 
-def format_da2_description(raw_text: str, stats: dict[str, Any]) -> str:
+def format_da2_description(raw_text: str, stats: dict[str, Any], lang: str = "ru") -> str:
     """Подставляет значения float_1..12, int_1..3 и скрывает блоки улучшений с нулевым float."""
     if not raw_text:
         return ""
@@ -338,7 +338,7 @@ def format_da2_description(raw_text: str, stats: dict[str, Any]) -> str:
 
     passives_map = load_passive_abilities_map()
     props_map = load_properties_map()
-    tlk_all = load_tlk_strings()
+    tlk_all = load_tlk_strings(lang)
 
     for i in range(1, 11):
         passive_id = int(stats.get(f"passive_{i}", 0) or 0)
@@ -393,11 +393,11 @@ def format_da2_description(raw_text: str, stats: dict[str, Any]) -> str:
     return text.strip()
 
 
-def resolve_ability_passives(stats: dict[str, Any]) -> list[str]:
+def resolve_ability_passives(stats: dict[str, Any], lang: str = "ru") -> list[str]:
     """Динамически формирует строки пассивных бонусов ('Сила: +3', 'Скорость атаки: +10%')."""
     from infrastructure.bioware.gda import load_passive_abilities_map, load_properties_map
 
-    tlk = load_tlk_strings()
+    tlk = load_tlk_strings(lang)
     passives_map = load_passive_abilities_map()
     props_map = load_properties_map()
     resolved: list[str] = []

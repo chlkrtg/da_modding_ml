@@ -23,25 +23,30 @@ function bindPassivesEditorTools() {
             const cancelBtn = document.getElementById("daModalCancelBtn");
             const closeBtn = document.getElementById("daModalCloseBtn");
 
-            titleEl.textContent = "Новая пассивная способность";
-            msgEl.textContent = "Выберите характеристику (properties.gda) и значение модификатора:";
-            okBtn.textContent = "Создать и назначить";
+            titleEl.textContent = tTree("tree_cat_pas_new_title");
+            msgEl.textContent = tTree("tree_cat_pas_new_msg");
+            okBtn.textContent = tTree("tree_cat_create_assign");
             okBtn.style.color = "";
 
             const optionsHtml = PROPERTIES_CATALOG.map(
                 (p) => '<option value="' + p.id + '">' + escAttr(p.label) + '</option>'
             ).join("");
 
+            const slotOpts = new Array();
+            for (let i = 1; i <= 10; i++) {
+                slotOpts.push('<option value="' + i + '">passive_' + i + '</option>');
+            }
+
+            const formParts = new Array();
+            formParts.push(`<div><label class="da-gothic-label">${tTree("tree_cat_prop_lbl")}</label>`);
+            formParts.push('<select id="newPassivePropSelect" class="da-gothic-select">' + optionsHtml + '</select></div>');
+            formParts.push(`<div><label class="da-gothic-label">${tTree("tree_cat_mod_lbl")}</label>`);
+            formParts.push('<input type="number" step="0.05" id="newPassiveModInput" class="da-gothic-input" value="5"></div>');
+            formParts.push(`<div><label class="da-gothic-label">${tTree("tree_cat_slot_lbl")}</label>`);
+            formParts.push('<select id="newPassiveSlotSelect" class="da-gothic-select">' + slotOpts.join("") + '</select></div>');
+
             inputsEl.style.display = "flex";
-            inputsEl.innerHTML =
-                '<div><label class="da-gothic-label">Характеристика (property)</label>' +
-                '<select id="newPassivePropSelect" class="da-gothic-select">' + optionsHtml + '</select></div>' +
-                '<div><label class="da-gothic-label">Модификатор (напр. 5 или 0.25 для +25%)</label>' +
-                '<input type="number" step="0.05" id="newPassiveModInput" class="da-gothic-input" value="5"></div>' +
-                '<div><label class="da-gothic-label">Назначить в слот способности</label>' +
-                '<select id="newPassiveSlotSelect" class="da-gothic-select">' +
-                Array.from({length: 10}, (_, i) => '<option value="' + (i + 1) + '">passive_' + (i + 1) + '</option>').join("") +
-                '</select></div>';
+            inputsEl.innerHTML = formParts.join("");
 
             modal.style.zIndex = "20000";
             modal.style.display = "flex";
@@ -94,30 +99,34 @@ function bindPassivesEditorTools() {
             const closeBtn = document.getElementById("daModalCloseBtn");
 
             if (modalBox) modalBox.classList.add("da-gothic-modal-box--wide");
-            titleEl.textContent = "Справочник пассивных эффектов (passive_abilities)";
-            msgEl.textContent = "Нажмите на пассивку, чтобы подставить её ID в выбранный слот способности:";
+            titleEl.textContent = tTree("tree_cat_pas_br_title");
+            msgEl.textContent = tTree("tree_cat_pas_br_msg");
             okBtn.style.display = "none";
-            cancelBtn.textContent = "Закрыть";
+            cancelBtn.textContent = tTree("tree_cat_close");
+
+            const slotOpts = new Array();
+            for (let i = 1; i <= 10; i++) {
+                slotOpts.push('<option value="' + i + '">' + tTree("tree_cat_slot_opt", {idx: i}) + '</option>');
+            }
+
+            const brParts = new Array();
+            brParts.push('<div class="da-passive-toolbar">');
+            brParts.push(`<input type="text" id="passiveSearchInput" class="da-gothic-input" placeholder="${tTree("tree_cat_pas_search_ph")}">`);
+            brParts.push('<select id="passiveTargetSlotSelect" class="da-gothic-select">' + slotOpts.join("") + '</select>');
+            brParts.push('</div>');
+            brParts.push('<label class="da-export-check-row da-passive-filter-row">');
+            brParts.push(`<input type="checkbox" id="passiveOnlyCustomCheck"><span>${tTree("tree_cat_pas_only_mine")}</span>`);
+            brParts.push('</label>');
+            brParts.push('<div id="passiveCatalogList" class="da-passive-catalog-list"></div>');
 
             inputsEl.style.display = "flex";
-            inputsEl.innerHTML =
-                '<div class="da-passive-toolbar">' +
-                '<input type="text" id="passiveSearchInput" class="da-gothic-input" placeholder="Поиск по ID или характеристике...">' +
-                '<select id="passiveTargetSlotSelect" class="da-gothic-select">' +
-                Array.from({length: 10}, (_, i) => '<option value="' + (i + 1) + '">Слот passive_' + (i + 1) + '</option>').join("") +
-                '</select>' +
-                '</div>' +
-                '<label class="da-export-check-row da-passive-filter-row">' +
-                '<input type="checkbox" id="passiveOnlyCustomCheck">' +
-                '<span>Показать только мои пассивки (модуля)</span>' +
-                '</label>' +
-                '<div id="passiveCatalogList" class="da-passive-catalog-list"></div>';
+            inputsEl.innerHTML = brParts.join("");
 
             const closeCatalog = () => {
                 modal.style.display = "none";
                 if (modalBox) modalBox.classList.remove("da-gothic-modal-box--wide");
                 okBtn.style.display = "";
-                cancelBtn.textContent = "Отмена";
+                cancelBtn.textContent = tTree("tree_modal_cancel");
                 cancelBtn.onclick = null;
                 closeBtn.onclick = null;
             };
@@ -138,21 +147,20 @@ function bindPassivesEditorTools() {
                     .slice(0, 120);
 
                 if (!items.length) {
-                    listEl.innerHTML = '<div class="text-da-muted small">Ничего не найдено.</div>';
+                    listEl.innerHTML = `<div class="text-da-muted small">${tTree("tree_cat_nothing")}</div>`;
                     return;
                 }
 
-                listEl.innerHTML = items.map((p) =>
-                    '<div class="da-export-card da-passive-item">' +
-                    '<div class="da-passive-item-body" data-pick-passive="' + p.id + '">' +
-                    '<strong class="text-gold">ID ' + p.id + '</strong> — ' + escAttr(p.summary) +
-                    (p.is_custom ? ' <span class="da-passive-custom-badge">[МОЯ]</span>' : '') +
-                    '</div>' +
-                    (p.is_custom
+                listEl.innerHTML = items.map((p) => {
+                    const badgeHtml = p.is_custom ? ` <span class="da-passive-custom-badge">${tTree("tree_cat_mine_badge")}</span>` : "";
+                    const delHtml = p.is_custom
                         ? '<button type="button" class="da-nav-btn py-0 px-2 text-danger" data-del-passive="' + p.id + '">✕</button>'
-                        : '') +
-                    '</div>'
-                ).join("");
+                        : "";
+                    return '<div class="da-export-card da-passive-item">' +
+                        '<div class="da-passive-item-body" data-pick-passive="' + p.id + '">' +
+                        '<strong class="text-gold">ID ' + p.id + '</strong> — ' + escAttr(p.summary) + badgeHtml +
+                        '</div>' + delHtml + '</div>';
+                }).join("");
 
                 listEl.querySelectorAll("[data-pick-passive]").forEach((row) => {
                     row.addEventListener("click", () => {
@@ -232,27 +240,65 @@ function bindPersistentEditorTools(data) {
             const cancelBtn = document.getElementById("daModalCancelBtn");
             const closeBtn = document.getElementById("daModalCloseBtn");
 
-            titleEl.textContent = "Новая область действия (persistent.gda)";
-            msgEl.textContent = "Укажите форму, радиус (в метрах) и при необходимости точный ID (для сложения с улучшением):";
-            okBtn.textContent = "Создать и назначить";
+            titleEl.textContent = tTree("tree_cat_per_new_title");
+            msgEl.textContent = tTree("tree_cat_per_new_msg");
+            okBtn.textContent = tTree("tree_cat_create_assign");
 
+            inputsEl.innerHTML = "";
             inputsEl.style.display = "flex";
-            inputsEl.innerHTML =
-                '<div><label class="da-gothic-label">Форма области (shape_type)</label>' +
-                '<select id="newPersShapeSelect" class="da-gothic-select">' +
-                '<option value="1">1 — Круг / Сфера</option>' +
-                '<option value="2">2 — Сектор / Конус</option>' +
-                '<option value="3">3 — Луч / Линия</option>' +
-                '</select></div>' +
-                '<div><label class="da-gothic-label">Радиус (в метрах, напр. 5.0)</label>' +
-                '<input type="number" step="0.5" id="newPersRadiusInput" class="da-gothic-input" value="5"></div>' +
-                '<div><label class="da-gothic-label">Точный ID (0 = авто 900001+)</label>' +
-                '<input type="number" step="1" id="newPersIdInput" class="da-gothic-input" value="0"></div>' +
-                '<div><label class="da-gothic-label">Назначить в поле</label>' +
-                '<select id="newPersTargetSelect" class="da-gothic-select">' +
-                '<option value="edAoePrimary">aoe_primary</option>' +
-                '<option value="edAoeSecondary">aoe_secondary</option>' +
-                '</select></div>';
+
+            const makeField = (labelText, controlEl) => {
+                const wrap = document.createElement("div");
+                const lbl = document.createElement("label");
+                lbl.className = "da-gothic-label";
+                lbl.textContent = labelText;
+                wrap.appendChild(lbl);
+                wrap.appendChild(controlEl);
+                return wrap;
+            };
+
+            const shapeSel = document.createElement("select");
+            shapeSel.id = "newPersShapeSelect";
+            shapeSel.className = "da-gothic-select";
+            new Array(
+                new Array("1", tTree("tree_cat_per_s1")),
+                new Array("2", tTree("tree_cat_per_s2")),
+                new Array("3", tTree("tree_cat_per_s3"))
+            ).forEach(([val, txt]) => {
+                const opt = document.createElement("option");
+                opt.value = val;
+                opt.textContent = txt;
+                shapeSel.appendChild(opt);
+            });
+
+            const radInp = document.createElement("input");
+            radInp.type = "number";
+            radInp.step = "0.5";
+            radInp.id = "newPersRadiusInput";
+            radInp.className = "da-gothic-input";
+            radInp.value = "5";
+
+            const idInp = document.createElement("input");
+            idInp.type = "number";
+            idInp.step = "1";
+            idInp.id = "newPersIdInput";
+            idInp.className = "da-gothic-input";
+            idInp.value = "0";
+
+            const targetSel = document.createElement("select");
+            targetSel.id = "newPersTargetSelect";
+            targetSel.className = "da-gothic-select";
+            new Array("edAoePrimary", "edAoeSecondary").forEach((fid) => {
+                const opt = document.createElement("option");
+                opt.value = fid;
+                opt.textContent = fid === "edAoePrimary" ? "aoe_primary" : "aoe_secondary";
+                targetSel.appendChild(opt);
+            });
+
+            inputsEl.appendChild(makeField(tTree("tree_cat_per_shape_lbl"), shapeSel));
+            inputsEl.appendChild(makeField(tTree("tree_cat_per_rad_lbl"), radInp));
+            inputsEl.appendChild(makeField(tTree("tree_cat_per_id_lbl"), idInp));
+            inputsEl.appendChild(makeField(tTree("tree_cat_per_field_lbl"), targetSel));
 
             modal.style.zIndex = "20000";
             modal.style.display = "flex";
@@ -267,10 +313,10 @@ function bindPersistentEditorTools(data) {
             closeBtn.onclick = closeModal;
 
             okBtn.onclick = async () => {
-                const shapeType = parseInt(document.getElementById("newPersShapeSelect").value, 10) || 1;
-                const radius = parseFloat(document.getElementById("newPersRadiusInput").value) || 0;
-                const persistentId = parseInt(document.getElementById("newPersIdInput").value, 10) || 0;
-                const targetId = document.getElementById("newPersTargetSelect").value;
+                const shapeType = parseInt(shapeSel.value, 10) || 1;
+                const radius = parseFloat(radInp.value) || 0;
+                const persistentId = parseInt(idInp.value, 10) || 0;
+                const targetId = targetSel.value;
 
                 const resp = await fetch("/api/modules/" + encodeURIComponent(ACTIVE_MODULE_UID) + "/persistent", {
                     method: "POST",
@@ -291,6 +337,7 @@ function bindPersistentEditorTools(data) {
             };
         });
     }
+
     const browsePersistentBtn = document.getElementById("browsePersistentBtn");
     if (browsePersistentBtn) {
         browsePersistentBtn.addEventListener("click", () => {
@@ -304,31 +351,62 @@ function bindPersistentEditorTools(data) {
             const closeBtn = document.getElementById("daModalCloseBtn");
 
             if (modalBox) modalBox.classList.add("da-gothic-modal-box--wide");
-            titleEl.textContent = "Справочник областей действия (persistent.gda)";
-            msgEl.textContent = "Нажмите на область, чтобы подставить её ID в выбранное поле:";
+            titleEl.textContent = tTree("tree_cat_per_br_title");
+            msgEl.textContent = tTree("tree_cat_per_br_msg");
             okBtn.style.display = "none";
-            cancelBtn.textContent = "Закрыть";
+            cancelBtn.textContent = tTree("tree_cat_close");
 
+            inputsEl.innerHTML = "";
             inputsEl.style.display = "flex";
-            inputsEl.innerHTML =
-                '<div class="da-passive-toolbar">' +
-                '<input type="text" id="persSearchInput" class="da-gothic-input" placeholder="Поиск по ID, форме или радиусу...">' +
-                '<select id="persTargetFieldSelect" class="da-gothic-select">' +
-                '<option value="edAoePrimary">В aoe_primary</option>' +
-                '<option value="edAoeSecondary">В aoe_secondary</option>' +
-                '</select>' +
-                '</div>' +
-                '<label class="da-export-check-row da-passive-filter-row">' +
-                '<input type="checkbox" id="persOnlyCustomCheck">' +
-                '<span>Показать только мои области (модуля)</span>' +
-                '</label>' +
-                '<div id="persCatalogList" class="da-passive-catalog-list"></div>';
+
+            const toolbar = document.createElement("div");
+            toolbar.className = "da-passive-toolbar";
+
+            const searchInp = document.createElement("input");
+            searchInp.type = "text";
+            searchInp.id = "persSearchInput";
+            searchInp.className = "da-gothic-input";
+            searchInp.placeholder = tTree("tree_cat_per_search_ph");
+
+            const fieldSel = document.createElement("select");
+            fieldSel.id = "persTargetFieldSelect";
+            fieldSel.className = "da-gothic-select";
+            new Array(
+                new Array("edAoePrimary", tTree("tree_cat_per_to_pri")),
+                new Array("edAoeSecondary", tTree("tree_cat_per_to_sec"))
+            ).forEach(([val, txt]) => {
+                const opt = document.createElement("option");
+                opt.value = val;
+                opt.textContent = txt;
+                fieldSel.appendChild(opt);
+            });
+
+            toolbar.appendChild(searchInp);
+            toolbar.appendChild(fieldSel);
+
+            const filterLbl = document.createElement("label");
+            filterLbl.className = "da-export-check-row da-passive-filter-row";
+            const onlyChk = document.createElement("input");
+            onlyChk.type = "checkbox";
+            onlyChk.id = "persOnlyCustomCheck";
+            const filterTxt = document.createElement("span");
+            filterTxt.textContent = tTree("tree_cat_per_only_mine");
+            filterLbl.appendChild(onlyChk);
+            filterLbl.appendChild(filterTxt);
+
+            const listEl = document.createElement("div");
+            listEl.id = "persCatalogList";
+            listEl.className = "da-passive-catalog-list";
+
+            inputsEl.appendChild(toolbar);
+            inputsEl.appendChild(filterLbl);
+            inputsEl.appendChild(listEl);
 
             const closeCatalog = () => {
                 modal.style.display = "none";
                 if (modalBox) modalBox.classList.remove("da-gothic-modal-box--wide");
                 okBtn.style.display = "";
-                cancelBtn.textContent = "Отмена";
+                cancelBtn.textContent = tTree("tree_modal_cancel");
                 cancelBtn.onclick = null;
                 closeBtn.onclick = null;
             };
@@ -336,9 +414,8 @@ function bindPersistentEditorTools(data) {
             closeBtn.onclick = closeCatalog;
 
             const renderCatalog = () => {
-                const q = (document.getElementById("persSearchInput").value || "").trim().toLowerCase();
-                const onlyCustom = document.getElementById("persOnlyCustomCheck").checked;
-                const listEl = document.getElementById("persCatalogList");
+                const q = searchInp.value.trim().toLowerCase();
+                const onlyCustom = onlyChk.checked;
                 const items = Object.values(PERSISTENT_MAP)
                     .filter((p) => {
                         if (onlyCustom && !p.is_custom) return false;
@@ -348,55 +425,71 @@ function bindPersistentEditorTools(data) {
                     .sort((a, b) => Number(b.is_custom) - Number(a.is_custom) || Number(a.id) - Number(b.id))
                     .slice(0, 150);
 
+                listEl.innerHTML = "";
                 if (!items.length) {
-                    listEl.innerHTML = '<div class="text-da-muted small">Ничего не найдено.</div>';
+                    const emptyDiv = document.createElement("div");
+                    emptyDiv.className = "text-da-muted small";
+                    emptyDiv.textContent = tTree("tree_cat_nothing");
+                    listEl.appendChild(emptyDiv);
                     return;
                 }
 
-                listEl.innerHTML = items.map((p) =>
-                    '<div class="da-export-card da-passive-item">' +
-                    '<div class="da-passive-item-body" data-pick-pers="' + p.id + '">' +
-                    '<strong class="text-gold">ID ' + p.id + '</strong> — ' + escAttr(p.summary) +
-                    (p.is_custom ? ' <span class="da-passive-custom-badge">[МОЯ]</span>' : '') +
-                    '</div>' +
-                    (p.is_custom
-                        ? '<button type="button" class="da-nav-btn py-0 px-2 text-danger" data-del-pers="' + p.id + '">✕</button>'
-                        : '') +
-                    '</div>'
-                ).join("");
+                items.forEach((p) => {
+                    const card = document.createElement("div");
+                    card.className = "da-export-card da-passive-item";
 
-                listEl.querySelectorAll("[data-pick-pers]").forEach((row) => {
-                    row.addEventListener("click", () => {
-                        const aid = row.dataset.pickPers;
-                        const targetField = document.getElementById("persTargetFieldSelect").value;
-                        const inpEl = document.getElementById(targetField);
+                    const body = document.createElement("div");
+                    body.className = "da-passive-item-body";
+                    const idStrong = document.createElement("strong");
+                    idStrong.className = "text-gold";
+                    idStrong.textContent = "ID " + p.id;
+                    body.appendChild(idStrong);
+                    body.appendChild(document.createTextNode(" — " + (p.summary || "")));
+
+                    if (p.is_custom) {
+                        const badge = document.createElement("span");
+                        badge.className = "da-passive-custom-badge";
+                        badge.textContent = " " + tTree("tree_cat_mine_badge");
+                        body.appendChild(badge);
+                    }
+
+                    body.addEventListener("click", () => {
+                        const inpEl = document.getElementById(fieldSel.value);
                         if (inpEl) {
-                            inpEl.value = aid;
+                            inpEl.value = String(p.id);
                             inpEl.dispatchEvent(new Event("input", {bubbles: true}));
                             isEditorDirty = true;
                         }
                         closeCatalog();
                     });
-                });
 
-                listEl.querySelectorAll("[data-del-pers]").forEach((delBtn) => {
-                    delBtn.addEventListener("click", async (ev) => {
-                        ev.stopPropagation();
-                        const aid = delBtn.dataset.delPers;
-                        const resp = await fetch(
-                            "/api/modules/" + encodeURIComponent(ACTIVE_MODULE_UID) + "/persistent/" + aid,
-                            {method: "DELETE", headers: {"X-CSRFToken": csrfToken}}
-                        );
-                        if (resp.ok) {
-                            delete PERSISTENT_MAP[aid];
-                            renderCatalog();
-                        }
-                    });
+                    card.appendChild(body);
+
+                    if (p.is_custom) {
+                        const delBtn = document.createElement("button");
+                        delBtn.type = "button";
+                        delBtn.className = "da-nav-btn py-0 px-2 text-danger";
+                        delBtn.textContent = "✕";
+                        delBtn.addEventListener("click", async (ev) => {
+                            ev.stopPropagation();
+                            const resp = await fetch(
+                                "/api/modules/" + encodeURIComponent(ACTIVE_MODULE_UID) + "/persistent/" + p.id,
+                                {method: "DELETE", headers: {"X-CSRFToken": csrfToken}}
+                            );
+                            if (resp.ok) {
+                                delete PERSISTENT_MAP[String(p.id)];
+                                renderCatalog();
+                            }
+                        });
+                        card.appendChild(delBtn);
+                    }
+
+                    listEl.appendChild(card);
                 });
             };
 
-            document.getElementById("persSearchInput").addEventListener("input", renderCatalog);
-            document.getElementById("persOnlyCustomCheck").addEventListener("change", renderCatalog);
+            searchInp.addEventListener("input", renderCatalog);
+            onlyChk.addEventListener("change", renderCatalog);
             renderCatalog();
 
             modal.style.zIndex = "20000";
@@ -404,6 +497,7 @@ function bindPersistentEditorTools(data) {
         });
     }
 }
+
 function bindFillByAnalogyTool(currentData, onAfterApply) {
     const btn = document.getElementById("fillByAnalogyBtn");
     if (!btn) return;
@@ -418,44 +512,70 @@ function bindFillByAnalogyTool(currentData, onAfterApply) {
         const cancelBtn = document.getElementById("daModalCancelBtn");
         const closeBtn = document.getElementById("daModalCloseBtn");
 
-        const shapeSel = document.getElementById("edShape");
-        const targetShape = shapeSel ? shapeSel.value : currentData.shape;
-        const shapeNames = {
-            active: "активных",
-            passive: "пассивных",
-            modal: "модальных",
-            upgrade: "улучшений",
-            root: "корневых"
+        if (modalBox) modalBox.classList.add("da-gothic-modal-box--wide");
+        titleEl.textContent = tTree("tree_cat_ana_title");
+        msgEl.textContent = tTree("tree_cat_ana_msg");
+        okBtn.style.display = "none";
+        cancelBtn.textContent = tTree("tree_cat_close");
+
+        inputsEl.innerHTML = "";
+        inputsEl.style.display = "flex";
+
+        const toolbar = document.createElement("div");
+        toolbar.className = "da-passive-toolbar";
+        const searchInp = document.createElement("input");
+        searchInp.type = "text";
+        searchInp.id = "analogySearchInput";
+        searchInp.className = "da-gothic-input";
+        searchInp.placeholder = tTree("tree_cat_ana_search_ph");
+        toolbar.appendChild(searchInp);
+
+        const optsRow = document.createElement("div");
+        optsRow.className = "da-analogy-opts-row";
+
+        const makeCheck = (id, labelKey, checked) => {
+            const lbl = document.createElement("label");
+            lbl.className = "da-export-check-row da-passive-filter-row";
+            const chk = document.createElement("input");
+            chk.type = "checkbox";
+            chk.id = id;
+            chk.checked = checked;
+            const sp = document.createElement("span");
+            sp.textContent = tTree(labelKey);
+            lbl.appendChild(chk);
+            lbl.appendChild(sp);
+            return new Array(lbl, chk);
         };
 
-        if (modalBox) modalBox.classList.add("da-gothic-modal-box--wide");
-        titleEl.textContent = "Заполнить по аналогии (" + (shapeNames[targetShape] || targetShape) + ")";
-        msgEl.textContent = "Выберите способность того же типа из кампании или модуля, чтобы скопировать её механику и шаблон описания:";
-        okBtn.style.display = "none";
-        cancelBtn.textContent = "Закрыть";
+        const [descLbl, copyDescChk] = makeCheck("analogyCopyDescCheck", "tree_cat_ana_copy_desc", true);
+        const [pasLbl, copyPasChk] = makeCheck("analogyCopyPassivesCheck", "tree_cat_ana_copy_pas", true);
+        const [icoLbl, copyIcoChk] = makeCheck("analogyCopyIconCheck", "tree_cat_ana_copy_icon", false);
 
-        inputsEl.style.display = "flex";
-        inputsEl.innerHTML =
-            '<div class="da-passive-toolbar">' +
-            '<input type="text" id="analogySearchInput" class="da-gothic-input" placeholder="Поиск по названию, Label или ID...">' +
-            '</div>' +
-            '<div style="display:flex;gap:14px;flex-wrap:wrap;">' +
-            '<label class="da-export-check-row da-passive-filter-row"><input type="checkbox" id="analogyCopyDescCheck" checked><span>Копировать шаблон описания</span></label>' +
-            '<label class="da-export-check-row da-passive-filter-row"><input type="checkbox" id="analogyCopyPassivesCheck" checked><span>Копировать пассивки и области</span></label>' +
-            '<label class="da-export-check-row da-passive-filter-row"><input type="checkbox" id="analogyCopyIconCheck"><span>Копировать иконку</span></label>' +
-            '</div>' +
-            '<div id="analogyCatalogList" class="da-passive-catalog-list"></div>';
+        optsRow.appendChild(descLbl);
+        optsRow.appendChild(pasLbl);
+        optsRow.appendChild(icoLbl);
+
+        const listEl = document.createElement("div");
+        listEl.id = "analogyCatalogList";
+        listEl.className = "da-passive-catalog-list";
+
+        inputsEl.appendChild(toolbar);
+        inputsEl.appendChild(optsRow);
+        inputsEl.appendChild(listEl);
 
         const closeModal = () => {
             modal.style.display = "none";
             if (modalBox) modalBox.classList.remove("da-gothic-modal-box--wide");
             okBtn.style.display = "";
-            cancelBtn.textContent = "Отмена";
+            cancelBtn.textContent = tTree("tree_modal_cancel");
             cancelBtn.onclick = null;
             closeBtn.onclick = null;
         };
         cancelBtn.onclick = closeModal;
         closeBtn.onclick = closeModal;
+
+        const shapeSel = document.getElementById("edShape");
+        const targetShape = shapeSel ? shapeSel.value : currentData.shape;
 
         const isSameCategory = (nd) => {
             if (String(nd.id) === String(currentData.id)) return false;
@@ -466,8 +586,7 @@ function bindFillByAnalogyTool(currentData, onAfterApply) {
         };
 
         const renderList = () => {
-            const q = (document.getElementById("analogySearchInput").value || "").trim().toLowerCase();
-            const listEl = document.getElementById("analogyCatalogList");
+            const q = searchInp.value.trim().toLowerCase();
             const items = Object.values(NODES_BY_ID)
                 .filter((nd) => {
                     if (!isSameCategory(nd)) return false;
@@ -478,32 +597,51 @@ function bindFillByAnalogyTool(currentData, onAfterApply) {
                 })
                 .sort((a, b) => Number(a.id) - Number(b.id));
 
+            listEl.innerHTML = "";
             if (!items.length) {
-                listEl.innerHTML = '<div class="text-da-muted small">Подходящих способностей не найдено.</div>';
+                const emptyDiv = document.createElement("div");
+                emptyDiv.className = "text-da-muted small";
+                emptyDiv.textContent = tTree("tree_cat_ana_empty");
+                listEl.appendChild(emptyDiv);
                 return;
             }
 
-            listEl.innerHTML = items.map((nd) => {
-                const subInfo = [
-                    nd.cost ? ("Cost: " + nd.cost) : "",
-                    nd.cooldown ? ("CD: " + nd.cooldown + "с") : "",
-                    nd.float_1 ? ("float_1: " + nd.float_1) : ""
-                ].filter(Boolean).join(" · ");
-                return '<div class="da-export-card da-passive-item">' +
-                    '<div class="da-passive-item-body" data-pick-analogy="' + nd.id + '">' +
-                    '<strong class="text-gold">' + escAttr(nd.name) + '</strong> ' +
-                    '<span class="text-da-muted small">(' + escAttr(nd.label) + ' · ID ' + nd.id + ')</span>' +
-                    (subInfo ? ('<div class="small" style="color:#8ecae6;">' + escAttr(subInfo) + '</div>') : '') +
-                    '</div></div>';
-            }).join("");
+            const secUnit = TREE_I18N.chat_unit_sec || "с";
+            items.forEach((nd) => {
+                const subParts = [];
+                if (nd.cost) subParts.push("Cost: " + nd.cost);
+                if (nd.cooldown) subParts.push("CD: " + nd.cooldown + secUnit);
+                if (nd.float_1) subParts.push("float_1: " + nd.float_1);
+                const subInfo = subParts.join(" · ");
 
-            listEl.querySelectorAll("[data-pick-analogy]").forEach((row) => {
-                row.addEventListener("click", () => {
-                    const tpl = NODES_BY_ID[row.dataset.pickAnalogy];
-                    if (!tpl) return;
-                    const tplRaw = tpl.raw_fields || {};
-                    const tplBase = tpl.base_stats || {};
-                    const pick = (k) => (tplBase[k] !== undefined ? tplBase[k] : (tplRaw[k] !== undefined ? tplRaw[k] : (tpl[k] ?? 0)));
+                const card = document.createElement("div");
+                card.className = "da-export-card da-passive-item";
+
+                const body = document.createElement("div");
+                body.className = "da-passive-item-body";
+
+                const nameStrong = document.createElement("strong");
+                nameStrong.className = "text-gold";
+                nameStrong.textContent = nd.name || "";
+
+                const metaSpan = document.createElement("span");
+                metaSpan.className = "text-da-muted small";
+                metaSpan.textContent = " (" + (nd.label || "") + " · ID " + nd.id + ")";
+
+                body.appendChild(nameStrong);
+                body.appendChild(metaSpan);
+
+                if (subInfo) {
+                    const subDiv = document.createElement("div");
+                    subDiv.className = "small da-tree-info-text";
+                    subDiv.textContent = subInfo;
+                    body.appendChild(subDiv);
+                }
+
+                body.addEventListener("click", () => {
+                    const tplRaw = nd.raw_fields || {};
+                    const tplBase = nd.base_stats || {};
+                    const pick = (k) => (tplBase[k] !== undefined ? tplBase[k] : (tplRaw[k] !== undefined ? tplRaw[k] : (nd[k] ?? 0)));
 
                     const setVal = (elId, v) => {
                         const el = document.getElementById(elId);
@@ -515,32 +653,35 @@ function bindFillByAnalogyTool(currentData, onAfterApply) {
 
                     setVal("edCost", pick("cost"));
                     setVal("edCd", pick("cooldown"));
-                    setVal("edLvl", tpl.prereq_level || 0);
-                    setVal("edInv", tpl.prereq_investment || 0);
+                    setVal("edLvl", nd.prereq_level || 0);
+                    setVal("edInv", nd.prereq_investment || 0);
 
                     for (let i = 1; i <= 12; i++) setVal("edFloat" + i, pick("float_" + i));
                     for (let i = 1; i <= 3; i++) setVal("edInt" + i, pick("int_" + i));
 
-                    if (document.getElementById("analogyCopyPassivesCheck").checked) {
+                    if (copyPasChk.checked) {
                         for (let i = 1; i <= 10; i++) setVal("edPassive" + i, pick("passive_" + i));
                         setVal("edAoePrimary", Number(tplRaw.aoe_primary || 0));
                         setVal("edAoeSecondary", Number(tplRaw.aoe_secondary || 0));
                     }
-                    if (document.getElementById("analogyCopyDescCheck").checked && tpl.description) {
-                        setVal("edDesc", tpl.description);
+                    if (copyDescChk.checked && nd.description) {
+                        setVal("edDesc", nd.description);
                     }
-                    if (document.getElementById("analogyCopyIconCheck").checked && tpl.icon) {
-                        setVal("edIcon", tpl.icon);
+                    if (copyIcoChk.checked && nd.icon) {
+                        setVal("edIcon", nd.icon);
                     }
 
                     isEditorDirty = true;
-                    if (typeof onAfterApply === "function") onAfterApply(tpl);
+                    if (typeof onAfterApply === "function") onAfterApply(nd);
                     closeModal();
                 });
+
+                card.appendChild(body);
+                listEl.appendChild(card);
             });
         };
 
-        document.getElementById("analogySearchInput").addEventListener("input", renderList);
+        searchInp.addEventListener("input", renderList);
         renderList();
 
         modal.style.zIndex = "20000";
