@@ -528,17 +528,10 @@ html, body {
 }
 
 .da-lang-switcher {
-  position: absolute;
-  top: 1.25rem;
-  right: clamp(1.25rem, 4vw, 3rem);
-  z-index: 20;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  background: rgba(12, 9, 8, 0.72);
-  border: 1px solid rgba(212, 175, 99, 0.35);
-  border-radius: 2px;
+  gap: 5px;
+  vertical-align: baseline;
 }
 
 .da-lang-pill {
@@ -547,12 +540,11 @@ html, body {
   padding: 0;
   cursor: pointer;
   font-family: inherit;
-  text-decoration: none;
-  font-size: 0.85rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--da-muted);
-  transition: color 0.15s ease;
+  transition: color 0.15s ease, text-shadow 0.15s ease;
 }
 
 .da-lang-pill:hover,
@@ -563,5 +555,6 @@ html, body {
 
 .da-lang-sep {
   color: rgba(212, 175, 99, 0.35);
-  font-size: 0.85rem;
+  font-size: 0.78rem;
 }
+
