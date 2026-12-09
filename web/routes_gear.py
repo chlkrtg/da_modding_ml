@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 from flask import Blueprint, Response, jsonify, render_template, request
+from flask import session as flask_session
 from flask_login import current_user, login_required
 
+from domain.i18n import get_translator
 from web.deps import get_gear_service
 
 gear_bp = Blueprint("gear_bp", __name__)
+
+
+def _current_lang() -> str:
+    lang = str(flask_session.get("lang") or request.cookies.get("da2_lang") or "ru").lower()
+    return lang if lang in ("ru", "en") else "ru"
 
 
 @gear_bp.route("/gear", methods=["GET"], endpoint="gear_page")
@@ -15,8 +22,9 @@ gear_bp = Blueprint("gear_bp", __name__)
 def gear_page() -> str:
     """Страница Снаряжения и Калькулятора боевых характеристик персонажа."""
     selected_char_id = request.args.get("char", type=int)
+    lang = str(flask_session.get("lang") or request.cookies.get("da2_lang") or "ru").lower()
     with get_gear_service() as gear_svc:
-        ctx = gear_svc.get_page_context(current_user.id, selected_char_id)
+        ctx = gear_svc.get_page_context(current_user.id, selected_char_id, lang=lang)
     return render_template("gear.html", **ctx)
 
 
@@ -42,13 +50,15 @@ def api_mutate_gear_item(item_id: int) -> Response | tuple[Response, int]:
         if request.method == "DELETE":
             deleted = gear_svc.delete_item(current_user.id, item_id)
             if not deleted:
-                return jsonify({"error": "Предмет не найден"}), 404
+                return jsonify(
+                    {"error": get_translator(_current_lang())["gear_err_not_found"]}
+                ), 404
             return jsonify({"deleted": True, "id": item_id})
 
         payload = request.get_json(silent=True) or {}
         result = gear_svc.update_item(current_user.id, item_id, payload)
         if result is None:
-            return jsonify({"error": "Предмет не найден"}), 404
+            return jsonify({"error": get_translator(_current_lang())["gear_err_not_found"]}), 404
     return jsonify({"item": result})
 
 
@@ -58,7 +68,7 @@ def api_import_uti_item() -> Response | tuple[Response, int]:
     """Импортирует один или несколько предметов из файлов Dragon Age II (.uti / .xml) в БД."""
     uploaded_files = [f for f in request.files.getlist("uti_file") if f and f.filename]
     if not uploaded_files:
-        return jsonify({"error": "Выберите хотя бы один файл предмета (.uti)"}), 400
+        return jsonify({"error": get_translator(_current_lang())["gear_err_no_uti"]}), 400
 
     files_data = [(str(f.filename), f.read()) for f in uploaded_files]
     with get_gear_service() as gear_svc:

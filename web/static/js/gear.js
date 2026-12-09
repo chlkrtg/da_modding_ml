@@ -4,6 +4,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!stageEl) return;
 
     const CSRF_TOKEN = stageEl.dataset.csrf || "";
+    const tr = JSON.parse(stageEl.dataset.i18n || "{}");
     let characters = JSON.parse(stageEl.dataset.characters || "[]");
     const items = JSON.parse(stageEl.dataset.items || "[]");
 
@@ -15,20 +16,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let activeCharId = (preselectedChar && characters.some((c) => c.id === preselectedChar))
         ? preselectedChar
-        : (characters.length ? characters[0].id : null);
+        : (characters.length ? characters.at(0).id : null);
     let activeCategory = "all";
 
     const SLOT_LABELS = {
-        main_hand: "Правая рука",
-        off_hand: "Левая рука",
-        helm: "Шлем",
-        armor: "Доспех",
-        gloves: "Перчатки",
-        boots: "Сапоги",
-        belt: "Пояс",
-        amulet: "Амулет",
-        ring_1: "Кольцо 1",
-        ring_2: "Кольцо 2"
+        main_hand: tr.gear_slot_main_hand || "Правая рука",
+        off_hand: tr.gear_slot_off_hand || "Левая рука",
+        helm: tr.gear_slot_helm || "Шлем",
+        armor: tr.gear_slot_armor || "Доспех",
+        gloves: tr.gear_slot_gloves || "Перчатки",
+        boots: tr.gear_slot_boots || "Сапоги",
+        belt: tr.gear_slot_belt || "Пояс",
+        amulet: tr.gear_slot_amulet || "Амулет",
+        ring_1: tr.gear_slot_ring_1 || "Кольцо 1",
+        ring_2: tr.gear_slot_ring_2 || "Кольцо 2"
     };
 
     const SLOT_EMPTY_TEXTURES = {
@@ -64,9 +65,9 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     const CLASS_LABELS = {
-        warrior: "Воин",
-        mage: "Маг",
-        rogue: "Разбойник"
+        warrior: tr.prof_class_warrior || "Воин",
+        mage: tr.prof_class_mage || "Маг",
+        rogue: tr.prof_class_rogue || "Разбойник"
     };
 
     const CALC_STAT_GROUPS = {
@@ -91,7 +92,6 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     let activeCalcTab = "primary";
 
-    // Видеофон в едином стиле с Профилем
     const bgSelect = document.getElementById("gearBgSceneSelect");
     const bgVideo = document.getElementById("gearBgVideo");
     const videoBase = stageEl.dataset.videoBase || "/static/video/";
@@ -111,14 +111,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const targetSrc = videoBase + sceneVal;
         if (bgVideo.currentSrc && bgVideo.currentSrc.endsWith(sceneVal)) {
             bgVideo.style.opacity = "0.62";
-            bgVideo.play().catch(() => {
-            });
+            bgVideo.play().catch(() => {});
             return;
         }
         const startLoad = () => {
             bgVideo.onloadeddata = () => {
-                bgVideo.play().catch(() => {
-                });
+                bgVideo.play().catch(() => {});
                 bgVideo.style.opacity = "0.62";
             };
             bgVideo.src = targetSrc;
@@ -190,15 +188,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const WEAPON_CURVES = SCALING_TABLES.weapon_curves || {};
     const OTHER_CURVES = SCALING_TABLES.stat_curves || {};
 
-
     function applySocketedRunes(raw, stats, displayLines) {
         if (!Array.isArray(raw.socketed_runes) || !raw.socketed_runes.length) return;
         raw.socketed_runes.forEach((rune) => {
-            const runeLines = Array.isArray(rune.lines) ? rune.lines : [];
-            const runeLabel = runeLines.length ? runeLines.join(", ") : (rune.name || "Руна");
-            const emptyIdx = displayLines.findIndex((l) => l.toLowerCase().includes("пустая ячейка для рун"));
+            const runeLines = Array.isArray(rune.lines) ? rune.lines : new Array();
+            const runeLabel = runeLines.length ? runeLines.join(", ") : (rune.name || tr.gear_tt_rune_default || "Руна");
+            const emptyIdx = displayLines.findIndex((l) => /пустая ячейка для рун|empty rune slot/i.test(l));
             if (emptyIdx !== -1) {
-                displayLines[emptyIdx] = `◈ ${runeLabel}`;
+                displayLines.splice(emptyIdx, 1, `◈ ${runeLabel}`);
             } else {
                 displayLines.unshift(`◈ ${runeLabel}`);
             }
@@ -209,7 +206,6 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
     }
-
     function evaluateItemForHero(item, heroLevel) {
         const raw = item.raw_fields || {};
         const baseItemLevel = Math.max(1, Number(raw.item_level || 1));
@@ -218,7 +214,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!isScalable || effLevel === baseItemLevel) {
             const baseStats = Object.assign({}, item.stats || {});
-            const baseLines = Array.isArray(raw.display_lines) ? raw.display_lines.slice() : [];
+            const baseLines = Array.isArray(raw.display_lines) ? raw.display_lines.slice() : new Array();
             const dummyStats = {};
             applySocketedRunes(raw, dummyStats, baseLines);
             return {
@@ -235,30 +231,39 @@ document.addEventListener("DOMContentLoaded", () => {
         const [pArm, pRes, pAtk, pDef] = propRow;
 
         const stats = {};
-        const displayLines = [];
+        const displayLines = new Array();
 
         const wCurve = WEAPON_CURVES[String(baseItemId)];
         if (item.slot === "main_hand" && wCurve) {
             const [bDmg, lDmg, bDps, lDps] = wCurve;
             const dmgVal = Math.max(1, Math.round(bDmg + lDmg * effLevel));
             const dpsVal = Math.max(1, Math.round(bDps + lDps * effLevel));
-            const elemLabel = baseItemId === 1200 ? "дух" : "физический";
-            displayLines.push(`${dmgVal} урона (${elemLabel}) (${dpsVal} в сек.)`);
+            const elemLabel = baseItemId === 1200 ? (tr.gear_elem_spirit || "дух") : (tr.gear_elem_phys || "физический");
+            const dmgFmt = tr.gear_tt_dmg_fmt || "{dmg} урона ({elem}) ({dps} в сек.)";
+            displayLines.push(
+                dmgFmt
+                    .replace("{dmg}", String(dmgVal))
+                    .replace("{elem}", elemLabel)
+                    .replace("{dps}", String(dpsVal))
+            );
         }
 
-        if (["armor", "helm", "gloves", "boots", "off_hand"].includes(item.slot) && [2000, 2100, 2200, 2300, 2400].includes(baseItemId)) {
+        const armorSlots = new Set(["armor", "helm", "gloves", "boots", "off_hand"]);
+        const armorBaseIds = new Set([2000, 2100, 2200, 2300, 2400]);
+        if (armorSlots.has(item.slot) && armorBaseIds.has(baseItemId)) {
             const iconLow = String(item.icon || "").toLowerCase();
             let propScale = 0.425;
             if (item.slot === "off_hand" || baseItemId === 2400 || iconLow.includes("heavy")) propScale = 0.5;
             else if (iconLow.includes("medium")) propScale = 0.4625;
             const armorVal = Math.max(1, Math.round(pArm * propScale * powerscale));
             stats.Armor_Scaled = armorVal;
-            displayLines.push(`${armorVal} ед. брони`);
+            const armFmt = tr.gear_tt_armor_fmt || "{arm} ед. брони";
+            displayLines.push(armFmt.replace("{arm}", String(armorVal)));
         }
 
         const reqScale = raw.is_unique ? 1.1 : 1.05;
         const isWeaponSlot = item.slot === "main_hand";
-        const props = Array.isArray(raw.scalable_props) ? raw.scalable_props : [];
+        const props = Array.isArray(raw.scalable_props) ? raw.scalable_props : new Array();
         props.forEach((p) => {
             const tpl = String(p.tlk_template || "");
             if (p.is_req) {
@@ -306,10 +311,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const val = Math.round(rawVal * 100) / 100;
             if (sk === "ALL_ATTRIBUTES") {
-                ["Strength", "Dexterity", "Magic", "Cunning", "Willpower", "Constitution"].forEach((attr) => {
+                new Array("Strength", "Dexterity", "Magic", "Cunning", "Willpower", "Constitution").forEach((attr) => {
                     stats[attr] = Math.round(((stats[attr] || 0) + val) * 100) / 100;
                 });
-                displayLines.push(`${val >= 0 ? "+" : ""}${val} ко всем характеристикам`);
+                displayLines.push(`${val >= 0 ? "+" : ""}${val} ${tr.gear_tt_all_attrs || "ко всем характеристикам"}`);
             } else if (sk) {
                 stats[sk] = Math.round(((stats[sk] || 0) + val) * 100) / 100;
                 displayLines.push(formatStatBonusLine(sk, val));
@@ -318,17 +323,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
         applySocketedRunes(raw, stats, displayLines);
         return {effectiveLevel: effLevel, isScalable, stats, displayLines};
-
     }
-
     function renderHeroSelector() {
         const sel = document.getElementById("gearHeroSelect");
         if (!characters.length) {
-            sel.innerHTML = '<option value="">Нет героев (создайте в Профиле)</option>';
+            sel.innerHTML = `<option value="">${tr.gear_no_heroes_opt || ""}</option>`;
             return;
         }
+        const lvlWord = tr.prof_lvl_short || "Ур.";
         sel.innerHTML = characters.map((ch) =>
-            `<option value="${ch.id}" ${ch.id === activeCharId ? "selected" : ""}>${ch.name} (Ур. ${ch.level})</option>`
+            `<option value="${ch.id}" ${ch.id === activeCharId ? "selected" : ""}>${ch.name} (${lvlWord} ${ch.level})</option>`
         ).join("");
     }
 
@@ -358,14 +362,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const reqLvl = Number(item.level_req ?? raw.level_req ?? 1);
         const lines = evalItem.displayLines;
 
-        const topNoteLines = [];
-        const baseLines = [];
-        const runeLines = [];
-        const bonusLines = [];
-        const reqHtml = [];
+        const topNoteLines = new Array();
+        const baseLines = new Array();
+        const runeLines = new Array();
+        const bonusLines = new Array();
+        const reqHtml = new Array();
 
         if (item.class_restriction && item.class_restriction !== "all") {
-            reqHtml.push(`Требование: ${CLASS_LABELS[item.class_restriction] || item.class_restriction}`);
+            reqHtml.push(`${tr.gear_tt_req || "Требование:"} ${CLASS_LABELS[item.class_restriction] || item.class_restriction}`);
         }
 
         if (lines.length) {
@@ -376,20 +380,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 if (str.startsWith("◈")) {
                     runeLines.push(str);
-                } else if (str.toLowerCase().includes("улучшается с повышением уровня")) {
+                } else if (/улучшается с повышением уровня|improves with level|scales with level/i.test(str)) {
                     if (!topNoteLines.includes(str)) topNoteLines.push(str);
-                } else if (/^требование:\s*уровень\s+\d+/i.test(str)) {
-                    reqHtml.push(`Требование: уровень ${evalItem.effectiveLevel}`);
-                } else if (str.includes("Ограничение:") || str.includes("Требование:")) {
+                } else if (/^(?:требование:\s*уровень|requires:\s*level)\s+\d+/i.test(str)) {
+                    reqHtml.push(`${tr.gear_tt_req_lvl_line || "Требование: уровень"} ${evalItem.effectiveLevel}`);
+                } else if (/ограничение:|требование:|requires|restriction/i.test(str)) {
                     reqHtml.push(str);
                 } else if (
-                    /^\d+\s+ед\.\s+брони/i.test(str) ||
-                    /^\d+\s+урона\s*\(/i.test(str) ||
-                    str.toLowerCase().includes("пустая ячейка для рун")
+                    /^\d+\s+(?:ед\.\s+брони|armor)/i.test(str) ||
+                    /^\d+\s+(?:урона|.*\s+damage)\s*\(/i.test(str) ||
+                    /пустая ячейка для рун|empty rune slot/i.test(str)
                 ) {
                     baseLines.push(str);
-                } else if (!/^[+-]?0(?:[.,]0+)?(?:\s|%|$)/.test(str)) {
-                    bonusLines.push(str);
                 } else {
                     bonusLines.push(str);
                 }
@@ -405,32 +407,43 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const itemLevelText = evalItem.isScalable
-            ? `Уровень предмета: ${evalItem.effectiveLevel} (масштабируется)`
-            : `Уровень предмета: ${evalItem.effectiveLevel}`;
+            ? `${tr.gear_tt_item_lvl || "Уровень предмета:"} ${evalItem.effectiveLevel} ${tr.gear_tt_scaled || "(масштабируется)"}`
+            : `${tr.gear_tt_item_lvl || "Уровень предмета:"} ${evalItem.effectiveLevel}`;
 
         const effectiveReqLvl = evalItem.isScalable && reqLvl > 1
             ? evalItem.effectiveLevel
             : reqLvl;
 
         if (effectiveReqLvl > 1) {
-            reqHtml.push(`Требуемый уровень: ${effectiveReqLvl}`);
+            reqHtml.push(`${tr.gear_tt_req_lvl || "Требуемый уровень:"} ${effectiveReqLvl}`);
         }
 
-        tt.innerHTML = `
-            <div class="da-gear-tooltip-title">${item.name}</div>
-            <div class="da-gear-tooltip-sub">${typeLabel}</div>
-            <div class="da-gear-tooltip-sub">${itemLevelText}</div>
-            ${matLabel ? `<div class="da-gear-tooltip-mat" style="color:${matColor};">${matLabel}</div>` : ""}
-            <div class="da-gear-tooltip-stats">
-                ${topNoteLines.map((l) => `<div class="da-tt-bonus mb-1">${l}</div>`).join("")}
-                ${baseLines.map((l) => `<div class="text-light fw-semibold mb-1">${l}</div>`).join("")}
-                ${runeLines.map((l) => `<div class="text-gold fw-semibold mb-1">${l}</div>`).join("")}
-                ${bonusLines.map((l) => `<div class="da-tt-bonus">${l}</div>`).join("")}
-                ${(!topNoteLines.length && !baseLines.length && !runeLines.length && !bonusLines.length) ? '<div class="text-da-muted">Особых свойств нет</div>' : ""}
-                ${reqHtml.length ? `<div class="da-tt-req">${reqHtml.join("<br>")}</div>` : ""}
-                ${item.description ? `<div class="mt-2 small text-da-muted fst-italic">${item.description}</div>` : ""}
-            </div>
-        `;
+        const htmlParts = new Array();
+        htmlParts.push(`<div class="da-gear-tooltip-title">${item.name}</div>`);
+        htmlParts.push(`<div class="da-gear-tooltip-sub">${typeLabel}</div>`);
+        htmlParts.push(`<div class="da-gear-tooltip-sub">${itemLevelText}</div>`);
+        if (matLabel) {
+            htmlParts.push(`<div class="da-gear-tooltip-mat" id="ttMatLabel">${matLabel}</div>`);
+        }
+        htmlParts.push('<div class="da-gear-tooltip-stats">');
+        topNoteLines.forEach((l) => htmlParts.push(`<div class="da-tt-bonus mb-1">${l}</div>`));
+        baseLines.forEach((l) => htmlParts.push(`<div class="text-light fw-semibold mb-1">${l}</div>`));
+        runeLines.forEach((l) => htmlParts.push(`<div class="text-gold fw-semibold mb-1">${l}</div>`));
+        bonusLines.forEach((l) => htmlParts.push(`<div class="da-tt-bonus">${l}</div>`));
+        if (!topNoteLines.length && !baseLines.length && !runeLines.length && !bonusLines.length) {
+            htmlParts.push(`<div class="text-da-muted">${tr.gear_tt_no_props || ""}</div>`);
+        }
+        if (reqHtml.length) {
+            htmlParts.push(`<div class="da-tt-req">${reqHtml.join("<br>")}</div>`);
+        }
+        if (item.description) {
+            htmlParts.push(`<div class="mt-2 small text-da-muted fst-italic">${item.description}</div>`);
+        }
+        htmlParts.push("</div>");
+
+        tt.innerHTML = htmlParts.join("");
+        const matEl = document.getElementById("ttMatLabel");
+        if (matEl) matEl.style.color = matColor;
         tt.style.display = "block";
         moveItemTooltip(evt);
     }
@@ -451,10 +464,10 @@ document.addEventListener("DOMContentLoaded", () => {
     function renderDollAndStats() {
         const ch = getActiveChar();
         const titleEl = document.getElementById("dollHeroTitle");
-        if (titleEl) titleEl.textContent = ch ? ch.name : "Персонаж не выбран";
+        if (titleEl) titleEl.textContent = ch ? ch.name : (tr.gear_doll_unselected || "");
         const subEl = document.getElementById("dollHeroSub");
-        if (subEl) subEl.textContent = ch ? ("Уровень " + ch.level) : "";
-        document.getElementById("dollCenterName").textContent = ch ? ch.name : "Нет героя";
+        if (subEl) subEl.textContent = ch ? (`${tr.prof_lbl_level || "Уровень"} ${ch.level}`) : "";
+        document.getElementById("dollCenterName").textContent = ch ? ch.name : (tr.gear_doll_no_hero || "");
 
         const crestEl = document.getElementById("dollClassCrest");
         if (crestEl) {
@@ -531,9 +544,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     document.querySelectorAll(".da-equip-slot").forEach((el) => el.classList.remove("selected-slot"));
                     if (activeSlotFilter) {
                         slotEl.classList.add("selected-slot");
-                        document.getElementById("invCategoryTitle").textContent = "Слот: " + SLOT_LABELS[sKey];
+                        document.getElementById("invCategoryTitle").textContent = `${tr.gear_inv_slot_prefix || "Слот:"} ${SLOT_LABELS[sKey]}`;
                     } else {
-                        document.getElementById("invCategoryTitle").textContent = "Все предметы";
+                        document.getElementById("invCategoryTitle").textContent = tr.gear_inv_all_title || "Все предметы";
                     }
                     renderInventoryList();
                 };
@@ -663,8 +676,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const infoBox = document.createElement("div");
             const titleEl = document.createElement("div");
-            titleEl.className = isEq ? "text-gold" : "text-light";
-            titleEl.style.fontWeight = "600";
+            titleEl.className = (isEq ? "text-gold" : "text-light") + " da-inv-item-title";
             titleEl.textContent = it.name;
 
             const subEl = document.createElement("div");
@@ -695,20 +707,18 @@ document.addEventListener("DOMContentLoaded", () => {
                 const curMainItem = curMainId ? items.find((x) => x.id === curMainId) : null;
                 const curOffId = Number(hero.equipped_items.off_hand || 0);
 
-                // Если надеваем в main_hand двуручное оружие, а во второй руке уже есть предмет — запрещаем
                 if (targetSlot === "main_hand" && isTwoHandedItem(it) && curOffId) {
-                    row.style.borderColor = "#d9483b";
+                    row.classList.add("is-conflict");
                     setTimeout(() => {
-                        row.style.borderColor = "";
+                        row.classList.remove("is-conflict");
                     }, 550);
                     return;
                 }
 
-                // Если надеваем в off_hand предмет, а в main_hand уже надето двуручное оружие — запрещаем
                 if (targetSlot === "off_hand" && isTwoHandedItem(curMainItem)) {
-                    row.style.borderColor = "#d9483b";
+                    row.classList.add("is-conflict");
                     setTimeout(() => {
-                        row.style.borderColor = "";
+                        row.classList.remove("is-conflict");
                     }, 550);
                     return;
                 }
@@ -778,7 +788,7 @@ document.addEventListener("DOMContentLoaded", () => {
         document.querySelectorAll("#gearCategoryTabs .da-cat-tab").forEach((t) => {
             t.classList.toggle("active", t.dataset.cat === "all");
         });
-        document.getElementById("invCategoryTitle").textContent = "Все предметы";
+        document.getElementById("invCategoryTitle").textContent = tr.gear_inv_all_title || "Все предметы";
         renderInventoryList();
     });
 
@@ -797,9 +807,9 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         if (resp.ok) {
             const btn = document.getElementById("saveEquipBtn");
-            btn.textContent = "Экипировка сохранена";
+            btn.textContent = tr.gear_btn_saved || "";
             setTimeout(() => {
-                btn.textContent = "Сохранить экипировку";
+                btn.textContent = tr.gear_btn_save || "";
             }, 1400);
         }
     });
@@ -816,7 +826,6 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    // Корректное поведение тултипа на сенсорных экранах без залипания
     function forceHideGearTooltip() {
         const tt = document.getElementById("gearTooltip");
         if (tt) tt.style.display = "none";
@@ -831,7 +840,6 @@ document.addEventListener("DOMContentLoaded", () => {
     document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") forceHideGearTooltip();
     });
-
 
     renderHeroSelector();
     renderDollAndStats();

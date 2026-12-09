@@ -1039,3 +1039,36 @@ html, body {
         font-size: 0.86rem;
     }
 }
+
+.da-gear-crest {
+    height: 50px;
+    filter: brightness(0) invert(0.88) sepia(0.32);
+}
+
+.da-gear-heading {
+    font-size: 1.45rem;
+    color: #f7d98c;
+    letter-spacing: 0.14em;
+}
+
+.da-gear-hero-select {
+    height: 40px;
+}
+
+.da-doll-center-name {
+    font-size: 1.18rem;
+    letter-spacing: 0.05em;
+}
+
+.da-inv-cat-title {
+    font-size: 1.02rem;
+    letter-spacing: 0.06em;
+}
+
+.da-inv-item-title {
+    font-weight: 600;
+}
+
+.da-inv-row.is-conflict {
+    border-color: #d9483b !important;
+}

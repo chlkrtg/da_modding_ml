@@ -11,12 +11,13 @@ import pandas as pd
 
 from domain.equipment import (
     PRIMARY_ATTRIBUTES,
-    STAT_KEY_TO_RU,
     compute_armor_rating,
     compute_property_magnitude,
     compute_requirement_value,
     compute_weapon_damage_dps,
+    get_stat_key_map,
 )
+from domain.i18n import get_translator
 from infrastructure.bioware import (
     DA2_SAVE_STAT_INDEX_MAP,
     load_tlk_strings,
@@ -234,10 +235,11 @@ def load_item_tables() -> (
     return base_map, mat_map, prop_map
 
 
-def resolve_uti_presentation(parsed: dict[str, Any]) -> dict[str, Any]:
+def resolve_uti_presentation(parsed: dict[str, Any], lang: str = "ru") -> dict[str, Any]:
     """Расшифровывает BaseItem, Material и PropertiesList .uti по таблицам .gda и TLK."""
+    norm_lang = "en" if str(lang).strip().lower() == "en" else "ru"
     base_map, mat_map, prop_map = load_item_tables()
-    tlk = load_tlk_strings()
+    tlk = load_tlk_strings(norm_lang)
 
     scalable_props: list[dict[str, Any]] = []
     base_item_id = int(parsed.get("base_item") or 0)
@@ -321,29 +323,81 @@ def resolve_uti_presentation(parsed: dict[str, Any]) -> dict[str, Any]:
 
     base_speed = float(base_info.get("speed") or 1.0)
 
+    tr = get_translator(norm_lang)
+
+    damage_type_pids = {
+        10000: "physical",
+        10001: "fire",
+        10002: "cold",
+        10004: "electricity",
+        10005: "nature",
+        10006: "spirit",
+    }
+    staff_element_key = ""
+    if base_item_id == 1200:
+        for d_pid, d_elem in damage_type_pids.items():
+            if d_pid in prop_ids_all:
+                staff_element_key = d_elem
+                break
+
     if slot == "main_hand":
-        dmg_info = compute_weapon_damage_dps(base_item_id, effective_level)
+        dmg_info = compute_weapon_damage_dps(base_item_id, effective_level, lang=norm_lang)
         if dmg_info is not None:
             dmg_val, dps_val, elem_label = dmg_info
-            display_lines.append(f"{dmg_val} урона ({elem_label}) ({dps_val} в сек.)")
+            if base_item_id == 1200 and staff_element_key:
+                elem_names = (
+                    {
+                        "physical": "Physical",
+                        "fire": "Fire",
+                        "cold": "Cold",
+                        "electricity": "Electricity",
+                        "nature": "Nature",
+                        "spirit": "Spirit",
+                    }
+                    if norm_lang == "en"
+                    else {
+                        "physical": "физический",
+                        "fire": "огонь",
+                        "cold": "холод",
+                        "electricity": "электричество",
+                        "nature": "силы природы",
+                        "spirit": "дух",
+                    }
+                )
+                elem_label = elem_names.get(staff_element_key, elem_label)
+            display_lines.append(
+                tr["gear_tt_dmg_fmt"].format(dmg=dmg_val, elem=elem_label, dps=dps_val)
+            )
 
     armor_val = compute_armor_rating(slot, base_item_id, effective_level, powerscale, icon)
     if armor_val is not None:
         stat_bonuses["Armor_Scaled"] = round(stat_bonuses.get("Armor_Scaled", 0.0) + armor_val, 2)
-        display_lines.append(f"{armor_val} ед. брони")
+        display_lines.append(tr["gear_tt_armor_fmt"].format(arm=armor_val))
 
     def _make_req_line(tpl: str, pwr: float) -> str:
         req_val = compute_requirement_value(
             slot, effective_level, tpl, is_unique, powerscale, material_id
         )
-        return _format_property_line(float(req_val), tpl, power=pwr)
+        return _format_property_line(float(req_val), tpl, power=pwr, lang=norm_lang)
 
     for prop in parsed.get("properties") or []:
         pid = int(prop.get("property_id") or 0)
         power = float(prop.get("power") or 1.0)
+        if pid in damage_type_pids:
+            continue
+
         pmeta = prop_map.get(pid)
         if not pmeta:
             display_lines.append(f"PropertyID: {pid} (×{power:g})")
+            continue
+
+        if "(damage type)" in str(pmeta["label"]).lower():
+            if not staff_element_key:
+                lbl_low = str(pmeta["label"]).lower()
+                for e_code in ("physical", "fire", "cold", "electricity", "nature", "spirit"):
+                    if e_code in lbl_low:
+                        staff_element_key = e_code
+                        break
             continue
 
         sref = int(pmeta["namestrref"])
@@ -405,41 +459,36 @@ def resolve_uti_presentation(parsed: dict[str, Any]) -> dict[str, Any]:
                     stat_bonuses[attr] = round(stat_bonuses.get(attr, 0.0) + val, 2)
                 display_lines.append(
                     _format_property_line(
-                        val, tlk_template, "ALL_ATTRIBUTES", str(pmeta["label"]), power=power
+                        val,
+                        tlk_template,
+                        "ALL_ATTRIBUTES",
+                        str(pmeta["label"]),
+                        power=power,
+                        lang=norm_lang,
                     )
                 )
             elif int0 in DA2_SAVE_STAT_INDEX_MAP:
                 skey = DA2_SAVE_STAT_INDEX_MAP[int0]
                 stat_bonuses[skey] = round(stat_bonuses.get(skey, 0.0) + val, 2)
                 display_lines.append(
-                    _format_property_line(val, tlk_template, skey, str(pmeta["label"]), power=power)
+                    _format_property_line(
+                        val, tlk_template, skey, str(pmeta["label"]), power=power, lang=norm_lang
+                    )
                 )
             else:
                 display_lines.append(
-                    _format_property_line(val, tlk_template, power=power)
+                    _format_property_line(val, tlk_template, power=power, lang=norm_lang)
                     if tlk_template
                     else str(pmeta["label"])
                 )
         else:
             display_lines.append(
-                _format_property_line(val, tlk_template, "", str(pmeta["label"]), power=power)
+                _format_property_line(
+                    val, tlk_template, "", str(pmeta["label"]), power=power, lang=norm_lang
+                )
                 if tlk_template
                 else str(pmeta["label"])
             )
-
-    if base_item_id == 1200 and display_lines:
-        elem_words = ("огонь", "холод", "электричество", "силы природы", "дух")
-        detected_elem = ""
-        cleaned_lines: list[str] = []
-        for ln in display_lines:
-            low = ln.strip().lower()
-            if low in elem_words:
-                detected_elem = low
-                continue
-            cleaned_lines.append(ln)
-        if detected_elem and cleaned_lines and "(дух)" in cleaned_lines[0]:
-            cleaned_lines[0] = cleaned_lines[0].replace("(дух)", f"({detected_elem})")
-        display_lines = cleaned_lines
 
     return {
         "slot": slot,
@@ -679,9 +728,10 @@ def _format_property_line(
     stat_key: str = "",
     fallback_label: str = "",
     power: float = 1.0,
+    lang: str = "ru",
 ) -> str:
-    """Форматирует строку свойства предмета из TLK-шаблона (namestrref)
-    или русского словаря статов."""
+    """Форматирует строку свойства предмета из TLK-шаблона (namestrref) или словаря статов."""
+    norm_lang = "en" if str(lang).strip().lower() == "en" else "ru"
     val_str = f"{abs(val):g}"
     pow_str = f"{abs(power):g}"
     sign = "+" if val >= 0 else "-"
@@ -732,10 +782,13 @@ def _format_property_line(
         return f"{sign}{val_str} {tpl}"
 
     if stat_key == "ALL_ATTRIBUTES":
-        return f"{sign}{val_str} ко всем характеристикам"
-    if stat_key in STAT_KEY_TO_RU:
-        ru_name, is_pct = STAT_KEY_TO_RU[stat_key]
+        tr = get_translator(norm_lang)
+        return f"{sign}{val_str} {tr['gear_tt_all_attrs']}"
+
+    stat_map = get_stat_key_map(norm_lang)
+    if stat_key in stat_map:
+        label_name, is_pct = stat_map[stat_key]
         pct = "%" if is_pct else ""
-        return f"{sign}{val_str}{pct} {ru_name}"
+        return f"{sign}{val_str}{pct} {label_name}"
 
     return f"{sign}{val_str} {fallback_label}" if fallback_label else f"{sign}{val_str}"

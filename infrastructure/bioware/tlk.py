@@ -197,22 +197,36 @@ def read_tlk_bytes(blob: bytes) -> dict[int, str]:
     return out
 
 
-@lru_cache(maxsize=1)
-def load_tlk_strings() -> dict[int, str]:
-    """Читает все .xml (<tlk>) и бинарные .tlk из data/ с дисковым кэшем."""
+@lru_cache(maxsize=2)
+def load_tlk_strings(lang: str = "ru") -> dict[int, str]:
+    """Читает словари локализации (.tlk и .xml) для выбранного языка ('ru' или 'en')."""
+    norm_lang = "en" if str(lang).strip().lower() == "en" else "ru"
     base_dir = Path(__file__).resolve().parents[2]
     data_dir = base_dir / "data"
     if not data_dir.exists():
         return {}
 
-    tlk_files = sorted(data_dir.rglob("*.tlk"))
-    xml_files = sorted(data_dir.rglob("*.xml"))
+    exclude_marker = "_ru-ru" if norm_lang == "en" else "_en-us"
+    all_tlk = [p for p in sorted(data_dir.rglob("*.tlk")) if exclude_marker not in p.name.lower()]
+    all_xml = [p for p in sorted(data_dir.rglob("*.xml")) if exclude_marker not in p.name.lower()]
+
+    # Порядок загрузки: сначала основные словари, затем патчи (_p),
+    # женские (_f) — в конце через setdefault
+    def _tlk_sort_key(p: Path) -> tuple[int, str]:
+        low = p.stem.lower()
+        if low.endswith("_f"):
+            return (2, str(p))
+        if low.endswith("_p"):
+            return (1, str(p))
+        return (0, str(p))
+
+    tlk_files = sorted(all_tlk, key=_tlk_sort_key)
     sig = tuple(
         (str(p.relative_to(data_dir)), p.stat().st_size, p.stat().st_mtime_ns)
-        for p in (*tlk_files, *xml_files)
+        for p in (*tlk_files, *all_xml)
     )
 
-    cache_path = data_dir / ".tlk_cache.pkl"
+    cache_path = data_dir / f".tlk_cache_{norm_lang}.pkl"
     if cache_path.exists():
         with suppress(Exception):
             cached = pickle.loads(cache_path.read_bytes())
@@ -224,11 +238,16 @@ def load_tlk_strings() -> dict[int, str]:
     strings: dict[int, str] = {}
     for tlk_path in tlk_files:
         try:
-            strings.update(read_tlk_bytes(tlk_path.read_bytes()))
+            parsed_map = read_tlk_bytes(tlk_path.read_bytes())
+            if tlk_path.stem.lower().endswith("_f"):
+                for k, v in parsed_map.items():
+                    strings.setdefault(k, v)
+            else:
+                strings.update(parsed_map)
         except Exception:
             continue
 
-    for xml_path in xml_files:
+    for xml_path in all_xml:
         try:
             tree = ET.parse(xml_path)
             root = tree.getroot()

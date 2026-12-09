@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from domain.i18n import get_translator
+
 # Официальная таблица PropertyData(LVL) из property_data.gda:
 # ключ = уровень предмета, значение = (Armor, Resistance, Attack, Defense)
 PROPERTY_DATA_BY_LEVEL: dict[int, tuple[int, int, int, int]] = {
@@ -131,10 +133,18 @@ def compute_property_magnitude(
     elif scaling_vec and stat_key in STAT_SCALING_CURVES:
         b_val, l_val = STAT_SCALING_CURVES[stat_key]
         raw_val = float(round((b_val + l_val * lvl) * powerscale * power))
-    elif scaling_vec and "к урону от" in tlk_template.lower() and "%" not in tlk_template:
+    elif (
+        scaling_vec
+        and ("к урону от" in tlk_template.lower() or tlk_template.lower().endswith(" damage"))
+        and "%" not in tlk_template
+    ):
         weapon_base_dmg = 1.714 + 1.851 * lvl if base_item_id == 1200 else (1.429 + 1.543 * lvl)
         raw_val = float(round(weapon_base_dmg * 0.2 * powerscale * power))
-    elif scaling_vec and tlk_template.lower().endswith("урона") and "%" in tlk_template:
+    elif (
+        scaling_vec
+        and (tlk_template.lower().endswith("урона") or tlk_template.lower().endswith("damage"))
+        and "%" in tlk_template
+    ):
         raw_val = float(round((8.0 + 0.1 * lvl) * powerscale * power))
     else:
         raw_val = (float1 + lvl * float0 * powerscale * power) if scaling_vec else float1
@@ -175,17 +185,18 @@ ARMOR_SLOTS: frozenset[str] = frozenset({"armor", "helm", "gloves", "boots", "of
 
 
 def compute_weapon_damage_dps(
-    base_item_id: int, effective_level: int
+    base_item_id: int, effective_level: int, lang: str = "ru"
 ) -> tuple[int, int, str] | None:
     """Возвращает (урон, урон_в_сек, стихия) для оружия по BaseItem и уровню предмета."""
     curve = WEAPON_SCALING_CURVES.get(int(base_item_id))
     if curve is None:
         return None
+    tr = get_translator(lang)
     lvl = max(1, int(effective_level))
     b_dmg, l_dmg, b_dps, l_dps = curve
     dmg_val = max(1, round(b_dmg + l_dmg * lvl))
     dps_val = max(1, round(b_dps + l_dps * lvl))
-    elem_label = "дух" if int(base_item_id) == 1200 else "физический"
+    elem_label = tr["gear_elem_spirit"] if int(base_item_id) == 1200 else tr["gear_elem_phys"]
     return dmg_val, dps_val, elem_label
 
 
@@ -273,3 +284,51 @@ STAT_KEY_TO_RU: dict[str, tuple[str, bool]] = {
     "Mana_Regeneration_Combat": ("к восстановлению маны / выносливости в бою", False),
     "Mana_Regeneration_Out_Of_Combat": ("к восстановлению маны / выносливости вне боя", False),
 }
+
+STAT_KEY_TO_EN: dict[str, tuple[str, bool]] = {
+    "Strength": ("to Strength", False),
+    "Dexterity": ("to Dexterity", False),
+    "Magic": ("to Magic", False),
+    "Cunning": ("to Cunning", False),
+    "Willpower": ("to Willpower", False),
+    "Constitution": ("to Constitution", False),
+    "Health": ("to Health", False),
+    "Mana": ("to Mana / Stamina", False),
+    "Attack_Absolute": ("to Attack", False),
+    "Defense_Absolute": ("to Defense", False),
+    "Armor_Scaled": ("to Armor", False),
+    "Critical_Hit_Chance_Bonus": ("Critical Hit Chance", True),
+    "Damage_Critical_Bonus_Factor": ("Critical Damage", True),
+    "Animation_Speed_Modifier": ("Attack Speed", True),
+    "Damage_Physical_Bonus_Factor": ("Physical Damage", True),
+    "Damage_Ability_Bonus_Factor": ("Ability Damage", True),
+    "Damage_Resistance": ("Damage Resistance", True),
+    "Magic_Resistance": ("Magic Resistance", True),
+    "Force_Resistance": ("Force Resistance", False),
+    "Fire_Resistance_Scaled": ("Fire Resistance", False),
+    "Cold_Resistance_Scaled": ("Cold Resistance", False),
+    "Electricity_Resistance_Scaled": ("Electricity Resistance", False),
+    "Nature_Resistance_Scaled": ("Nature Resistance", False),
+    "Spirit_Resistance_Scaled": ("Spirit Resistance", False),
+    "Damage_Fire_Bonus_Factor": ("Fire Damage", True),
+    "Damage_Cold_Bonus_Factor": ("Cold Damage", True),
+    "Damage_Electricity_Bonus_Factor": ("Electricity Damage", True),
+    "Damage_Nature_Bonus_Factor": ("Nature Damage", True),
+    "Damage_Spirit_Bonus_Factor": ("Spirit Damage", True),
+    "Health_Regeneration": ("Health Regeneration", False),
+    "Mana_Regeneration": ("Mana / Stamina Regeneration", False),
+    "Threat_Modifier": ("Threat Generation", True),
+    "Money_Drop_Bonus": ("Gold Found", True),
+    "XP_Bonus": ("XP Gain", True),
+    "Defense_Scaled": ("to Defense", False),
+    "Attack_Scaled": ("to Attack", False),
+    "Health_Regeneration_Combat": ("Combat Health Regeneration", False),
+    "Health_Regeneration_Out_Of_Combat": ("Out-of-Combat Health Regeneration", False),
+    "Mana_Regeneration_Combat": ("Combat Mana / Stamina Regeneration", False),
+    "Mana_Regeneration_Out_Of_Combat": ("Out-of-Combat Mana / Stamina Regeneration", False),
+}
+
+
+def get_stat_key_map(lang: str = "ru") -> dict[str, tuple[str, bool]]:
+    """Возвращает словарь переводов бонусных статов для 'ru' или 'en'."""
+    return STAT_KEY_TO_EN if str(lang).strip().lower() == "en" else STAT_KEY_TO_RU

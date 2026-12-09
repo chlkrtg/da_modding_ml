@@ -7,13 +7,18 @@ from typing import Any
 from domain.ability_tree import CLASS_META
 from domain.equipment import (
     PROPERTY_DATA_BY_LEVEL,
-    STAT_KEY_TO_RU,
     STAT_SCALING_CURVES,
     WEAPON_SCALING_CURVES,
+    get_stat_key_map,
 )
-from infrastructure.bioware import load_passive_abilities_map, load_properties_map
+from domain.i18n import get_translator
+from infrastructure.bioware import (
+    load_passive_abilities_map,
+    load_properties_map,
+    load_tlk_strings,
+)
 from infrastructure.repositories import SqlAlchemyEquipmentRepository
-from services.item_catalog_service import build_item_payload_from_uti
+from services.item_catalog_service import build_item_payload_from_uti, resolve_uti_presentation
 
 GEAR_SLOTS: tuple[tuple[str, str], ...] = (
     ("main_hand", "Правая рука"),
@@ -60,17 +65,25 @@ GEAR_STAT_FIELDS: tuple[tuple[str, str], ...] = (
 )
 
 
-def build_stat_labels() -> dict[str, str]:
-    """Формирует полный словарь человеческих русских названий характеристик."""
-    labels = {
-        k: (
-            f"{ru[2:].capitalize() if ru.startswith('к ') else ru.capitalize()}"
-            f"{' (%)' if is_pct else ''}"
-        )
-        for k, (ru, is_pct) in STAT_KEY_TO_RU.items()
-    }
-    labels.update(dict(GEAR_STAT_FIELDS))
-    labels.update({"Primary_Attribute": "Основная характеристика", "Armor": "Броня"})
+def build_stat_labels(lang: str = "ru") -> dict[str, str]:
+    """Формирует полный словарь названий характеристик для выбранного языка ('ru' или 'en')."""
+    norm_lang = "en" if str(lang).strip().lower() == "en" else "ru"
+    tr = get_translator(norm_lang)
+    stat_map = get_stat_key_map(norm_lang)
+    labels: dict[str, str] = {}
+    for k, (raw_lbl, is_pct) in stat_map.items():
+        clean = raw_lbl[2:] if raw_lbl.startswith(("к ", "to ")) else raw_lbl
+        labels[k] = f"{clean.capitalize()}{' (%)' if is_pct else ''}"
+    for skey, _ in GEAR_STAT_FIELDS:
+        t_key = f"stat_{skey}"
+        if t_key in tr:
+            labels[skey] = tr[t_key]
+    labels.update(
+        {
+            "Primary_Attribute": tr["gear_primary_attr"],
+            "Armor": tr.get("stat_Armor_Scaled", ""),
+        }
+    )
     return labels
 
 
@@ -108,13 +121,75 @@ class GearService:
                 result[int(ab["ability_id"])] = ab_bonus
         return result
 
-    def get_page_context(self, user_id: int, selected_char_id: int | None) -> dict[str, Any]:
-        """Собирает контекст для рендера страницы /gear."""
+    def get_page_context(
+        self, user_id: int, selected_char_id: int | None, lang: str = "ru"
+    ) -> dict[str, Any]:
+        """Собирает контекст для рендера страницы /gear с учётом выбранного языка."""
+        norm_lang = "en" if str(lang).strip().lower() == "en" else "ru"
+        tr = get_translator(norm_lang)
         modules_list = self._repo.list_modules(user_id)
         chars_data = self._repo.list_characters(user_id)
 
         self._repo.sync_server_items(user_id)
         items_data = self._repo.list_items(user_id)
+
+        if norm_lang == "en":
+            tlk_en = load_tlk_strings("en")
+            items_by_tag_en: dict[str, dict[str, Any]] = {}
+            for it in items_data:
+                rf = dict(it.get("raw_fields") or {})
+                name_sref = int(rf.get("name_strref") or 0)
+                desc_sref = int(rf.get("desc_strref") or 0)
+                if name_sref and tlk_en.get(name_sref):
+                    it["name"] = tlk_en[name_sref]
+                if desc_sref and tlk_en.get(desc_sref):
+                    it["description"] = tlk_en[desc_sref]
+                if rf:
+                    res_en = resolve_uti_presentation(rf, lang="en")
+                    it["item_type"] = res_en["base_type_name"]
+                    rf["base_type_name"] = res_en["base_type_name"]
+                    rf["material_name"] = res_en["material_name"]
+                    rf["display_lines"] = res_en["display_lines"]
+                    rf["scalable_props"] = res_en["scalable_props"]
+                    it["raw_fields"] = rf
+                tag_key = str(it.get("item_tag") or "").strip().lower()
+                if tag_key:
+                    items_by_tag_en[tag_key] = it
+
+            for it in items_data:
+                rf = it.get("raw_fields") or {}
+                runes_list = rf.get("socketed_runes")
+                if not isinstance(runes_list, list) or not runes_list:
+                    continue
+                eff_lvl = max(1, int(rf.get("item_level") or 1))
+                host_ps = float(rf.get("powerscale") or 1.0)
+                translated_runes: list[dict[str, Any]] = []
+                for r_entry in runes_list:
+                    r_tag = str(r_entry.get("tag") or "").strip().lower()
+                    rune_item = items_by_tag_en.get(r_tag)
+                    if rune_item is None:
+                        translated_runes.append(r_entry)
+                        continue
+                    rune_rf = dict(rune_item.get("raw_fields") or {})
+                    rune_rf["item_level"] = eff_lvl
+                    rune_rf["host_powerscale"] = host_ps
+                    rune_res_en = resolve_uti_presentation(rune_rf, lang="en")
+                    r_lines = [
+                        str(ln).strip()
+                        for ln in (rune_res_en.get("display_lines") or [])
+                        if str(ln).strip()
+                        and "(Base Item)" not in str(ln)
+                        and "(Treasure)" not in str(ln)
+                    ]
+                    translated_runes.append(
+                        {
+                            "tag": r_entry.get("tag"),
+                            "name": rune_item["name"],
+                            "lines": r_lines,
+                            "stats": dict(rune_res_en.get("stat_bonuses") or {}),
+                        }
+                    )
+                rf["socketed_runes"] = translated_runes
 
         active_mod = modules_list[-1]["uid"] if len(modules_list) > 1 else "campaign"
         passive_bonuses = self._compute_passive_bonuses(user_id, active_mod)
@@ -124,17 +199,20 @@ class GearService:
             "weapon_curves": {str(k): list(v) for k, v in WEAPON_SCALING_CURVES.items()},
             "stat_curves": {k: list(v) for k, v in STAT_SCALING_CURVES.items()},
         }
+        localized_stat_fields = [
+            (skey, tr.get(f"stat_{skey}", fallback)) for skey, fallback in GEAR_STAT_FIELDS
+        ]
 
         return {
             "class_meta": CLASS_META,
             "gear_slots": GEAR_SLOTS,
-            "gear_stat_fields": GEAR_STAT_FIELDS,
+            "gear_stat_fields": localized_stat_fields,
             "modules": modules_list,
             "characters": chars_data,
             "items": items_data,
             "passive_bonuses": passive_bonuses,
             "selected_char_id": selected_char_id,
-            "stat_labels": build_stat_labels(),
+            "stat_labels": build_stat_labels(norm_lang),
             "scaling_tables": scaling_tables,
         }
 
