@@ -343,8 +343,61 @@
     box-shadow: 0 0 6px rgba(201, 74, 74, 0.7);
 }
 
-/* === Адаптация Чата под ноутбуки (1280px - 1440px и масштаб Windows 125%-150%) === */
-@media (max-width: 1440px) {
+.da-tags-ref-card {
+    padding: 1.05rem 1.15rem 1rem;
+    margin-bottom: 0.65rem;
+    background: linear-gradient(180deg, rgba(22, 17, 15, 0.92) 0%, rgba(12, 9, 8, 0.96) 100%);
+    border: 1px solid rgba(212, 175, 99, 0.38);
+    box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.8);
+    max-height: 290px;
+    overflow-y: auto;
+}
+
+.da-tags-ref-title {
+    text-align: center;
+    letter-spacing: 0.06em;
+    padding-top: 0.1rem;
+    padding-bottom: 0.55rem;
+    margin-bottom: 0.6rem;
+    border-bottom: 1px solid rgba(212, 175, 99, 0.25);
+}
+
+.da-tags-ref-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.42rem;
+    line-height: 1.4;
+    color: #d8cbb4;
+}
+
+.da-branch-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding-top: 0.35rem;
+    flex-wrap: nowrap;
+}
+
+.da-clear-branch-btn {
+    width: auto;
+    white-space: nowrap;
+    font-size: 0.78rem;
+    padding: 0.32rem 0.85rem;
+}
+
+.da-msg-pre {
+    white-space: pre-line;
+}
+
+.da-llm-reply-body {
+    white-space: pre-line;
+    line-height: 1.55;
+    color: #f3e7d0;
+}
+
+/* === Адаптация Чата под ноутбуки (1280px - 1480px и масштаб Windows 125%-150%) === */
+@media (max-width: 1480px) {
     .da-chat-stage {
         padding: 0.9rem 1.25rem 1.1rem;
     }

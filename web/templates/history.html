@@ -1,27 +1,23 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="da-history-stage">
-  <!-- Верхняя панель над рамкой -->
   <div class="da-history-header">
     <div class="d-flex align-items-center gap-2">
-      <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt="" style="height: 67px; filter: brightness(0) invert(0.88) sepia(0.3);">
-      <span class="da-title mb-0" style="font-size: 1.45rem; color: #f7d98c; letter-spacing: 0.14em; text-shadow: 0 2px 10px #000;">
-        Хроники создания
-      </span>
+      <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt="" class="da-header-crest">
+      <span class="da-title mb-0 da-history-title">{{ t('hist_title') }}</span>
     </div>
 
     <div class="d-flex gap-2">
-      <a href="{{ url_for('chat_page') }}" class="da-nav-btn">Чат с моделью</a>
-      <a href="{{ url_for('tree_page') }}" class="da-nav-btn">Дерево умений</a>
-      <a href="{{ url_for('index') }}" class="da-nav-btn">В меню</a>
+      <a href="{{ url_for('chat_page') }}" class="da-nav-btn">{{ t('hist_btn_chat') }}</a>
+      <a href="{{ url_for('tree_page') }}" class="da-nav-btn">{{ t('hist_btn_tree') }}</a>
+      <a href="{{ url_for('index') }}" class="da-nav-btn">{{ t('hist_btn_menu') }}</a>
     </div>
   </div>
 
-  <!-- Широкая готическая рамка с летописью способностей -->
   <div class="da-history-frame">
     <div class="da-frame-title">
-      <span>Архив сгенерированных талантов и заклинаний</span>
-      <span class="small text-da-muted">Записей: {{ items|length }}</span>
+      <span>{{ t('hist_sub') }}</span>
+      <span class="small text-da-muted">{{ t('hist_count') }} {{ items|length }}</span>
     </div>
 
     <div class="da-history-scroll">
@@ -30,25 +26,25 @@
           <thead>
             <tr>
               <th>#</th>
-              <th>Дата</th>
-              <th>Системный Label</th>
-              <th>Cost / CD / Dmg</th>
-              <th>Лорность</th>
-              <th>Баланс</th>
-              <th>Топ прототип</th>
+              <th>{{ t('hist_col_date') }}</th>
+              <th>{{ t('hist_col_label') }}</th>
+              <th>{{ t('hist_col_stats') }}</th>
+              <th>{{ t('hist_col_lore') }}</th>
+              <th>{{ t('hist_col_balance') }}</th>
+              <th>{{ t('hist_col_proto') }}</th>
             </tr>
           </thead>
           <tbody>
             {% for item in items %}
               <tr>
                 <td class="text-da-muted">{{ item.id }}</td>
-                <td class="small text-da-muted" style="white-space: nowrap;">
+                <td class="small text-da-muted text-nowrap">
                   {{ item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '-' }}
                 </td>
                 <td class="text-gold">
                   <code>{{ item.prediction.get('suggested_label', '-') }}</code>
                 </td>
-                <td class="small" style="white-space: nowrap;">
+                <td class="small text-nowrap">
                   {{ item.input_data.get('cost', 0) }} /
                   {{ item.input_data.get('cooldown', 0) }}s /
                   {{ item.input_data.get('damage_mult', 0) }}x
@@ -65,8 +61,8 @@
         </table>
       {% else %}
         <div class="text-center py-5 text-da-muted">
-          <div class="mb-3" style="font-size: 1.1rem;">История пуста. Создайте первую способность в чате.</div>
-          <a href="{{ url_for('chat_page') }}" class="da-nav-btn">Открыть чат с моделью</a>
+          <div class="mb-3 da-history-empty-text">{{ t('hist_empty') }}</div>
+          <a href="{{ url_for('chat_page') }}" class="da-nav-btn">{{ t('hist_empty_btn') }}</a>
         </div>
       {% endif %}
     </div>

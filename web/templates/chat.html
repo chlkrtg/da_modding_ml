@@ -1,108 +1,88 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="da-chat-stage" data-csrf="{{ csrf_token() }}" data-status-url="{{ url_for('chat_status') }}"
-     data-chat-url="{{ url_for('chat_page') }}" data-clear-url="{{ url_for('chat_clear') }}">
-    <!-- Верхняя строка над рамками: заголовок, статус машин и навигация -->
+<div class="da-chat-stage"
+     data-csrf="{{ csrf_token() }}"
+     data-status-url="{{ url_for('chat_status') }}"
+     data-chat-url="{{ url_for('chat_page') }}"
+     data-clear-url="{{ url_for('chat_clear') }}"
+     data-lang="{{ current_lang or 'ru' }}"
+     data-i18n="{{ i18n | tojson | forceescape }}">
     <div class="da-chat-header">
         <div class="d-flex align-items-center gap-2">
-            <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt=""
-                 style="height: 67px; filter: brightness(0) invert(0.88) sepia(0.3);">
-            <span class="da-title h5 mb-0">Архивариус Киркволла</span>
+            <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt="" class="da-header-crest">
+            <span class="da-title h5 mb-0">{{ t('chat_title') }}</span>
         </div>
 
         <div class="da-machine-status-bar" id="machineStatusBar">
-            <span class="da-status-pill" id="mlStatusPill" title="Локальный FastAPI ML-аудитор">
+            <span class="da-status-pill" id="mlStatusPill" title="FastAPI ML">
                 <span class="da-status-dot"></span>
-                <span id="mlStatusText">Локальный ML: проверка...</span>
+                <span id="mlStatusText">{{ t('chat_ml_checking') }}</span>
             </span>
-            <span class="da-status-pill" id="llmStatusPill" title="Удалённая LLM в Ollama (игровой ПК)">
+            <span class="da-status-pill" id="llmStatusPill" title="Ollama LLM">
                 <span class="da-status-dot"></span>
-                <span id="llmStatusText">LLM Архивариус: проверка...</span>
+                <span id="llmStatusText">{{ t('chat_llm_checking') }}</span>
             </span>
         </div>
 
         <div class="d-flex gap-2">
-            <a href="{{ url_for('history_page') }}" class="da-nav-btn">История</a>
-            <a href="{{ url_for('index') }}" class="da-nav-btn">В меню</a>
+            <a href="{{ url_for('history_page') }}" class="da-nav-btn">{{ t('chat_btn_history') }}</a>
+            <a href="{{ url_for('index') }}" class="da-nav-btn">{{ t('chat_btn_menu') }}</a>
         </div>
     </div>
 
-    <!-- Две готические рамки рядом: слева Чат, справа Режимы и Сводка способности -->
     <div class="da-chat-grid">
-        <!-- ЛЕВАЯ ГОТИЧЕСКАЯ РАМКА: Диалог с моделью -->
         <div class="da-gothic-frame">
             <div class="da-frame-title">
-                <span>Диалог с моделью</span>
-                <span class="small text-da-muted" id="activeModeBadge">Рефакторинг</span>
+                <span>{{ t('chat_dialog_title') }}</span>
+                <span class="small text-da-muted" id="activeModeBadge">{{ t('chat_mode_refactor_short') }}</span>
             </div>
 
             <div class="da-gothic-feed" id="chatBox" data-sessions='{{ initial_sessions | tojson | safe }}'></div>
 
             <div class="da-gothic-input-row">
-                <input type="text" id="chatInput" class="da-gothic-input"
-                       placeholder="Опишите способность...">
-                <button id="sendBtn" type="button" class="da-nav-btn">Отправить</button>
+                <input type="text" id="chatInput" class="da-gothic-input" placeholder="{{ t('chat_input_ph') }}">
+                <button id="sendBtn" type="button" class="da-nav-btn">{{ t('chat_btn_send') }}</button>
             </div>
         </div>
 
-        <!-- ПРАВАЯ ГОТИЧЕСКАЯ РАМКА: Режимы и Инспектор разбора -->
         <div class="da-gothic-frame right-frame">
             <div class="da-frame-title">
-                <span>Кодекс и параметры</span>
+                <span>{{ t('chat_right_title') }}</span>
             </div>
             <div>
                 <button type="button" class="da-mode-btn active" data-mode="refactor">
-                    ◆ Рефакторинг в поля (float_1 / float_2 / ...)
+                    {{ t('chat_mode_refactor_btn') }}
                 </button>
                 <button type="button" class="da-mode-btn" data-mode="lore">
-                    ◆ Кодекс и Лор Dragon Age II
+                    {{ t('chat_mode_lore_btn') }}
                 </button>
                 <button type="button" class="da-mode-btn" data-mode="balance">
-                    ◆ Синтез концепта и баланс
+                    {{ t('chat_mode_balance_btn') }}
                 </button>
             </div>
             <div class="da-inspector-box" id="inspectorBox">
-                <div style="padding: 1.05rem 1.15rem 1rem; margin-bottom: 0.65rem; background: linear-gradient(180deg, rgba(22, 17, 15, 0.92) 0%, rgba(12, 9, 8, 0.96) 100%); border: 1px solid rgba(212, 175, 99, 0.38); box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.8); max-height: 290px; overflow-y: auto;">
-                    <div class="text-gold text-uppercase small fw-bold"
-                         style="text-align: center; letter-spacing: 0.06em; padding-top: 0.1rem; padding-bottom: 0.55rem; margin-bottom: 0.6rem; border-bottom: 1px solid rgba(212, 175, 99, 0.25);">
-                        Справочник тегов DA2 (.gda / .xml)
+                <div class="da-tags-ref-card">
+                    <div class="text-gold text-uppercase small fw-bold da-tags-ref-title">
+                        {{ t('chat_tags_title') }}
                     </div>
-                    <div class="small"
-                         style="display: flex; flex-direction: column; gap: 0.42rem; line-height: 1.4; color: #d8cbb4;">
-                        <div><code class="text-gold">&lt;damage/&gt;</code> · <code
-                                class="text-gold">&lt;force/&gt;</code> — модификатор урона и сила (<code>float_1</code>,
-                            <code>float_2</code>)
-                        </div>
-                        <div><code class="text-gold">&lt;duration/&gt;</code> · <code class="text-gold">&lt;interval/&gt;</code>
-                            — длительность и интервал (<code>float_3</code>, <code>float_4</code>)
-                        </div>
-                        <div><code class="text-gold">&lt;radius/&gt;</code> · <code class="text-gold">&lt;procchance/&gt;</code>
-                            — радиус (м) и шанс (%)
-                        </div>
-                        <div><code class="text-gold">&lt;float5x100/&gt;%</code> · <code class="text-gold">&lt;float5/&gt;</code>
-                            — 5-й слот (процент / число)
-                        </div>
-                        <div><code class="text-gold">&lt;float6x100/&gt;%</code> · <code class="text-gold">&lt;float8x100/&gt;%</code>
-                            — слоты 6–8
-                        </div>
-                        <div><code class="text-gold">&lt;passive1/&gt;</code> · <code class="text-gold">&lt;upgrade1/&gt;</code>
-                            — бонусы пассивок и апгрейдов
-                        </div>
-                        <div><code class="text-gold">ОШЕЛОМЛЯЮТСЯ (&lt;staggericon/&gt;)</code> · <code
-                                class="text-gold">ХРУПКИЕ (&lt;brittleicon/&gt;)</code> · <code class="text-gold">ДЕЗОРИЕНТИРОВАНЫ
-                            (&lt;desorienticon/&gt;)</code> — статусы комбо
-                        </div>
+                    <div class="small da-tags-ref-list">
+                        <div><code class="text-gold">&lt;damage/&gt;</code> · <code class="text-gold">&lt;force/&gt;</code> {{ t('chat_tag_1') }} (<code>float_1</code>, <code>float_2</code>)</div>
+                        <div><code class="text-gold">&lt;duration/&gt;</code> · <code class="text-gold">&lt;interval/&gt;</code> {{ t('chat_tag_2') }} (<code>float_3</code>, <code>float_4</code>)</div>
+                        <div><code class="text-gold">&lt;radius/&gt;</code> · <code class="text-gold">&lt;procchance/&gt;</code> {{ t('chat_tag_3') }}</div>
+                        <div><code class="text-gold">&lt;float5x100/&gt;%</code> · <code class="text-gold">&lt;float5/&gt;</code> {{ t('chat_tag_4') }}</div>
+                        <div><code class="text-gold">&lt;float6x100/&gt;%</code> · <code class="text-gold">&lt;float8x100/&gt;%</code> {{ t('chat_tag_5') }}</div>
+                        <div><code class="text-gold">&lt;passive1/&gt;</code> · <code class="text-gold">&lt;upgrade1/&gt;</code> {{ t('chat_tag_6') }}</div>
+                        <div><code class="text-gold">ОШЕЛОМЛЯЮТСЯ (&lt;staggericon/&gt;)</code> · <code class="text-gold">ХРУПКИЕ (&lt;brittleicon/&gt;)</code> · <code class="text-gold">ДЕЗОРИЕНТИРОВАНЫ (&lt;desorienticon/&gt;)</code> {{ t('chat_tag_7') }}</div>
                     </div>
                 </div>
 
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding-top: 0.35rem; flex-wrap: nowrap;">
-                    <span class="small" style="white-space: nowrap;">
-                        <span class="text-da-muted">Сообщений в ветке:</span>
+                <div class="da-branch-footer">
+                    <span class="small text-nowrap">
+                        <span class="text-da-muted">{{ t('chat_branch_msgs') }}</span>
                         <strong class="text-gold" id="branchMsgCount">0</strong>
                     </span>
-                    <button type="button" id="clearBranchBtn" class="da-nav-btn"
-                            style="width: auto; white-space: nowrap; font-size: 0.78rem; padding: 0.32rem 0.85rem;">
-                        Очистить ветку
+                    <button type="button" id="clearBranchBtn" class="da-nav-btn da-clear-branch-btn">
+                        {{ t('chat_btn_clear') }}
                     </button>
                 </div>
             </div>
@@ -114,8 +94,3 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/chat.js') }}"></script>
 {% endblock %}
-
-
-
-
-

@@ -3,13 +3,13 @@ const csrfToken = (stageEl && stageEl.dataset.csrf) || "";
 const statusUrl = (stageEl && stageEl.dataset.statusUrl) || "/chat/status";
 const chatUrl = (stageEl && stageEl.dataset.chatUrl) || "/chat";
 const clearUrl = (stageEl && stageEl.dataset.clearUrl) || "/chat/clear";
+const tr = JSON.parse((stageEl && stageEl.dataset.i18n) || "{}");
 
 const chatBox = document.getElementById("chatBox");
 const initialSessionsData = JSON.parse(chatBox.dataset.sessions || "{}");
 
 const chatInput = document.getElementById("chatInput");
 const sendBtn = document.getElementById("sendBtn");
-const inspectorBox = document.getElementById("inspectorBox");
 const activeModeBadge = document.getElementById("activeModeBadge");
 const mlStatusPill = document.getElementById("mlStatusPill");
 const mlStatusText = document.getElementById("mlStatusText");
@@ -40,7 +40,7 @@ if (clearBranchBtn) {
                 body: JSON.stringify({mode: targetMode})
             });
             if (resp.ok) {
-                sessions[targetMode].history = [];
+                sessions[targetMode].history = new Array();
                 sessions[targetMode].domHtml = createWelcomeHtml(targetMode);
                 if (currentMode === targetMode) {
                     chatBox.innerHTML = sessions[targetMode].domHtml;
@@ -53,36 +53,25 @@ if (clearBranchBtn) {
     });
 }
 
-
 const defaultInspectorHtml =
-    '<div class="text-gold text-uppercase small fw-bold mb-2">Последний разбор</div>' +
-    '<div class="text-da-muted small">' +
-    'Отправьте описание способности в левом окне — здесь появятся сгенерированный <code>Label</code>, ' +
-    'игровые поля, ближайший прототип и оценка баланса.' +
-    '</div>';
+    `<div class="text-gold text-uppercase small fw-bold mb-2">${tr.chat_insp_title || ""}</div>` +
+    `<div class="text-da-muted small">${tr.chat_insp_empty || ""}</div>`;
 
 const modeMeta = {
     refactor: {
-        badge: "Рефакторинг",
-        hint: "Опишите заклинание или боевой приём (например: Огненный суд: персонаж на 5 секунд призывает сферу, 35 маны, откат 18 сек)...",
-        welcome:
-            "Опишите заклинание или боевой приём свободным текстом. Я переведу его в строгие поля игры " +
-            "(<code>float_1</code>, <code>float_2</code>, <code>cost</code>, <code>cooldown</code> и т.п.), " +
-            "подберу прототипы из базы DA2 и сформирую каноническое описание для <code>.xml</code>."
+        badge: tr.chat_mode_refactor_short || "",
+        hint: tr.chat_hint_refactor || "",
+        welcome: tr.chat_welcome_refactor || ""
     },
     lore: {
-        badge: "Кодекс и Лор",
-        hint: "Задайте вопрос о мире Тедаса...",
-        welcome:
-            "Добро пожаловать в архивы Круга Киркволла. Спрашивайте о лоре Тедаса, героях Dragon Age II " +
-            "или обсудите соответствие вашей идеи канону."
+        badge: tr.chat_mode_lore_short || "",
+        hint: tr.chat_hint_lore || "",
+        welcome: tr.chat_welcome_lore || ""
     },
     balance: {
-        badge: "Синтез и баланс",
-        hint: "Опишите параметры умения...",
-        welcome:
-            "Ветка синтеза и аудита баланса. Опишите механику способности — я помогу сбалансировать стоимость, " +
-            "перезарядку и придумаю тематическое улучшение (<code>UPGRADE</code>)."
+        badge: tr.chat_mode_balance_short || "",
+        hint: tr.chat_hint_balance || "",
+        welcome: tr.chat_welcome_balance || ""
     }
 };
 
@@ -100,22 +89,23 @@ function formatTlkWithTags(raw) {
     );
 }
 
-
 function createWelcomeHtml(modeKey) {
     const meta = modeMeta[modeKey] || modeMeta.refactor;
+    const botName = escapeHtml(tr.chat_bot_name || "");
     return (
         '<div class="da-gothic-msg bot">' +
-        '<div class="small text-gold fw-bold mb-1">Архивариус Круга</div>' +
+        `<div class="small text-gold fw-bold mb-1">${botName}</div>` +
         '<div>' + meta.welcome + '</div>' +
         '</div>'
     );
 }
 
 function buildUserMsgHtml(text) {
+    const userName = escapeHtml(tr.chat_user_name || "");
     return (
         '<div class="da-gothic-msg user">' +
-        '<div class="small text-gold fw-bold mb-1">Хоук (Вы)</div>' +
-        '<div style="white-space: pre-line;">' + escapeHtml(text) + '</div>' +
+        `<div class="small text-gold fw-bold mb-1">${userName}</div>` +
+        '<div class="da-msg-pre">' + escapeHtml(text) + '</div>' +
         '</div>'
     );
 }
@@ -129,27 +119,26 @@ function buildBotResponseHtml(modeKey, replyText, features, prediction) {
     const topProto = Array.isArray(p.prototypes) ? p.prototypes.at(0) : null;
     const protoTitle = topProto
         ? (topProto.name ? `${topProto.name} (${topProto.label})` : topProto.label)
-        : "не найден";
+        : (tr.chat_proto_none || "");
 
     const llmMainHtml = mainReplyText
-        ? '<div class="mb-2" style="white-space: pre-line; line-height: 1.55; color: #f3e7d0;">' +
-        escapeHtml(mainReplyText) +
-        '</div>'
+        ? '<div class="mb-2 da-llm-reply-body">' + escapeHtml(mainReplyText) + '</div>'
         : "";
 
     let techDetailsHtml = "";
     let inspectorHtml = "";
 
     if (isAbility) {
-        const chips = [];
-        if (f.ability_name) chips.push(`Название: <strong>${escapeHtml(f.ability_name)}</strong>`);
+        const chips = new Array();
+        const secUnit = tr.chat_unit_sec || "";
+        if (f.ability_name) chips.push(`${tr.chat_lbl_name || ""}: <strong>${escapeHtml(f.ability_name)}</strong>`);
         chips.push(`Label: <strong>${escapeHtml(p.suggested_label || "—")}</strong>`);
         chips.push(`Cost: <strong>${f.cost ?? 0}</strong>`);
-        chips.push(`CD: <strong>${f.cooldown ?? 0}с</strong>`);
+        chips.push(`CD: <strong>${f.cooldown ?? 0}${secUnit}</strong>`);
         if (f.damage_mult) chips.push(`float_1: <strong>${f.damage_mult}x</strong>`);
         if (f.hit_count) chips.push(`float_2: <strong>${f.hit_count}x</strong>`);
-        if (f.duration) chips.push(`float_3: <strong>${f.duration}с</strong>`);
-        if (f.float_4) chips.push(`float_4: <strong>${f.float_4}с</strong>`);
+        if (f.duration) chips.push(`float_3: <strong>${f.duration}${secUnit}</strong>`);
+        if (f.float_4) chips.push(`float_4: <strong>${f.float_4}${secUnit}</strong>`);
         if (f.modifier_pct) chips.push(`float_5: <strong>${f.modifier_pct}</strong>`);
         for (let fi = 6; fi <= 12; fi++) {
             if (f["float_" + fi]) chips.push(`float_${fi}: <strong>${f["float_" + fi]}</strong>`);
@@ -160,9 +149,9 @@ function buildBotResponseHtml(modeKey, replyText, features, prediction) {
 
         const tlkHtml = f.tlk_template
             ? '<div class="da-tlk-template-box mb-2">' +
-            '<div class="small text-gold text-uppercase fw-bold mb-1">Каноническое описание для .xml (TLK):</div>' +
-            '<div style="white-space: pre-line;">' + formatTlkWithTags(f.tlk_template) + '</div>' +
-            '</div>'
+              `<div class="small text-gold text-uppercase fw-bold mb-1">${tr.chat_tlk_header || ""}</div>` +
+              '<div class="da-msg-pre">' + formatTlkWithTags(f.tlk_template) + '</div>' +
+              '</div>'
             : "";
 
         techDetailsHtml =
@@ -171,24 +160,25 @@ function buildBotResponseHtml(modeKey, replyText, features, prediction) {
             chips.map((c) => '<span class="da-reply-chip">' + c + '</span>').join("") +
             '</div>' +
             '<div class="small">' +
-            '<span class="text-da-muted">Аудит ML — Аналог:</span> <strong>' + escapeHtml(protoTitle) + '</strong> · ' +
-            '<span class="text-da-muted">Лорность:</span> <strong class="text-gold">' + (Number(p.lore_score || 0) * 100).toFixed(1) + '%</strong> · ' +
-            '<span class="text-da-muted">Баланс:</span> <strong class="text-gold text-uppercase">' + escapeHtml(p.balance_verdict || "—") + '</strong>' +
+            `<span class="text-da-muted">${tr.chat_audit_analog || ""}</span> <strong>` + escapeHtml(protoTitle) + '</strong> · ' +
+            `<span class="text-da-muted">${tr.chat_audit_lore || ""}</span> <strong class="text-gold">` + (Number(p.lore_score || 0) * 100).toFixed(1) + '%</strong> · ' +
+            `<span class="text-da-muted">${tr.chat_audit_balance || ""}</span> <strong class="text-gold text-uppercase">` + escapeHtml(p.balance_verdict || "—") + '</strong>' +
             '</div>';
 
         inspectorHtml =
-            '<div class="text-gold text-uppercase small fw-bold mb-2">Последний разбор</div>' +
+            `<div class="text-gold text-uppercase small fw-bold mb-2">${tr.chat_insp_title || ""}</div>` +
             '<div class="small mb-1"><span class="text-da-muted">Label:</span> <strong class="text-gold">' + escapeHtml(p.suggested_label || "—") + '</strong></div>' +
-            '<div class="small mb-1"><span class="text-da-muted">Аналог:</span> <strong>' + escapeHtml(protoTitle) + '</strong></div>' +
-            '<div class="small mb-1"><span class="text-da-muted">Поля:</span> ' + chips.slice(1).join(", ") + '</div>' +
-            '<div class="small"><span class="text-da-muted">Вердикт:</span> <strong class="text-gold text-uppercase">' + escapeHtml(p.balance_verdict || "—") + '</strong> (лорность ' + (Number(p.lore_score || 0) * 100).toFixed(1) + '%)</div>';
+            `<div class="small mb-1"><span class="text-da-muted">${tr.chat_insp_analog || ""}</span> <strong>` + escapeHtml(protoTitle) + '</strong></div>' +
+            `<div class="small mb-1"><span class="text-da-muted">${tr.chat_insp_fields || ""}</span> ` + chips.slice(1).join(", ") + '</div>' +
+            `<div class="small"><span class="text-da-muted">${tr.chat_insp_verdict || ""}</span> <strong class="text-gold text-uppercase">` + escapeHtml(p.balance_verdict || "—") + `</strong> (${tr.chat_insp_lore_word || ""} ` + (Number(p.lore_score || 0) * 100).toFixed(1) + '%)</div>';
     }
 
-    const badgeTitle = (modeMeta[modeKey] && modeMeta[modeKey].badge) || "Рефакторинг";
+    const badgeTitle = (modeMeta[modeKey] && modeMeta[modeKey].badge) || "";
+    const botName = escapeHtml(tr.chat_bot_name || "");
     const msgHtml =
         '<div class="da-gothic-msg bot">' +
         '<div class="da-reply-header">' +
-        '<span class="small text-gold fw-bold">Архивариус Круга</span>' +
+        `<span class="small text-gold fw-bold">${botName}</span>` +
         '<span class="da-reply-badge">' + escapeHtml(badgeTitle) + '</span>' +
         '</div>' +
         llmMainHtml +
@@ -199,13 +189,13 @@ function buildBotResponseHtml(modeKey, replyText, features, prediction) {
 }
 
 const sessions = {
-    refactor: {history: [], domHtml: createWelcomeHtml("refactor"), inspectorHtml: defaultInspectorHtml},
-    lore: {history: [], domHtml: createWelcomeHtml("lore"), inspectorHtml: defaultInspectorHtml},
-    balance: {history: [], domHtml: createWelcomeHtml("balance"), inspectorHtml: defaultInspectorHtml}
+    refactor: {history: new Array(), domHtml: createWelcomeHtml("refactor"), inspectorHtml: defaultInspectorHtml},
+    lore: {history: new Array(), domHtml: createWelcomeHtml("lore"), inspectorHtml: defaultInspectorHtml},
+    balance: {history: new Array(), domHtml: createWelcomeHtml("balance"), inspectorHtml: defaultInspectorHtml}
 };
 
-["refactor", "lore", "balance"].forEach((mKey) => {
-    const savedList = Array.isArray(initialSessionsData[mKey]) ? initialSessionsData[mKey] : [];
+new Array("refactor", "lore", "balance").forEach((mKey) => {
+    const savedList = Array.isArray(initialSessionsData[mKey]) ? initialSessionsData[mKey] : new Array();
     savedList.forEach((entry) => {
         sessions[mKey].domHtml += buildUserMsgHtml(entry.user_text);
         const rendered = buildBotResponseHtml(mKey, entry.reply, entry.features, entry.prediction);
@@ -221,9 +211,7 @@ const sessions = {
 });
 
 let currentMode = "refactor";
-
 updateBranchCounter();
-
 chatBox.innerHTML = sessions[currentMode].domHtml;
 chatBox.scrollTop = chatBox.scrollHeight;
 
@@ -237,7 +225,6 @@ function switchMode(newMode) {
 
     chatBox.innerHTML = sessions[currentMode].domHtml;
     chatBox.scrollTop = chatBox.scrollHeight;
-
     updateBranchCounter();
 }
 
@@ -260,16 +247,17 @@ async function refreshMachineStatuses() {
             mlStatusPill.classList.toggle("online", Boolean(st.local_ml_online));
             mlStatusPill.classList.toggle("offline", !st.local_ml_online);
             mlStatusText.textContent = st.local_ml_online
-                ? "Локальный ML: в сети"
-                : "Локальный ML: недоступен";
+                ? (tr.chat_ml_online || "")
+                : (tr.chat_ml_offline || "");
         }
 
         if (llmStatusPill && llmStatusText) {
             llmStatusPill.classList.toggle("online", Boolean(st.llm_online));
             llmStatusPill.classList.toggle("offline", !st.llm_online);
+            const tpl = tr.chat_llm_online_tpl || "LLM ({model})";
             llmStatusText.textContent = st.llm_online
-                ? `LLM (${st.llm_model || "Ollama"}): в сети`
-                : "LLM Архивариус: оффлайн (резервный режим)";
+                ? tpl.replace("{model}", st.llm_model || "Ollama")
+                : (tr.chat_llm_offline || "");
         }
     } catch (e) {
         // Игнорируем временную сетевую задержку опроса
@@ -294,6 +282,7 @@ async function sendPrompt() {
 
     chatInput.value = "";
     sendBtn.disabled = true;
+    const botName = escapeHtml(tr.chat_bot_name || "");
 
     try {
         const resp = await fetch(chatUrl, {
@@ -313,8 +302,8 @@ async function sendPrompt() {
         if (!resp.ok) {
             const errHtml =
                 '<div class="da-gothic-msg bot">' +
-                '<div class="small text-gold fw-bold mb-1">Архивариус Круга</div>' +
-                '<div>' + escapeHtml(res.error || "Ошибка при обращении к ML-сервису.") + '</div>' +
+                `<div class="small text-gold fw-bold mb-1">${botName}</div>` +
+                '<div>' + escapeHtml(res.error || tr.chat_err_ml || "") + '</div>' +
                 '</div>';
             activeSession.domHtml += errHtml;
             if (currentMode === targetMode) {
@@ -324,12 +313,7 @@ async function sendPrompt() {
             return;
         }
 
-        const rendered = buildBotResponseHtml(
-            targetMode,
-            res.reply,
-            res.features,
-            res.prediction
-        );
+        const rendered = buildBotResponseHtml(targetMode, res.reply, res.features, res.prediction);
         activeSession.domHtml += rendered.msgHtml;
         if (rendered.inspectorHtml) {
             activeSession.inspectorHtml = rendered.inspectorHtml;
@@ -347,8 +331,8 @@ async function sendPrompt() {
     } catch (err) {
         const netErrHtml =
             '<div class="da-gothic-msg bot">' +
-            '<div class="small text-gold fw-bold mb-1">Архивариус Круга</div>' +
-            '<div>Сетевая ошибка соединения с сервером.</div>' +
+            `<div class="small text-gold fw-bold mb-1">${botName}</div>` +
+            `<div>${escapeHtml(tr.chat_err_net || "")}</div>` +
             '</div>';
         activeSession.domHtml += netErrHtml;
         if (currentMode === targetMode) {
@@ -358,7 +342,6 @@ async function sendPrompt() {
     } finally {
         sendBtn.disabled = false;
         chatInput.focus();
-
         updateBranchCounter();
     }
 }
