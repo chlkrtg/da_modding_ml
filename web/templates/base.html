@@ -1,23 +1,9 @@
 <!doctype html>
-<html lang="ru" data-bs-theme="dark">
+<html lang="{{ current_lang or 'ru' }}" data-bs-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Dragon Age Modding ML Suite{% endblock %}</title>
-    <style>
-        html, body {
-            background-color: #070505 !important;
-        }
-
-        .da-page-curtain:not(.active) {
-            position: fixed;
-            inset: 0;
-            opacity: 0 !important;
-            visibility: hidden !important;
-            pointer-events: none !important;
-            transition: none !important;
-        }
-    </style>
+    <title>{% block title %}{{ t('site_title') }}{% endblock %}</title>
     <link href="{{ url_for('static', filename='css/da2_base.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/da2_start.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/da2_chat.css') }}" rel="stylesheet">
@@ -27,19 +13,15 @@
     <link href="{{ url_for('static', filename='css/da2_profile.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/da2_gear.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/da2_info.css') }}" rel="stylesheet">
-    <script>
-        if (sessionStorage.getItem("da2_menu_entered") === "1") {
-            document.documentElement.classList.add("da2-already-entered");
-        }
-    </script>
+    <script src="{{ url_for('static', filename='js/base_curtain.js') }}"></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
-<div class="da-page-curtain" id="daPageCurtain">
+<div class="da-page-curtain" id="daPageCurtain" data-i18n="{{ i18n | tojson | forceescape }}">
     <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt="" class="da-curtain-book mb-2">
-    <div class="small text-gold text-uppercase" id="daCurtainTitle" style="letter-spacing: 0.22em; font-size: 2rem;">
-        Открытие хроник...
+    <div class="small text-gold text-uppercase da-curtain-title" id="daCurtainTitle">
+        {{ t('curtain_opening') }}
     </div>
-    <div id="daCurtainStep" class="mt-2" style="color: #b3a594; font-size: 0.95rem; letter-spacing: 0.08em;"></div>
+    <div id="daCurtainStep" class="mt-2 da-curtain-step"></div>
 </div>
 
 <main class="container pb-5">
@@ -60,64 +42,5 @@
 </main>
 
 {% block scripts %}{% endblock %}
-<script>
-    const curtain = document.getElementById("daPageCurtain");
-    const curtainTitle = document.getElementById("daCurtainTitle");
-    const curtainStep = document.getElementById("daCurtainStep");
-
-    const routeMessages = {
-        "/gear": [
-            "Индексация каталога предметов .uti...",
-            "Загрузка формул скейлинга от уровня героя...",
-            "Расчёт пассивных бонусов и рун..."
-        ],
-        "/profile": [
-            "Чтение профилей героев и 59 характеристик...",
-            "Проверка изученных умений и снаряжения...",
-            "Сборка хроник Киркволла..."
-        ]
-    };
-
-    document.addEventListener("click", (e) => {
-        const link = e.target.closest("a[href]");
-        if (!link || e.ctrlKey || e.metaKey) return;
-        const href = link.getAttribute("href");
-        if (
-            !href || href.startsWith("#") || href.startsWith("http") ||
-            href.startsWith("blob:") || href.startsWith("data:") ||
-            link.hasAttribute("download") || link.dataset.noLoader === "1" ||
-            link.target === "_blank"
-        ) return;
-
-        e.preventDefault();
-        curtain.classList.add("active");
-
-        if (href.includes("/gear") || href.includes("/profile")) {
-            const route = href.includes("/gear") ? "/gear" : "/profile";
-            const steps = routeMessages[route];
-            if (curtainTitle) curtainTitle.textContent = route === "/gear" ? "Оружейная Киркволла..." : "Хроники героев...";
-            if (curtainStep) {
-                curtainStep.textContent = steps[0];
-                setTimeout(() => {
-                    curtainStep.textContent = steps[1];
-                }, 600);
-                setTimeout(() => {
-                    curtainStep.textContent = steps[2];
-                }, 1500);
-            }
-        } else {
-            if (curtainTitle) curtainTitle.textContent = "Открытие хроник...";
-            if (curtainStep) curtainStep.textContent = "";
-        }
-
-        setTimeout(() => {
-            window.location.href = href;
-        }, 280);
-    });
-
-    window.addEventListener("pageshow", () => {
-        curtain.classList.remove("active");
-    });
-</script>
 </body>
 </html>

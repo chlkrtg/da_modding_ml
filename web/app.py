@@ -6,7 +6,8 @@ import logging
 import os
 from typing import Any
 
-from flask import Flask, flash, render_template
+from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
+from flask import session as flask_session
 from flask_login import (
     LoginManager,
     current_user,
@@ -15,6 +16,7 @@ from flask_login import (
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import text as _sql_text
 
+from domain.i18n import get_translator
 from domain.user import User
 from infrastructure import models  # noqa: F401
 from infrastructure.bioware import (
@@ -54,6 +56,40 @@ logging.basicConfig(
 
 app = Flask(__name__, template_folder="templates")
 app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "dev-dragon-age-secret-key-change-me")
+
+
+@app.context_processor
+def inject_i18n() -> dict[str, Any]:
+    lang = str(flask_session.get("lang") or request.cookies.get("da2_lang") or "ru").lower()
+    if lang not in ("ru", "en"):
+        lang = "ru"
+    tr = get_translator(lang)
+    return {
+        "current_lang": lang,
+        "i18n": tr,
+        "all_i18n": {"ru": get_translator("ru"), "en": get_translator("en")},
+        "t": lambda key: tr.get(key, key),
+    }
+
+
+@app.route("/lang/<lang_code>", methods=["GET", "POST"], endpoint="set_language")
+def set_language(lang_code: str) -> Any:
+    norm_lang = lang_code.strip().lower()
+    if norm_lang not in ("ru", "en"):
+        norm_lang = "ru"
+    flask_session["lang"] = norm_lang
+    wants_json = (
+        request.args.get("ajax") == "1"
+        or request.is_json
+        or "application/json" in request.headers.get("Accept", "")
+    )
+    if wants_json:
+        resp: Any = jsonify({"lang": norm_lang, "i18n": get_translator(norm_lang)})
+    else:
+        resp = redirect(request.referrer or url_for("index"))
+    resp.set_cookie("da2_lang", norm_lang, max_age=60 * 60 * 24 * 365, samesite="Lax")
+    return resp
+
 
 csrf = CSRFProtect(app)
 login_manager = LoginManager(app)
@@ -96,7 +132,6 @@ app.add_url_rule(
     endpoint="logout",
     view_func=app.view_functions["auth_bp.logout"],
 )
-
 
 # Сохраняем короткие имена эндпоинтов для совместимости с url_for() во всех шаблонах
 app.add_url_rule("/gear", endpoint="gear_page", view_func=app.view_functions["gear_bp.gear_page"])

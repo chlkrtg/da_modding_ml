@@ -495,3 +495,29 @@ main.container {
     transform: scale(1);
   }
 }
+
+html, body {
+  background-color: #070505 !important;
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
+.da-page-curtain:not(.active) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: none !important;
+}
+
+.da-curtain-title {
+  letter-spacing: 0.22em;
+  font-size: 2rem;
+  text-align: center;
+}
+
+.da-curtain-step {
+  color: #b3a594;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
