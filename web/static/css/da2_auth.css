@@ -253,8 +253,17 @@
   text-align: center;
 }
 
-/* === Адаптация под ноутбуки (1280px - 1440px и масштаб Windows 125%-150%) === */
-@media (max-width: 1440px) {
+.da-auth-footer-row {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  margin-top: 1.3rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(212, 175, 99, 0.2);
+}
+
+/* === Адаптация под ноутбуки (1280px - 1480px и масштаб Windows 125%-150%) === */
+@media (max-width: 1480px) {
   .da-auth-stage {
     padding: 1rem;
     justify-content: flex-start;

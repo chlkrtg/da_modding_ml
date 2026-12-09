@@ -1,83 +1,58 @@
 {% extends "base.html" %}
+{% block title %}{{ t('about_page_title') }}{% endblock %}
+{% block body_class %}da-info-page{% endblock %}
 {% block content %}
 <div class="da-auth-stage">
-    <div class="da-auth-wrap">
-        <!-- Крупный заголовок с гербом по центру над рамкой -->
-        <div class="da-auth-header">
-            <span class="da-title da-auth-title">
-                {{ title or ('Регистрация профиля' if mode == 'register' else 'Вход в профиль') }}
-            </span>
+    <div class="da-auth-wrap da-info-wrap">
+        <div class="da-info-header">
+            <span class="da-title da-info-title">{{ t('about_heading') }}</span>
         </div>
-        <div class="da-auth-frame">
-            <div class="da-auth-body">
-                <div class="da-frame-title">
-                    <span>{{ 'Новая летопись' if mode == 'register' else 'Авторизация героя' }}</span>
-                    <span>Kirkwall</span>
+
+        <div class="da-auth-frame da-info-frame">
+            <div class="da-auth-body da-info-body">
+                <div class="da-frame-title da-info-frame-title">
+                    <span>Dragon Age II Modding ML Suite</span>
+                    <span>{{ t('about_subtitle') }}</span>
                 </div>
 
-                <form method="POST" novalidate>
-                    {{ form.hidden_tag() }}
+                <div class="da-info-scroll">
+                    <p class="da-info-p">{{ t('about_intro') | safe }}</p>
 
-                    <div class="mb-4">
-                        <label class="da-auth-label">
-                            {{ form.username.label.text }}
-                        </label>
-                        {{ form.username(class="da-auth-input", placeholder="Введите имя профиля (например, Hawke)...")
-                        }}
+                    <h5 class="text-gold text-uppercase da-info-h5">{{ t('about_h_features') }}</h5>
+                    <div class="da-about-grid">
+                        <div class="da-about-tile">
+                            <div class="da-about-tile-title">{{ t('about_t1_title') }}</div>
+                            <div class="da-about-tile-text">{{ t('about_t1_text') | safe }}</div>
+                        </div>
+
+                        <div class="da-about-tile">
+                            <div class="da-about-tile-title">{{ t('about_t2_title') }}</div>
+                            <div class="da-about-tile-text">{{ t('about_t2_text') | safe }}</div>
+                        </div>
+
+                        <div class="da-about-tile">
+                            <div class="da-about-tile-title">{{ t('about_t3_title') }}</div>
+                            <div class="da-about-tile-text">{{ t('about_t3_text') | safe }}</div>
+                        </div>
+
+                        <div class="da-about-tile">
+                            <div class="da-about-tile-title">{{ t('about_t4_title') }}</div>
+                            <div class="da-about-tile-text">{{ t('about_t4_text') | safe }}</div>
+                        </div>
                     </div>
 
-                    <div class="mb-4">
-                        <label class="da-auth-label">
-                            {{ form.password.label.text }}
-                        </label>
-                        {{ form.password(class="da-auth-input", placeholder="Введите пароль...") }}
-                    </div>
+                    <h5 class="text-gold text-uppercase da-info-h5">{{ t('about_h_arch') }}</h5>
+                    <p class="da-info-p-tight">{{ t('about_arch_text') | safe }}</p>
 
-                    {% if mode == 'register' and form.agree_privacy is defined %}
-                    <div class="da-auth-consent">
-                        <label class="da-auth-consent-label">
-                            {{ form.agree_privacy() }}
-                            <span>
-                  Я принимаю <a href="{{ url_for('privacy_page') }}" target="_blank" class="da-auth-consent-link">Политику конфиденциальности</a> и даю согласие на обработку персональных данных.
-                </span>
-                        </label>
-                    </div>
-                    {% endif %}
+                    <div class="da-about-soul-quote">{{ t('about_quote') }}</div>
+                </div>
 
-                    <!-- Единый блок ошибок и уведомлений по центру прямо над кнопками -->
-                    {% set flash_msgs = get_flashed_messages(with_categories=true) %}
-                    {% if flash_msgs or form.username.errors or form.password.errors or (mode == 'register' and
-                    form.agree_privacy is defined and form.agree_privacy.errors) %}
-                    <div class="da-auth-alert">
-                        {% for _, msg in flash_msgs %}
-                        <div>{{ msg }}</div>
-                        {% endfor %}
-                        {% if form.username.errors %}
-                        <div>Укажите имя героя (от 3 до 64 символов)</div>
-                        {% endif %}
-                        {% if form.password.errors %}
-                        <div>Укажите пароль (не менее 4 символов)</div>
-                        {% endif %}
-                        {% if mode == 'register' and form.agree_privacy is defined and form.agree_privacy.errors %}
-                        <div>Необходимо согласиться с Политикой конфиденциальности и обработкой ПД</div>
-                        {% endif %}
-                    </div>
-                    {% endif %}
-
-                    <div class="da-auth-actions pt-1">
-                        {% if mode == 'register' %}
-                        <button type="submit" class="da-nav-btn">Создать</button>
-                        <a href="{{ url_for('login') }}" class="da-nav-btn">Уже есть профиль</a>
-                        {% else %}
-                        <button type="submit" class="da-nav-btn">Войти</button>
-                        <a href="{{ url_for('register') }}" class="da-nav-btn">Создать героя</a>
-                        {% endif %}
-                    </div>
-                </form>
-
-                <div style="display: flex; justify-content: flex-end; width: 100%; margin-top: 1.3rem; padding-top: 0.75rem; border-top: 1px solid rgba(212, 175, 99, 0.2);">
-                    <a href="{{ url_for('index') }}" class="da-auth-back-link">
-                        Вернуться в главное меню →
+                <div class="da-info-footer-actions">
+                    <a href="{{ url_for('privacy_page') }}" class="da-auth-back-link">
+                        {{ t('footer_privacy') }}
+                    </a>
+                    <a href="{{ url_for('index') }}" class="da-nav-btn da-info-nav-btn">
+                        {{ t('to_main_menu') }}
                     </a>
                 </div>
             </div>

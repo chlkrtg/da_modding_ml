@@ -9,22 +9,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const curtainTitle = document.getElementById("daCurtainTitle");
     const curtainStep = document.getElementById("daCurtainStep");
-    const labels = JSON.parse(curtain.dataset.i18n || "{}");
 
-    const routeMessages = {
-        "/gear": [
-            labels.curtain_gear_s1 || "Индексация каталога предметов .uti...",
-            labels.curtain_gear_s2 || "Загрузка формул скейлинга от уровня героя...",
-            labels.curtain_gear_s3 || "Расчёт пассивных бонусов и рун..."
-        ],
-        "/profile": [
-            labels.curtain_prof_s1 || "Чтение профилей героев и 59 характеристик...",
-            labels.curtain_prof_s2 || "Проверка изученных умений и снаряжения...",
-            labels.curtain_prof_s3 || "Сборка хроник Киркволла..."
-        ]
-    };
-
-    document.addEventListener("click", (e) => {
+        document.addEventListener("click", (e) => {
         const link = e.target.closest("a[href]");
         if (!link || e.ctrlKey || e.metaKey) return;
         const href = link.getAttribute("href");
@@ -34,6 +20,20 @@ document.addEventListener("DOMContentLoaded", () => {
             link.hasAttribute("download") || link.dataset.noLoader === "1" ||
             link.target === "_blank"
         ) return;
+
+        const labels = JSON.parse(curtain.dataset.i18n || "{}");
+        const routeMessages = {
+            "/gear": [
+                labels.curtain_gear_s1 || "Индексация каталога предметов .uti...",
+                labels.curtain_gear_s2 || "Загрузка формул скейлинга от уровня героя...",
+                labels.curtain_gear_s3 || "Расчёт пассивных бонусов и рун..."
+            ],
+            "/profile": [
+                labels.curtain_prof_s1 || "Чтение профилей героев и 59 характеристик...",
+                labels.curtain_prof_s2 || "Проверка изученных умений и снаряжения...",
+                labels.curtain_prof_s3 || "Сборка хроник Киркволла..."
+            ]
+        };
 
         e.preventDefault();
         curtain.classList.add("active");

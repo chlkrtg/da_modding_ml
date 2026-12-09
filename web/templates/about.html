@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}О приложении — Dragon Age Modding ML Suite{% endblock %}
+{% block title %}{{ 'About — Dragon Age Modding ML Suite' if current_lang == 'en' else 'О приложении — Dragon Age Modding ML Suite' }}{% endblock %}
 {% block body_class %}da-info-page{% endblock %}
 {% block content %}
 <div class="da-auth-stage">
     <div class="da-auth-wrap da-info-wrap">
         <div class="da-info-header">
             <span class="da-title da-info-title">
-                О приложении
+                {{ 'About the Application' if current_lang == 'en' else 'О приложении' }}
             </span>
         </div>
 
@@ -14,10 +14,63 @@
             <div class="da-auth-body da-info-body">
                 <div class="da-frame-title da-info-frame-title">
                     <span>Dragon Age II Modding ML Suite</span>
-                    <span>Хроники Киркволла</span>
+                    <span>{{ 'Kirkwall Chronicles' if current_lang == 'en' else 'Хроники Киркволла' }}</span>
                 </div>
 
                 <div class="da-info-scroll">
+                    {% if current_lang == 'en' %}
+                    <p class="da-info-p">
+                        <strong>Dragon Age Modding ML Suite</strong> is a specialized workspace for analyzing game mechanics,
+                        calculating character stats, and building mods for <strong>Dragon Age II</strong>, combining native
+                        Eclipse / Lycium engine binary parsers with machine learning models.
+                    </p>
+
+                    <h5 class="text-gold text-uppercase da-info-h5">Features & Modules</h5>
+                    <div class="da-about-grid">
+                        <div class="da-about-tile">
+                            <div class="da-about-tile-title">1. Archivist Chat (ML + LLM)</div>
+                            <div class="da-about-tile-text">
+                                Three specialized modes: <strong>Refactoring</strong> (translating ability concepts into <code>.gda</code> parameters and <code>.xml</code> descriptions),
+                                <strong>Codex & Lore</strong> (RAG search across 5,200+ Thedas lore entries), and <strong>Synthesis & Balance</strong> (generating <code>UPGRADE</code> nodes).
+                            </div>
+                        </div>
+
+                        <div class="da-about-tile">
+                            <div class="da-about-tile-title">2. Ability Tree Editor</div>
+                            <div class="da-about-tile-text">
+                                Visual talent tree constructor for Warrior, Rogue, and Mage, including custom specializations,
+                                prerequisites, passives, persistent AoE zones, and export to <code>.gda</code> / <code>.xml</code> / <code>.zip</code> / <code>.tlk</code>.
+                            </div>
+                        </div>
+
+                        <div class="da-about-tile">
+                            <div class="da-about-tile-title">3. Equipment & Stat Calculator</div>
+                            <div class="da-about-tile-text">
+                                Item catalog parsed from <code>.uti</code> files with authentic DA2 hero-level scaling formulas,
+                                rune sockets, and custom item import.
+                            </div>
+                        </div>
+
+                        <div class="da-about-tile">
+                            <div class="da-about-tile-title">4. Profile & .das Save Parser</div>
+                            <div class="da-about-tile-text">
+                                Direct binary parsing of <code>.das</code> save files: importing Hawke and companions with all 59 stats,
+                                learned abilities, and equipped gear with runes.
+                            </div>
+                        </div>
+                    </div>
+
+                    <h5 class="text-gold text-uppercase da-info-h5">Architecture & Purpose</h5>
+                    <p class="da-info-p-tight">
+                        Modding Dragon Age II usually requires manual editing of dozens of GDA tables, TLK string tables, and GFF structures.
+                        This suite automates the workflow using fast local ML models (prototype search, balance & lore classifiers) paired
+                        with the 7B <strong>Qwen 2.5</strong> language model grounded in a Thedas knowledge base.
+                    </p>
+
+                    <div class="da-about-soul-quote">
+                        Crafted with soul in this mad world!
+                    </div>
+                    {% else %}
                     <p class="da-info-p">
                         <strong>Dragon Age Modding ML Suite</strong> — это специализированная рабочая среда для анализа игровых
                         механик, расчёта характеристик персонажей и создания модификаций для <strong>Dragon Age II</strong>,
@@ -69,14 +122,15 @@
                     <div class="da-about-soul-quote">
                         Сделано с душой в этом безумном мире!
                     </div>
+                    {% endif %}
                 </div>
 
                 <div class="da-info-footer-actions">
                     <a href="{{ url_for('privacy_page') }}" class="da-auth-back-link">
-                        Политика конфиденциальности и Cookies
+                        {{ t('footer_privacy') }}
                     </a>
                     <a href="{{ url_for('index') }}" class="da-nav-btn da-info-nav-btn">
-                        В главное меню →
+                        {{ t('to_main_menu') }}
                     </a>
                 </div>
             </div>
