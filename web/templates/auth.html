@@ -1,58 +1,82 @@
 {% extends "base.html" %}
-{% block title %}{{ t('about_page_title') }}{% endblock %}
-{% block body_class %}da-info-page{% endblock %}
 {% block content %}
 <div class="da-auth-stage">
-    <div class="da-auth-wrap da-info-wrap">
-        <div class="da-info-header">
-            <span class="da-title da-info-title">{{ t('about_heading') }}</span>
+    <div class="da-auth-wrap">
+        <div class="da-auth-header">
+            <span class="da-title da-auth-title">
+                {{ t('auth_reg_title') if mode == 'register' else t('auth_login_title') }}
+            </span>
         </div>
-
-        <div class="da-auth-frame da-info-frame">
-            <div class="da-auth-body da-info-body">
-                <div class="da-frame-title da-info-frame-title">
-                    <span>Dragon Age II Modding ML Suite</span>
-                    <span>{{ t('about_subtitle') }}</span>
+        <div class="da-auth-frame">
+            <div class="da-auth-body">
+                <div class="da-frame-title">
+                    <span>{{ t('auth_reg_sub') if mode == 'register' else t('auth_login_sub') }}</span>
+                    <span>Kirkwall</span>
                 </div>
 
-                <div class="da-info-scroll">
-                    <p class="da-info-p">{{ t('about_intro') | safe }}</p>
+                <form method="POST" novalidate>
+                    {{ form.hidden_tag() }}
 
-                    <h5 class="text-gold text-uppercase da-info-h5">{{ t('about_h_features') }}</h5>
-                    <div class="da-about-grid">
-                        <div class="da-about-tile">
-                            <div class="da-about-tile-title">{{ t('about_t1_title') }}</div>
-                            <div class="da-about-tile-text">{{ t('about_t1_text') | safe }}</div>
-                        </div>
-
-                        <div class="da-about-tile">
-                            <div class="da-about-tile-title">{{ t('about_t2_title') }}</div>
-                            <div class="da-about-tile-text">{{ t('about_t2_text') | safe }}</div>
-                        </div>
-
-                        <div class="da-about-tile">
-                            <div class="da-about-tile-title">{{ t('about_t3_title') }}</div>
-                            <div class="da-about-tile-text">{{ t('about_t3_text') | safe }}</div>
-                        </div>
-
-                        <div class="da-about-tile">
-                            <div class="da-about-tile-title">{{ t('about_t4_title') }}</div>
-                            <div class="da-about-tile-text">{{ t('about_t4_text') | safe }}</div>
-                        </div>
+                    <div class="mb-4">
+                        <label class="da-auth-label">
+                            {{ t('auth_user_label') }}
+                        </label>
+                        {{ form.username(class="da-auth-input", placeholder=t('auth_user_ph')) }}
                     </div>
 
-                    <h5 class="text-gold text-uppercase da-info-h5">{{ t('about_h_arch') }}</h5>
-                    <p class="da-info-p-tight">{{ t('about_arch_text') | safe }}</p>
+                    <div class="mb-4">
+                        <label class="da-auth-label">
+                            {{ t('auth_pass_label') }}
+                        </label>
+                        {{ form.password(class="da-auth-input", placeholder=t('auth_pass_ph')) }}
+                    </div>
 
-                    <div class="da-about-soul-quote">{{ t('about_quote') }}</div>
-                </div>
+                    {% if mode == 'register' and form.agree_privacy is defined %}
+                    <div class="da-auth-consent">
+                        <label class="da-auth-consent-label">
+                            {{ form.agree_privacy() }}
+                            <span>
+                                {{ t('auth_consent_pre') }}
+                                <a href="{{ url_for('privacy_page') }}" target="_blank" class="da-auth-consent-link">{{ t('auth_consent_link') }}</a>
+                                {{ t('auth_consent_post') }}
+                            </span>
+                        </label>
+                    </div>
+                    {% endif %}
 
-                <div class="da-info-footer-actions">
-                    <a href="{{ url_for('privacy_page') }}" class="da-auth-back-link">
-                        {{ t('footer_privacy') }}
-                    </a>
-                    <a href="{{ url_for('index') }}" class="da-nav-btn da-info-nav-btn">
-                        {{ t('to_main_menu') }}
+                    {% set flash_msgs = get_flashed_messages(with_categories=true) %}
+                    {% if flash_msgs or form.username.errors or form.password.errors or (mode == 'register' and
+                    form.agree_privacy is defined and form.agree_privacy.errors) %}
+                    <div class="da-auth-alert">
+                        {% for _, msg in flash_msgs %}
+                        <div>{{ msg }}</div>
+                        {% endfor %}
+                        {% if form.username.errors %}
+                        <div>{{ t('auth_err_user') }}</div>
+                        {% endif %}
+                        {% if form.password.errors %}
+                        <div>{{ t('auth_err_pass') }}</div>
+                        {% endif %}
+                        {% if mode == 'register' and form.agree_privacy is defined and form.agree_privacy.errors %}
+                        <div>{{ t('auth_err_consent') }}</div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    <div class="da-auth-actions pt-1">
+                        {% if mode == 'register' %}
+                        <button type="submit" class="da-nav-btn">{{ t('auth_btn_create') }}</button>
+                        <a href="{{ url_for('login') }}" class="da-nav-btn">{{ t('auth_btn_have_acc') }}</a>
+                        {% else %}
+                        <button type="submit" class="da-nav-btn">{{ t('auth_btn_login') }}</button>
+                        <a href="{{ url_for('register') }}" class="da-nav-btn">{{ t('auth_btn_new_acc') }}</a>
+                        {% endif %}
+                    </div>
+                </form>
+
+                <div class="da-auth-footer-row">
+                    <a href="{{ url_for('index') }}" class="da-auth-back-link">
+                        {{ t('back_to_menu') }}
                     </a>
                 </div>
             </div>
