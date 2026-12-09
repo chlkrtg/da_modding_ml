@@ -1,16 +1,31 @@
 /* Инициализация сессии заставки и кинематографичных переходов между страницами */
+document.documentElement.classList.add("da-page-loading");
+
 if (sessionStorage.getItem("da2_menu_entered") === "1") {
     document.documentElement.classList.add("da2-already-entered");
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+    const revealPage = () => {
+        requestAnimationFrame(() => {
+            document.documentElement.classList.remove("da-page-loading");
+        });
+    };
+
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(revealPage);
+    } else {
+        window.addEventListener("load", revealPage, {once: true});
+    }
+    setTimeout(revealPage, 600);
+
     const curtain = document.getElementById("daPageCurtain");
     if (!curtain) return;
 
     const curtainTitle = document.getElementById("daCurtainTitle");
     const curtainStep = document.getElementById("daCurtainStep");
 
-        document.addEventListener("click", (e) => {
+    document.addEventListener("click", (e) => {
         const link = e.target.closest("a[href]");
         if (!link || e.ctrlKey || e.metaKey) return;
         const href = link.getAttribute("href");
@@ -48,18 +63,25 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             if (curtainStep) {
                 curtainStep.textContent = steps[0];
-                setTimeout(() => { curtainStep.textContent = steps[1]; }, 600);
-                setTimeout(() => { curtainStep.textContent = steps[2]; }, 1500);
+                setTimeout(() => {
+                    curtainStep.textContent = steps[1];
+                }, 600);
+                setTimeout(() => {
+                    curtainStep.textContent = steps[2];
+                }, 1500);
             }
         } else {
             if (curtainTitle) curtainTitle.textContent = labels.curtain_opening || "Открытие хроник...";
             if (curtainStep) curtainStep.textContent = "";
         }
 
-        setTimeout(() => { window.location.href = href; }, 280);
+        setTimeout(() => {
+            window.location.href = href;
+        }, 280);
     });
 
     window.addEventListener("pageshow", () => {
         curtain.classList.remove("active");
+        document.documentElement.classList.remove("da-page-loading");
     });
 });

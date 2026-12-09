@@ -4,7 +4,18 @@
     src: url("../fonts/myriadpro-regular.ttf") format("truetype");
     font-weight: normal;
     font-style: normal;
-    font-display: swap;
+    font-display: block;
+}
+
+main.container {
+  opacity: 1;
+  transition: opacity 0.35s ease;
+}
+
+html.da-page-loading main.container {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: none !important;
 }
 
 :root {
@@ -443,15 +454,6 @@ body {
     border-left: 1px solid rgba(150, 118, 58, 0.35);
 }
 
-@keyframes daPageFade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-main.container {
-  animation: daPageFade 0.35s ease both;
-}
-
 @keyframes daInkAppear {
   from {
     opacity: 0;
@@ -520,4 +522,16 @@ html, body {
   font-size: 0.95rem;
   letter-spacing: 0.08em;
   text-align: center;
+}
+
+.da-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  background-color: #070505;
+  overflow: hidden;
+}
+
+html.da2-already-entered .da-splash-overlay {
+  display: none !important;
 }
