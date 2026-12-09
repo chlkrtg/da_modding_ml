@@ -7,59 +7,53 @@ from typing import Any
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from domain.ability_tree import CLASS_META
+from domain.i18n import get_translator
 from infrastructure.bioware import DA2_STAT_NAMES, parse_das_save
 from infrastructure.models import EquipmentItemModel
 from infrastructure.repositories import SqlAlchemyProfileRepository
 from services.item_catalog_service import resolve_uti_presentation
 
-STAT_GROUPS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
+STAT_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
-        "Основные характеристики",
+        "prof_grp_primary",
+        ("Strength", "Dexterity", "Magic", "Cunning", "Willpower", "Constitution"),
+    ),
+    (
+        "prof_grp_combat",
         (
-            ("Strength", "Сила"),
-            ("Dexterity", "Ловкость"),
-            ("Magic", "Магия"),
-            ("Cunning", "Хитрость"),
-            ("Willpower", "Сила воли"),
-            ("Constitution", "Телосложение"),
+            "Health",
+            "Mana",
+            "Attack_Absolute",
+            "Defense_Absolute",
+            "Armor_Scaled",
+            "Critical_Hit_Chance_Bonus",
+            "Damage_Critical_Bonus_Factor",
+            "Animation_Speed_Modifier",
+            "Damage_Physical_Bonus_Factor",
+            "Damage_Ability_Bonus_Factor",
+            "Damage_Resistance",
+            "Magic_Resistance",
+            "Force_Resistance",
         ),
     ),
     (
-        "Ресурсы и боевые показатели",
+        "prof_grp_resist",
         (
-            ("Health", "Здоровье"),
-            ("Mana", "Мана / Выносливость"),
-            ("Attack_Absolute", "Атака"),
-            ("Defense_Absolute", "Защита"),
-            ("Armor_Scaled", "Броня"),
-            ("Critical_Hit_Chance_Bonus", "Шанс крит. удара (%)"),
-            ("Damage_Critical_Bonus_Factor", "Крит. урон (%)"),
-            ("Animation_Speed_Modifier", "Скорость атаки (%)"),
-            ("Damage_Physical_Bonus_Factor", "Физический урон (%)"),
-            ("Damage_Ability_Bonus_Factor", "Урон от способностей (%)"),
-            ("Damage_Resistance", "Сопротивление урону (%)"),
-            ("Magic_Resistance", "Сопротивление магии (%)"),
-            ("Force_Resistance", "Устойчивость к отбрасыванию"),
+            "Fire_Resistance_Scaled",
+            "Cold_Resistance_Scaled",
+            "Electricity_Resistance_Scaled",
+            "Nature_Resistance_Scaled",
+            "Spirit_Resistance_Scaled",
         ),
     ),
     (
-        "Сопротивления стихиям (Резисты)",
+        "prof_grp_elem",
         (
-            ("Fire_Resistance_Scaled", "Сопротивление огню"),
-            ("Cold_Resistance_Scaled", "Сопротивление холоду"),
-            ("Electricity_Resistance_Scaled", "Сопротивление электричеству"),
-            ("Nature_Resistance_Scaled", "Сопротивление силам природы"),
-            ("Spirit_Resistance_Scaled", "Сопротивление магии духа"),
-        ),
-    ),
-    (
-        "Стихийный урон",
-        (
-            ("Damage_Fire_Bonus_Factor", "Урон от огня (%)"),
-            ("Damage_Cold_Bonus_Factor", "Урон от холода (%)"),
-            ("Damage_Electricity_Bonus_Factor", "Урон от электричества (%)"),
-            ("Damage_Nature_Bonus_Factor", "Урон от сил природы (%)"),
-            ("Damage_Spirit_Bonus_Factor", "Урон от магии духа (%)"),
+            "Damage_Fire_Bonus_Factor",
+            "Damage_Cold_Bonus_Factor",
+            "Damage_Electricity_Bonus_Factor",
+            "Damage_Nature_Bonus_Factor",
+            "Damage_Spirit_Bonus_Factor",
         ),
     ),
 )
@@ -113,17 +107,24 @@ class ProfileService:
     def __init__(self, repo: SqlAlchemyProfileRepository) -> None:
         self._repo = repo
 
-    def get_page_context(self, user_id: int) -> dict[str, Any]:
+    def get_page_context(self, user_id: int, lang: str = "ru") -> dict[str, Any]:
         """Собирает данные для страницы /profile."""
+        tr = get_translator(lang)
         self._repo.schedule_items_sync(user_id)
         counts = self._repo.get_summary_counts(user_id)
-
         chars_data = self._repo.list_characters(user_id)
 
         mod_names = counts["mod_names"]
         ab_names = counts["ab_names"]
         items_count = counts["items_count"]
-        char_lines = [f"{c['name']} · {c['class_key']} (Ур. {c['level']})" for c in chars_data]
+        lvl_lbl = tr["prof_lvl_short"]
+        char_lines = [
+            (
+                f"{c['name']} · {tr.get('prof_class_' + c['class_key'], c['class_key'])}"
+                f" ({lvl_lbl} {c['level']})"
+            )
+            for c in chars_data
+        ]
 
         summary_data: dict[str, Any] = {
             "mods_count": counts["mods_count"],
@@ -131,12 +132,12 @@ class ProfileService:
             "characters_count": len(chars_data),
             "items_count": items_count,
             "details": {
-                "mods": mod_names if mod_names else ["Созданных модулей пока нет"],
-                "abilities": ab_names if ab_names else ["Пользовательских способностей пока нет"],
-                "characters": char_lines if char_lines else ["Персонажи ещё не созданы"],
+                "mods": mod_names if mod_names else [tr["prof_sum_no_mods"]],
+                "abilities": ab_names if ab_names else [tr["prof_sum_no_abs"]],
+                "characters": char_lines if char_lines else [tr["prof_sum_no_chars"]],
                 "items": [
-                    f"Всего в каталоге: {items_count} шт.",
-                    "Синхронизировано из data/uti/ и .das",
+                    tr["prof_sum_items_cnt"].format(count=items_count),
+                    tr["prof_sum_items_sync"],
                 ],
             },
         }
@@ -148,20 +149,26 @@ class ProfileService:
         }
 
     def change_password(
-        self, user_id: int, old_pass: str, new_pass: str, confirm_pass: str
+        self,
+        user_id: int,
+        old_pass: str,
+        new_pass: str,
+        confirm_pass: str,
+        lang: str = "ru",
     ) -> tuple[bool, str]:
         """Проверяет и обновляет пароль пользователя."""
+        tr = get_translator(lang)
         if len(new_pass) < 6:
-            return False, "Новый пароль должен содержать не менее 6 символов."
+            return False, tr["prof_pwd_short"]
         if new_pass != confirm_pass:
-            return False, "Новые пароли не совпадают."
+            return False, tr["prof_pwd_mismatch"]
 
         current_hash = self._repo.get_user_password_hash(user_id)
         if current_hash is None or not check_password_hash(current_hash, old_pass):
-            return False, "Неверный текущий пароль."
+            return False, tr["prof_pwd_wrong_old"]
 
         self._repo.update_user_password_hash(user_id, generate_password_hash(new_pass))
-        return True, "Пароль успешно обновлён."
+        return True, tr["prof_pwd_ok"]
 
     def create_character(self, user_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         """Создаёт нового героя вручную."""
@@ -177,7 +184,7 @@ class ProfileService:
             for s_name, s_val in incoming_stats.items():
                 if s_name in stats:
                     raw_num = s_val.get("base") if isinstance(s_val, dict) else s_val
-                    num = float(raw_num or 0.0)
+                    num = max(-9999.0, min(9999.0, round(float(raw_num or 0.0), 2)))
                     stats[s_name] = {"base": num, "modifier": 0.0, "current": num}
 
         data = {
@@ -218,7 +225,7 @@ class ProfileService:
                         "current": float(s_val.get("current") or s_val.get("base") or 0.0),
                     }
                 else:
-                    num = float(s_val or 0.0)
+                    num = max(-9999.0, min(9999.0, round(float(s_val or 0.0), 2)))
                     prev = merged_stats.get(s_name) or {}
                     mod_v = float(prev.get("modifier") or 0.0)
                     merged_stats[s_name] = {"base": num, "modifier": mod_v, "current": num + mod_v}
@@ -241,6 +248,7 @@ class ProfileService:
         filename: str,
         raw_bytes: bytes,
         include_companions: bool = False,
+        lang: str = "ru",
     ) -> dict[str, Any]:
         """Импортирует главного героя, его экипировку (с рунами) и спутников из .das."""
         parsed = parse_das_save(raw_bytes)
@@ -397,6 +405,7 @@ class ProfileService:
         main_char.equipped_items = equipped_slots
         created.append(self._repo.save_character_model(main_char))
 
+        tr = get_translator(lang)
         companions_list = parsed.get("companions") or ()
         if include_companions:
             for comp in companions_list:
@@ -407,13 +416,13 @@ class ProfileService:
                 comp_char = self._repo.add_character_and_flush(
                     user_id,
                     {
-                        "name": str(comp.get("name") or "Спутник"),
+                        "name": str(comp.get("name") or "Companion"),
                         "class_key": c_cls,
                         "level": int(comp.get("level") or hero["level"]),
                         "attributes": c_stats,
                         "learned_abilities": empty_abs,
                         "equipped_items": {},
-                        "source_save": f"{filename} (спутник)",
+                        "source_save": f"{filename} {tr['prof_companion_tag']}",
                     },
                 )
                 created.append(comp_char.to_dict())

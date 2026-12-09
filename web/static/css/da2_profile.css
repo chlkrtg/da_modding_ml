@@ -200,6 +200,16 @@
     text-align: center;
 }
 
+.da-empty-hero-title {
+    font-size: 1.15rem;
+}
+
+#heroEditorEmpty[hidden],
+#heroEditorCard[hidden],
+#profileStatTooltip[hidden] {
+    display: none !important;
+}
+
 #heroEditorCard {
     width: 100%;
 }

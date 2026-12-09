@@ -2,7 +2,19 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, Response, flash, jsonify, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    Response,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+from flask import (
+    session as flask_session,
+)
 from flask_login import current_user, login_required
 from werkzeug.wrappers import Response as WerkzeugResponse
 
@@ -11,12 +23,17 @@ from web.deps import get_profile_service
 profile_bp = Blueprint("profile_bp", __name__)
 
 
+def _current_lang() -> str:
+    lang = str(flask_session.get("lang") or request.cookies.get("da2_lang") or "ru").lower()
+    return lang if lang in ("ru", "en") else "ru"
+
+
 @profile_bp.route("/profile", methods=["GET"], endpoint="profile_page")
 @login_required
 def profile_page() -> str:
     """Страница профиля аккаунта, персонажей и импорта сохранений DA2."""
     with get_profile_service() as profile_svc:
-        ctx = profile_svc.get_page_context(current_user.id)
+        ctx = profile_svc.get_page_context(current_user.id, lang=_current_lang())
     return render_template("profile.html", **ctx)
 
 
@@ -32,7 +49,9 @@ def change_password() -> Response | WerkzeugResponse | tuple[Response, int]:
     confirm_pass = str(data.get("confirm_password") or "")
 
     with get_profile_service() as profile_svc:
-        ok, msg = profile_svc.change_password(current_user.id, old_pass, new_pass, confirm_pass)
+        ok, msg = profile_svc.change_password(
+            current_user.id, old_pass, new_pass, confirm_pass, lang=_current_lang()
+        )
 
     if wants_json:
         return jsonify({"ok": ok, "message": msg}), (200 if ok else 400)
@@ -94,6 +113,7 @@ def api_import_das_character() -> Response | tuple[Response, int]:
                 filename=str(uploaded.filename),
                 raw_bytes=raw_bytes,
                 include_companions=include_companions,
+                lang=_current_lang(),
             )
     except Exception as exc:
         return jsonify({"error": f"Не удалось разобрать файл сохранения: {exc}"}), 400

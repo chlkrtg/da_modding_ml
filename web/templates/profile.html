@@ -1,42 +1,38 @@
 {% extends "base.html" %}
-{% block title %}Профиль и Герои — Dragon Age II Modding Suite{% endblock %}
+{% block title %}{{ t('prof_page_title') }}{% endblock %}
 
 {% block content %}
-<!-- Атмосферный приглушённый видеофон из загрузочных экранов DA2 -->
 <div class="da-video-bg-wrap" aria-hidden="true">
     <video id="profileBgVideo" class="da-video-bg" autoplay loop muted playsinline preload="auto"></video>
     <div class="da-video-vignette"></div>
 </div>
 
-<!-- Верхняя шапка: заголовок слева, навигация строго справа -->
 <header class="da-profile-topbar">
     <div class="da-profile-brand">
-        <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt=""
-             class="da-profile-crest">
-        <span class="da-title mb-0 da-profile-heading">Профиль и Герои</span>
+        <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt="" class="da-profile-crest">
+        <span class="da-title mb-0 da-profile-heading">{{ t('prof_heading') }}</span>
     </div>
     <nav class="da-profile-nav">
-        <!-- Переключатель сцены видеофона -->
         <div class="da-bg-switcher">
-            <span class="small text-da-muted">Сцена фона:</span>
+            <span class="small text-da-muted">{{ t('prof_scene_lbl') }}</span>
             <select id="bgSceneSelect" class="da-gothic-select da-bg-select">
-                <option value="ls_hightown.mp4">Верхний город</option>
-                <option value="ls_hanged_man.mp4">Висельник</option>
-                <option value="ls_wilderness.mp4" selected>Галлы</option>
-                <option value="ls_deep_roads.mp4">Глубинные тропы</option>
-                <option value="ls_gallows.mp4">Казематы</option>
-                <option value="ls_kirkwall.mp4">Киркволл</option>
-                <option value="ls_darktown.mp4">Клоака</option>
-                <option value="ls_mage_crisis.mp4">Кризис</option>
-                <option value="ls_lowtown.mp4">Нижний город</option>
-                <option value="ls_cave.mp4">Пещера</option>
-                <option value="ls_prologue.mp4">Пролог</option>
-                <option value="none">Без видео</option>
+                <option value="ls_hightown.mp4">{{ t('prof_scene_hightown') }}</option>
+                <option value="ls_hanged_man.mp4">{{ t('prof_scene_hanged') }}</option>
+                <option value="ls_wilderness.mp4" selected>{{ t('prof_scene_wilderness') }}</option>
+                <option value="ls_deep_roads.mp4">{{ t('prof_scene_deeproads') }}</option>
+                <option value="ls_gallows.mp4">{{ t('prof_scene_gallows') }}</option>
+                <option value="ls_kirkwall.mp4">{{ t('prof_scene_kirkwall') }}</option>
+                <option value="ls_darktown.mp4">{{ t('prof_scene_darktown') }}</option>
+                <option value="ls_mage_crisis.mp4">{{ t('prof_scene_crisis') }}</option>
+                <option value="ls_lowtown.mp4">{{ t('prof_scene_lowtown') }}</option>
+                <option value="ls_cave.mp4">{{ t('prof_scene_cave') }}</option>
+                <option value="ls_prologue.mp4">{{ t('prof_scene_prologue') }}</option>
+                <option value="none">{{ t('prof_scene_none') }}</option>
             </select>
         </div>
-        <a href="{{ url_for('gear_page') }}" class="da-nav-btn">Снаряжение</a>
-        <a href="{{ url_for('tree_page') }}" class="da-nav-btn">Древо способностей</a>
-        <a href="{{ url_for('index') }}" class="da-nav-btn">В меню</a>
+        <a href="{{ url_for('gear_page') }}" class="da-nav-btn">{{ t('prof_btn_gear') }}</a>
+        <a href="{{ url_for('tree_page') }}" class="da-nav-btn">{{ t('prof_btn_tree') }}</a>
+        <a href="{{ url_for('index') }}" class="da-nav-btn">{{ t('prof_btn_menu') }}</a>
     </nav>
 </header>
 
@@ -44,163 +40,159 @@
      data-characters='{{ characters | tojson | safe }}'
      data-csrf="{{ csrf_token() }}"
      data-video-base="{{ url_for('static', filename='video/') }}"
-     data-items-count="{{ summary.items_count }}">
+     data-items-count="{{ summary.items_count }}"
+     data-i18n="{{ i18n | tojson | forceescape }}">
 
-    <!-- Левая колонка: Герои, Импорт .das, Сворачиваемый аккаунт -->
     <aside class="da-profile-sidebar">
         <div class="da-sidebar-inner">
             <div class="da-profile-card">
                 <div class="da-profile-title d-flex justify-content-between align-items-center">
-                    <span>◆ Мои герои</span>
-                    <button type="button" id="newHeroBtn" class="da-nav-btn da-btn-compact">+ Создать</button>
+                    <span>{{ t('prof_my_heroes') }}</span>
+                    <button type="button" id="newHeroBtn" class="da-nav-btn da-btn-compact">{{ t('prof_btn_create') }}
+                    </button>
                 </div>
                 <div id="heroListContainer"></div>
             </div>
 
             <div class="da-profile-card">
-                <div class="da-profile-title">◆ Импорт сохранения (.das)</div>
-                <p class="small text-da-muted mb-3">
-                    Загрузите файл сохранения Dragon Age II (<code>.das</code>) — система извлечёт Хоука,
-                    все характеристики, экипировку и изученные умения.
-                </p>
+                <div class="da-profile-title">{{ t('prof_das_title') }}</div>
+                <p class="small text-da-muted mb-3">{{ t('prof_das_desc') | safe }}</p>
                 <form id="dasImportForm" class="d-flex flex-column gap-2">
                     <label class="da-file-picker" for="dasFileInput">
-                        <span class="da-file-picker-btn">Выбрать .das</span>
-                        <span id="dasFileNameLabel" class="da-file-picker-name">Файл не выбран</span>
+                        <span class="da-file-picker-btn">{{ t('prof_das_pick') }}</span>
+                        <span id="dasFileNameLabel" class="da-file-picker-name">{{ t('prof_das_no_file') }}</span>
                         <input type="file" id="dasFileInput" accept=".das" required hidden>
                     </label>
                     <label class="da-export-check-row small mt-1">
                         <input type="checkbox" id="dasIncludeCompanions">
-                        <span>Импортировать также спутников отряда</span>
+                        <span>{{ t('prof_das_companions') }}</span>
                     </label>
-                    <button type="submit" class="da-nav-btn da-btn-gold w-100 mt-1">Загрузить сохранение</button>
+                    <button type="submit" class="da-nav-btn da-btn-gold w-100 mt-1">{{ t('prof_das_submit') }}</button>
                 </form>
                 <div id="dasImportStatus" class="small mt-2"></div>
             </div>
 
             <details class="da-profile-card da-account-details">
                 <summary class="da-profile-title da-account-summary">
-                    <span>◆ Учётная запись · <strong class="text-gold">{{ current_user.username }}</strong></span>
+                    <span>{{ t('prof_acc_title') }} <strong
+                            class="text-gold">{{ current_user.username }}</strong></span>
                     <span class="small text-da-muted">▾</span>
                 </summary>
                 <div class="pt-2">
                     <div class="da-stat-summary-grid" id="accountSummaryGrid">
                         <div class="da-stat-pill" tabindex="0"
-                             data-tt-title="Модули пользователя"
+                             data-tt-title="{{ t('prof_tt_mods') }}"
                              data-tt-lines='{{ summary.details["mods"] | tojson | safe }}'>
-                            <strong>{{ summary.mods_count }}</strong><span>Модулей</span>
+                            <strong>{{ summary.mods_count }}</strong><span>{{ t('prof_stat_mods') }}</span>
                         </div>
                         <div class="da-stat-pill" tabindex="0"
-                             data-tt-title="Пользовательские способности"
+                             data-tt-title="{{ t('prof_tt_abs') }}"
                              data-tt-lines='{{ summary.details["abilities"] | tojson | safe }}'>
-                            <strong>{{ summary.custom_abilities_count }}</strong><span>Способностей</span>
+                            <strong>{{ summary.custom_abilities_count }}</strong><span>{{ t('prof_stat_abs') }}</span>
                         </div>
                         <div class="da-stat-pill" tabindex="0"
-                             data-tt-title="Герои профиля"
+                             data-tt-title="{{ t('prof_tt_chars') }}"
                              data-tt-lines='{{ summary.details["characters"] | tojson | safe }}'>
-                            <strong>{{ summary.characters_count }}</strong><span>Персонажей</span>
+                            <strong>{{ summary.characters_count }}</strong><span>{{ t('prof_stat_chars') }}</span>
                         </div>
                         <div class="da-stat-pill" tabindex="0"
-                             data-tt-title="Каталог снаряжения"
+                             data-tt-title="{{ t('prof_tt_items') }}"
                              data-tt-lines='{{ summary.details["items"] | tojson | safe }}'>
-                            <strong>{{ summary.items_count }}</strong><span>Предметов</span>
+                            <strong>{{ summary.items_count }}</strong><span>{{ t('prof_stat_items') }}</span>
                         </div>
                     </div>
                     <form id="changePasswordForm" method="post" action="{{ url_for('change_password') }}"
                           class="d-flex flex-column gap-2">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="password" name="old_password" class="da-gothic-input"
-                               placeholder="Текущий пароль" required>
+                               placeholder="{{ t('prof_pwd_old_ph') }}" required>
                         <input type="password" name="new_password" class="da-gothic-input"
-                               placeholder="Новый пароль (от 6 симв.)" required>
+                               placeholder="{{ t('prof_pwd_new_ph') }}" required>
                         <input type="password" name="confirm_password" class="da-gothic-input"
-                               placeholder="Повторите новый пароль" required>
-                        <button type="submit" class="da-nav-btn w-100 mt-1">Сменить пароль</button>
+                               placeholder="{{ t('prof_pwd_conf_ph') }}" required>
+                        <button type="submit" class="da-nav-btn w-100 mt-1">{{ t('prof_pwd_submit') }}</button>
                         <div id="passwordChangeStatus" class="small mt-1"></div>
                     </form>
                 </div>
             </details>
         </div>
     </aside>
-
-    <!-- Правая колонка: Карточка героя со вкладками параметров -->
     <section class="da-profile-main">
         <div class="da-main-inner">
             <div id="heroEditorEmpty" class="da-profile-card text-center py-5">
-                <div class="text-gold mb-2" style="font-size:1.15rem;">Нет выбранного персонажа</div>
-                <div class="text-da-muted small mb-3">Создайте героя вручную или импортируйте сохранение .das слева.
-                </div>
-                <button type="button" id="emptyCreateHeroBtn" class="da-nav-btn da-btn-gold">+ Создать первого героя
+                <div class="text-gold mb-2 da-empty-hero-title">{{ t('prof_empty_title') }}</div>
+                <div class="text-da-muted small mb-3">{{ t('prof_empty_sub') }}</div>
+                <button type="button" id="emptyCreateHeroBtn" class="da-nav-btn da-btn-gold">{{ t('prof_empty_btn') }}
                 </button>
             </div>
 
-            <div id="heroEditorCard" class="da-profile-card" style="display:none;">
+            <div id="heroEditorCard" class="da-profile-card" hidden>
                 <div class="da-profile-title">
-                    <span id="heroCardHeader">◆ Параметры персонажа</span>
+                    <span id="heroCardHeader">{{ t('prof_card_header') }}</span>
                 </div>
 
-                <!-- Паспорт персонажа + кнопки действий справа -->
                 <div class="da-hero-passport mb-3">
                     <div class="da-hero-emblem" id="heroClassEmblem"
                          data-img-base="{{ url_for('static', filename='img/') }}">
                         <img id="heroClassImg" src="{{ url_for('static', filename='img/ico_mage_class.png') }}"
-                             alt="Класс персонажа">
+                             alt="{{ t('prof_lbl_class') }}">
                     </div>
                     <div class="da-passport-fields">
                         <div class="da-passport-field">
-                            <label class="small text-da-muted">Имя</label>
+                            <label class="small text-da-muted">{{ t('prof_lbl_name') }}</label>
                             <input type="text" id="heroNameInput" class="da-gothic-input w-100">
                         </div>
                         <div class="da-passport-field">
-                            <label class="small text-da-muted">Класс</label>
+                            <label class="small text-da-muted">{{ t('prof_lbl_class') }}</label>
                             <select id="heroClassSelect" class="da-gothic-select w-100">
                                 {% for ckey, cmeta in class_meta.items() %}
-                                <option value="{{ ckey }}">{{ cmeta.title }}</option>
+                                <option value="{{ ckey }}">{{ t('prof_class_' + ckey) }}</option>
                                 {% endfor %}
                             </select>
                         </div>
                         <div class="da-passport-field">
-                            <label class="small text-da-muted">Уровень</label>
+                            <label class="small text-da-muted">{{ t('prof_lbl_level') }}</label>
                             <input type="number" id="heroLevelInput" min="1" max="50" class="da-gothic-input w-100">
                         </div>
                     </div>
                     <div class="da-passport-actions">
-                        <a id="openInGearBtn" href="{{ url_for('gear_page') }}" class="da-nav-btn da-btn-compact">В
-                            снаряжение</a>
-                        <button type="button" id="saveHeroBtn" class="da-nav-btn da-btn-gold da-btn-compact">Сохранить
+                        <a id="openInGearBtn" href="{{ url_for('gear_page') }}" class="da-nav-btn da-btn-compact">{{
+                            t('prof_btn_to_gear') }}</a>
+                        <button type="button" id="saveHeroBtn" class="da-nav-btn da-btn-gold da-btn-compact">{{
+                            t('prof_btn_save') }}
                         </button>
-                        <button type="button" id="deleteHeroBtn" class="da-nav-btn da-btn-danger da-btn-compact">
-                            Удалить
+                        <button type="button" id="deleteHeroBtn" class="da-nav-btn da-btn-danger da-btn-compact">{{
+                            t('prof_btn_delete') }}
                         </button>
                     </div>
                 </div>
 
                 <div class="da-hero-meta-bar">
                     <div id="heroMetaInfo" class="small text-da-muted"></div>
-                    <label class="da-export-check-row small" style="cursor:pointer;">
+                    <label class="da-export-check-row small">
                         <input type="checkbox" id="includeEffectsToggle" checked>
-                        <span class="text-gold">С учётом эффектов и снаряжения</span>
+                        <span class="text-gold">{{ t('prof_with_effects') }}</span>
                     </label>
                 </div>
 
-                <!-- Вкладки категорий характеристик вместо длинного монолита -->
                 <div class="da-stat-tabs" id="profileStatTabs" role="tablist">
-                    {% for group_title, fields in stat_groups %}
+                    {% for group_key, fields in stat_groups %}
                     <button type="button"
                             class="da-stat-tab{% if loop.first %} active{% endif %}"
                             data-tab-idx="{{ loop.index0 }}">
-                        ◆ {{ group_title }}
+                        ◆ {{ t(group_key) }}
                     </button>
                     {% endfor %}
                 </div>
 
-                {% for group_title, fields in stat_groups %}
+                {% for group_key, fields in stat_groups %}
                 <div class="da-stat-tab-pane{% if loop.first %} active{% endif %}" data-pane-idx="{{ loop.index0 }}">
                     <div class="da-stats-grid">
-                        {% for stat_key, stat_label in fields %}
+                        {% for stat_key in fields %}
                         <div class="da-stat-field">
-                            <label for="stat_{{ stat_key }}">{{ stat_label }}</label>
-                            <input type="number" step="any" id="stat_{{ stat_key }}" data-stat-key="{{ stat_key }}"
+                            <label for="stat_{{ stat_key }}">{{ t('stat_' + stat_key) }}</label>
+                            <input type="number" min="-9999" max="9999" step="any" id="stat_{{ stat_key }}"
+                                   data-stat-key="{{ stat_key }}"
                                    class="da-gothic-input">
                         </div>
                         {% endfor %}
@@ -212,6 +204,9 @@
     </section>
 </div>
 
-<div id="profileStatTooltip" class="da-profile-tooltip" style="display:none;"></div>
+<div id="profileStatTooltip" class="da-profile-tooltip" hidden></div>
+{% endblock %}
+
+{% block scripts %}
 <script src="{{ url_for('static', filename='js/profile.js') }}"></script>
 {% endblock %}
