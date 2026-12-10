@@ -8,6 +8,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from domain.ability_tree import CLASS_META
 from domain.i18n import get_translator
+from domain.validators import validate_password
 from infrastructure.bioware import DA2_STAT_NAMES, parse_das_save
 from infrastructure.models import EquipmentItemModel
 from infrastructure.repositories import SqlAlchemyProfileRepository
@@ -158,14 +159,17 @@ class ProfileService:
     ) -> tuple[bool, str]:
         """Проверяет и обновляет пароль пользователя."""
         tr = get_translator(lang)
-        if len(new_pass) < 6:
+        ok_pass, _ = validate_password(new_pass)
+        if not ok_pass:
             return False, tr["prof_pwd_short"]
         if new_pass != confirm_pass:
             return False, tr["prof_pwd_mismatch"]
+        if old_pass == new_pass:
+            return False, tr["prof_pwd_same"]
 
         current_hash = self._repo.get_user_password_hash(user_id)
         if current_hash is None or not check_password_hash(current_hash, old_pass):
-            return False, tr["prof_pwd_wrong_old"]
+            return False, tr["prof_pwd_wrong"]
 
         self._repo.update_user_password_hash(user_id, generate_password_hash(new_pass))
         return True, tr["prof_pwd_ok"]

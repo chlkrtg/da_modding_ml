@@ -13,7 +13,16 @@ from wtforms import (
     SubmitField,
     TextAreaField,
 )
-from wtforms.validators import DataRequired, Length, NumberRange
+from wtforms.validators import DataRequired, Length, NumberRange, Regexp
+
+from domain.validators import (
+    PASSWORD_MAX_LEN,
+    PASSWORD_MIN_LEN,
+    PASSWORD_PATTERN,
+    USERNAME_MAX_LEN,
+    USERNAME_MIN_LEN,
+    USERNAME_PATTERN,
+)
 
 
 class AuthForm(FlaskForm):
@@ -21,11 +30,19 @@ class AuthForm(FlaskForm):
 
     username = StringField(
         "Имя пользователя",
-        validators=[DataRequired(), Length(min=3, max=64)],
+        validators=[
+            DataRequired(),
+            Length(min=USERNAME_MIN_LEN, max=USERNAME_MAX_LEN),
+            Regexp(USERNAME_PATTERN),
+        ],
     )
     password = PasswordField(
         "Пароль",
-        validators=[DataRequired(), Length(min=4, max=128)],
+        validators=[
+            DataRequired(),
+            Length(min=PASSWORD_MIN_LEN, max=PASSWORD_MAX_LEN),
+            Regexp(PASSWORD_PATTERN),
+        ],
     )
     submit = SubmitField("Продолжить")
 

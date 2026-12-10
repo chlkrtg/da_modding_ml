@@ -9,6 +9,7 @@ from typing import Any
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from domain.ability import Ability
+from domain.i18n import get_translator
 from domain.ports import (
     MLClientProtocol,
     PredictionRepositoryProtocol,
@@ -16,6 +17,7 @@ from domain.ports import (
 )
 from domain.prediction import Prediction
 from domain.user import User
+from domain.validators import validate_password, validate_username
 
 logger = logging.getLogger(__name__)
 
@@ -158,15 +160,22 @@ class AppService:
         self._predictions = prediction_repo
         self._ml = ml_client
 
-    def register_user(self, username: str, password: str) -> User:
-        """Регистрирует нового пользователя с хэшированием пароля."""
+    def register_user(self, username: str, password: str, lang: str = "ru") -> User:
+        """Регистрирует нового пользователя с проверкой правил и хэшированием пароля."""
+        tr = get_translator(lang)
         clean_name = username.strip()
-        if len(clean_name) < 3:
-            raise AuthError("Логин должен содержать минимум 3 символа")
-        if len(password) < 4:
-            raise AuthError("Пароль должен содержать минимум 4 символа")
+        ok_user, user_err = validate_username(clean_name)
+        if not ok_user:
+            raise AuthError(tr[user_err])
+        ok_pass, pass_err = validate_password(password)
+        if not ok_pass:
+            raise AuthError(tr[pass_err])
         if self._users.get_by_username(clean_name) is not None:
-            raise AuthError("Пользователь с таким именем уже существует")
+            raise AuthError(
+                "A user with this username already exists"
+                if lang == "en"
+                else "Пользователь с таким именем уже существует"
+            )
 
         hashed = generate_password_hash(password)
         user = self._users.create(username=clean_name, hashed_password=hashed)

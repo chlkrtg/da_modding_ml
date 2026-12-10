@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, flash, redirect, render_template, url_for
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import session as flask_session
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.wrappers import Response as WerkzeugResponse
 
@@ -11,6 +12,11 @@ from web.deps import get_app_service
 from web.forms import AuthForm, RegisterForm
 
 auth_bp = Blueprint("auth_bp", __name__)
+
+
+def _current_lang() -> str:
+    lang = str(flask_session.get("lang") or request.cookies.get("da2_lang") or "ru").lower()
+    return lang if lang in ("ru", "en") else "ru"
 
 
 @auth_bp.route("/privacy", methods=["GET"], endpoint="privacy_page")
@@ -32,9 +38,9 @@ def register() -> str | WerkzeugResponse:
                 user = service.register_user(
                     username=str(form.username.data or ""),
                     password=str(form.password.data or ""),
+                    lang=_current_lang(),
                 )
                 login_user(user)
-            flash(f"Добро пожаловать в Киркволл, {user.username}!", "success")
             return redirect(url_for("index"))
         except AuthError as exc:
             flash(str(exc), "danger")
@@ -57,7 +63,6 @@ def login() -> str | WerkzeugResponse:
                     password=str(form.password.data or ""),
                 )
                 login_user(user)
-            flash(f"С возвращением, {user.username}!", "success")
             return redirect(url_for("index"))
         except AuthError as exc:
             flash(str(exc), "danger")
@@ -70,7 +75,6 @@ def login() -> str | WerkzeugResponse:
 def logout() -> WerkzeugResponse:
     """Выход из учётной записи."""
     logout_user()
-    flash("Вы вышли из системы.", "info")
     return redirect(url_for("index"))
 
 

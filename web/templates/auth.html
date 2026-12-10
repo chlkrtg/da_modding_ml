@@ -51,11 +51,11 @@
                     </div>
                     {% endif %}
 
-                    {% set flash_msgs = get_flashed_messages(with_categories=true) %}
+                    {% set flash_msgs = get_flashed_messages(category_filter=['danger']) %}
                     {% if flash_msgs or form.username.errors or form.password.errors or (mode == 'register' and
                     (form.agree_terms.errors or form.agree_privacy.errors)) %}
                     <div class="da-auth-alert">
-                        {% for _, msg in flash_msgs %}
+                        {% for msg in flash_msgs %}
                         <div>{{ msg }}</div>
                         {% endfor %}
                         {% if form.username.errors %}
