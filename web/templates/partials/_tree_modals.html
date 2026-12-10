@@ -2,7 +2,7 @@
 <div id="daGothicModal" class="da-modal-overlay">
     <div class="da-gothic-modal-box">
         <div class="da-modal-header">
-            <span id="daModalTitle" class="text-gold text-uppercase fw-bold small da-modal-title">
+            <span id="daModalTitle" class="text-gold text-uppercase fw-bold da-modal-title">
                 {{ t('tree_modal_confirm') }}
             </span>
             <button type="button" id="daModalCloseBtn" class="da-modal-close-btn">✕</button>
@@ -10,7 +10,8 @@
         <div id="daModalMessage" class="da-modal-message"></div>
         <div id="daModalInputs" class="da-modal-inputs"></div>
         <div class="da-modal-actions">
-            <button type="button" id="daModalCancelBtn" class="da-nav-btn flex-fill">{{ t('tree_modal_cancel') }}</button>
+            <button type="button" id="daModalCancelBtn" class="da-nav-btn flex-fill">{{ t('tree_modal_cancel') }}
+            </button>
             <button type="button" id="daModalOkBtn" class="da-nav-btn flex-fill">{{ t('tree_modal_ok') }}</button>
         </div>
     </div>
@@ -43,7 +44,8 @@
                     <span class="da-export-path">{{ active_module.uid }}/manifest.xml</span>
                 </div>
                 <div class="da-export-preview">
-                    UID: {{ active_module.uid.upper() }} · ExtendedModuleUID="campaign_base" · v{{ active_module.version or '1.0' }}
+                    UID: {{ active_module.uid.upper() }} · ExtendedModuleUID="campaign_base" · v{{ active_module.version
+                    or '1.0' }}
                 </div>
             </div>
 
@@ -114,8 +116,10 @@
         <div id="exportStatusMsg" class="small mb-2"></div>
 
         <div class="da-modal-actions">
-            <button type="button" id="cancelExportModalBtn" class="da-nav-btn flex-fill">{{ t('tree_modal_cancel') }}</button>
-            <button type="button" id="runExportBtn" class="da-nav-btn flex-fill">{{ t('tree_exp_btn_download') }}</button>
+            <button type="button" id="cancelExportModalBtn" class="da-nav-btn flex-fill">{{ t('tree_modal_cancel') }}
+            </button>
+            <button type="button" id="runExportBtn" class="da-nav-btn flex-fill">{{ t('tree_exp_btn_download') }}
+            </button>
         </div>
     </div>
 </div>

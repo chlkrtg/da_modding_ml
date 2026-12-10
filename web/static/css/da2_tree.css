@@ -642,15 +642,6 @@
     margin-bottom: 12px;
 }
 
-.da-export-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-bottom: 14px;
-    font-size: 0.92rem;
-    color: #ede4d3;
-}
-
 .da-export-check-row {
     display: inline-flex;
     align-items: center;
@@ -844,10 +835,39 @@
 .da-gothic-modal-box--wide {
     width: min(950px, 95vw);
     max-height: 92vh;
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding: 65px 90px 90px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 65px 90px 80px;
     box-sizing: border-box;
+}
+
+.da-export-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 0.45rem;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+    font-size: 0.92rem;
+    color: #ede4d3;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(212, 175, 99, 0.55) rgba(12, 9, 8, 0.4);
+}
+
+.da-export-list::-webkit-scrollbar {
+    width: 5px;
+}
+
+.da-export-list::-webkit-scrollbar-track {
+    background: rgba(12, 9, 8, 0.4);
+}
+
+.da-export-list::-webkit-scrollbar-thumb {
+    background: rgba(212, 175, 99, 0.55);
+    border-radius: 2px;
 }
 
 .da-gothic-modal-box--wide .da-modal-title {
@@ -1038,7 +1058,6 @@
     }
 }
 
-/* === Единый мобильный/планшетный переход (<= 1280px, синхронно с Профилем и Снаряжением) === */
 /* === Единый мобильный/планшетный переход (<= 1280px, синхронно с Профилем и Снаряжением) === */
 @media (max-width: 1280px) {
     html,
@@ -1246,6 +1265,28 @@
         border: 1px solid var(--da-gold-dim);
         filter: none;
     }
+
+    .da-module-line-break {
+        display: none;
+    }
+
+    .da-module-hero-subrow {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        width: 100%;
+        margin-top: 4px;
+    }
+
+    .da-module-hero-subrow > span {
+        width: 100%;
+    }
+
+    .da-module-hero-subrow .da-gothic-select-inline {
+        width: 100%;
+        flex: 1 1 100%;
+    }
 }
 
 /* === Смартфоны (<= 640px) === */
@@ -1316,4 +1357,32 @@
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
+}
+
+.da-gothic-modal-box:not(.da-gothic-modal-box--wide) {
+    width: min(580px, 92vw);
+    padding: 46px 56px 54px;
+}
+
+.da-gothic-modal-box:not(.da-gothic-modal-box--wide) .da-modal-title {
+    font-size: 1.25rem;
+}
+
+.da-gothic-modal-box:not(.da-gothic-modal-box--wide) .da-modal-message {
+    font-size: 1.12rem;
+    line-height: 1.55;
+    margin-bottom: 18px;
+}
+
+.da-gothic-modal-box:not(.da-gothic-modal-box--wide) .da-gothic-label {
+    font-size: 1.02rem;
+}
+
+.da-gothic-modal-box:not(.da-gothic-modal-box--wide) .da-gothic-input {
+    font-size: 1.08rem;
+}
+
+.da-gothic-modal-box:not(.da-gothic-modal-box--wide) .da-modal-actions .da-nav-btn {
+    font-size: 1.05rem;
+    height: 44px;
 }
