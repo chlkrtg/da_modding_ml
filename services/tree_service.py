@@ -11,10 +11,15 @@ from domain.ability_tree import (
     build_user_class_trees,
     invalidate_user_trees_cache,
 )
+from domain.equipment import compute_weapon_damage_dps
 from domain.i18n import get_translator
-from infrastructure.bioware import load_properties_map, load_tlk_strings
+from infrastructure.bioware import load_passive_abilities_map, load_properties_map, load_tlk_strings
 from infrastructure.models import UserAbilityModel
-from infrastructure.repositories import SqlAlchemyModTreeRepository
+from infrastructure.repositories import (
+    SqlAlchemyEquipmentRepository,
+    SqlAlchemyModTreeRepository,
+    SqlAlchemyProfileRepository,
+)
 from services.mod_export_service import (
     build_manifest_xml,
     build_module_export_files,
@@ -43,6 +48,97 @@ class ModTreeService:
 
     def __init__(self, repo: SqlAlchemyModTreeRepository) -> None:
         self._repo = repo
+
+    def _build_heroes_combat_summary(self, user_id: int) -> list[dict[str, Any]]:
+        """Возвращает персонажей пользователя с предрасчитанным базовым уроном для способностей."""
+        primary_by_class = {
+            "warrior": "Strength",
+            "rogue": "Dexterity",
+            "mage": "Magic",
+        }
+        prof_repo = SqlAlchemyProfileRepository(self._repo._session)
+        eq_repo = SqlAlchemyEquipmentRepository(self._repo._session)
+        chars = prof_repo.list_characters(user_id)
+        items = eq_repo.list_items(user_id)
+        items_by_id = {int(it["id"]): it for it in items}
+
+        passives_gda = load_passive_abilities_map()
+        props_gda = load_properties_map()
+        ab_rows = eq_repo.list_passive_abilities(user_id, "campaign")
+        passives_by_ab: dict[str, dict[str, float]] = {}
+        for row in ab_rows:
+            rf = row.get("raw_fields") or {}
+            bonuses: dict[str, float] = {}
+            for idx in range(1, 13):
+                pid = int(rf.get(f"passive_{idx}") or 0)
+                pinfo = passives_gda.get(pid)
+                if not pinfo:
+                    continue
+                prop_info = props_gda.get(int(pinfo.get("property") or 0))
+                if not prop_info:
+                    continue
+                stat_label = str(prop_info.get("label") or "").strip()
+                if stat_label:
+                    bonuses[stat_label] = bonuses.get(stat_label, 0.0) + float(
+                        pinfo.get("modifier") or 0.0
+                    )
+            if bonuses:
+                passives_by_ab[str(row["ability_id"])] = bonuses
+
+        result: list[dict[str, Any]] = []
+        for ch in chars:
+            c_class = str(ch.get("class_key") or "mage")
+            c_lvl = max(1, min(30, int(ch.get("level") or 1)))
+            prim_key = primary_by_class.get(c_class, "Magic")
+
+            attrs = ch.get("attributes") or {}
+            entry = attrs.get(prim_key)
+            prim_total = float(
+                entry.get("base", 10)
+                if isinstance(entry, dict)
+                else (entry if entry is not None else 10)
+            )
+
+            for ab_id in ch.get("learned_abilities") or []:
+                p_bonus = passives_by_ab.get(str(ab_id)) or {}
+                prim_total += float(p_bonus.get(prim_key) or 0.0)
+
+            eq = ch.get("equipped_items") or {}
+            for item_id in eq.values():
+                it = items_by_id.get(int(item_id or 0))
+                if it:
+                    st = it.get("stats") or {}
+                    prim_total += float(st.get(prim_key) or 0.0)
+
+            weapon_dmg = 4.0 + 0.5 * c_lvl
+            main_item = items_by_id.get(int(eq.get("main_hand") or 0))
+            if main_item:
+                rf = main_item.get("raw_fields") or {}
+                base_item_id = int(rf.get("base_item_id") or 0)
+                eff_lvl = c_lvl if rf.get("is_scalable") else max(1, int(rf.get("item_level") or 1))
+                dmg_info = compute_weapon_damage_dps(base_item_id, eff_lvl)
+                if dmg_info is not None:
+                    weapon_dmg = float(dmg_info[0])
+                else:
+                    for line in rf.get("display_lines") or []:
+                        head = str(line).strip().split(" ", 1)[0]
+                        if head.isdigit():
+                            weapon_dmg = float(int(head))
+                            break
+
+            ability_base_dmg = round(weapon_dmg + 0.5 * max(0.0, prim_total - 10.0), 2)
+            result.append(
+                {
+                    "id": int(ch["id"]),
+                    "name": str(ch.get("name") or ""),
+                    "class_key": c_class,
+                    "level": c_lvl,
+                    "primary_stat": round(prim_total, 1),
+                    "weapon_damage": round(weapon_dmg, 1),
+                    "ability_base_damage": ability_base_dmg,
+                }
+            )
+        return result
 
     def get_tree_page_context(
         self, user_id: int, class_key: str, module_uid: str, lang: str = "ru"
@@ -118,6 +214,7 @@ class ModTreeService:
             "properties_catalog": props_cat,
             "passives_map": passives_dict,
             "persistent_map": get_persistent_dictionary(user_id, active_uid),
+            "characters": self._build_heroes_combat_summary(user_id),
         }
 
     def add_school(self, user_id: int, payload: dict[str, Any]) -> dict[str, Any]:

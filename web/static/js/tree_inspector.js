@@ -113,7 +113,15 @@ if (topBalanceBtn) {
 
 function formatStatValue(key, val) {
     if (key === "cooldown") return val + " " + (TREE_I18N.chat_unit_sec || "с");
-    if (key === "float_1" || key === "float_2") return val + "x";
+    if (key === "float_1") {
+        const hero = typeof getSelectedHero === "function" ? getSelectedHero() : null;
+        if (hero && Number(hero.ability_base_damage) > 0) {
+            const calcDmg = Math.round(Number(hero.ability_base_damage) * Number(val));
+            return val + "x (" + calcDmg + " " + (TREE_I18N.tree_insp_dmg_unit || "ед. урона") + ")";
+        }
+        return val + "x";
+    }
+    if (key === "float_2") return val + "x";
     if (key.startsWith("passive_") && Number(val) > 0) {
         const pInfo = PASSIVES_MAP[String(val)];
         return pInfo ? (val + " (" + pInfo.summary + ")") : String(val);
@@ -192,7 +200,14 @@ function renderDescriptionHtml(rawDesc, abilityData = selectedAbilityData, isUpg
             .replace(/>/g, "&gt;");
 
         res = res
-            .replace(/&lt;damage\s*\/&gt;/gi, () => String(getNum("float_1")))
+            .replace(/&lt;damage\s*\/&gt;/gi, () => {
+                const mult = getNum("float_1");
+                const hero = typeof getSelectedHero === "function" ? getSelectedHero() : null;
+                if (hero && Number(hero.ability_base_damage) > 0) {
+                    return String(Math.round(Number(hero.ability_base_damage) * mult));
+                }
+                return String(mult);
+            })
             .replace(/&lt;force\s*\/&gt;/gi, () => String(getNum("float_2")))
             .replace(/&lt;duration\s*\/&gt;/gi, () => String(getNum("float_3")))
             .replace(/&lt;interval\s*\/&gt;/gi, () => String(getNum("float_4")))
@@ -244,7 +259,7 @@ function renderDescriptionHtml(rawDesc, abilityData = selectedAbilityData, isUpg
 
     let html = substituteTags(expanded, true);
 
-        const wordIcons = [
+    const wordIcons = [
         {re: /(^|[\s(>])(ОШЕЛОМЛ[ЕЁ]Н+[А-ЯЁ]*|STAGGER[A-Z]*)/g, icon: "ico_stagger"},
         {re: /(^|[\s(>])(ХРУПК[А-ЯЁ]*|BRITTLE)/g, icon: "ico_brittle"},
         {re: /(^|[\s(>])(ДЕЗОРИЕНТИРОВАН+[А-ЯЁ]*|DISORIENT[A-Z]*)/g, icon: "ico_disorient"}

@@ -38,7 +38,7 @@
                 <span class="text-gold small fw-bold text-uppercase">{{ t('tree_mod_label') }}</span>
                 <select id="moduleSelect" class="da-gothic-select da-gothic-select-inline">
                     {% for mod in modules %}
-                    <option value="{{ mod.uid }}" {% if mod.uid == active_module.uid %}selected{% endif %}>
+                    <option value="{{ mod.uid }}" {% if mod.uid== active_module.uid %}selected{% endif %}>
                         {{ mod.title }} [{{ mod.uid }}]
                     </option>
                     {% endfor %}
@@ -62,6 +62,23 @@
                         class="da-nav-btn py-1 px-2 text-danger">
                     {{ t('tree_btn_delete_mod') }}
                 </button>
+                {% endif %}
+
+                <span class="da-module-line-break"></span>
+
+                <div class="da-module-hero-subrow">
+                    <span class="text-gold small fw-bold text-uppercase">{{ t('tree_hero_label') }}</span>
+                    <select id="treeHeroSelect" class="da-gothic-select da-gothic-select-inline" autocomplete="off">
+                        <option value="">{{ t('tree_hero_none') }}</option>
+                        {% for ch in characters %}
+                        <option value="{{ ch.id }}" data-class="{{ ch.class_key }}">
+                            {{ ch.name }} ({{ t('prof_lvl_short') }} {{ ch.level }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                {% if not active_module.is_builtin %}
                 <button type="button" id="addSchoolBtn" class="da-nav-btn py-1 px-2">
                     {{ t('tree_btn_add_school') }}
                 </button>
@@ -121,12 +138,13 @@
                         </div>
                     </div>
                     <div id="manifestStatusMsg" class="small"></div>
-                    <button type="button" id="saveModuleBtn" class="da-nav-btn w-100">{{ t('tree_btn_save_mod') }}</button>
+                    <button type="button" id="saveModuleBtn" class="da-nav-btn w-100">{{ t('tree_btn_save_mod') }}
+                    </button>
                 </div>
             </div>
         </div>
     </div>
-        <!-- Рабочая область дерева -->
+    <!-- Рабочая область дерева -->
     <div class="da-tree-workspace">
         <div class="da-schools-viewport" id="schoolsViewport"
              data-csrf="{{ csrf_token() }}"
@@ -137,7 +155,8 @@
              data-persistent="{{ persistent_map | tojson | forceescape }}"
              data-i18n="{{ i18n | tojson | forceescape }}"
              data-class-key="{{ class_key }}"
-             data-module-uid="{{ active_module.uid }}">
+             data-module-uid="{{ active_module.uid }}"
+             data-characters="{{ characters | tojson | forceescape }}">
             <div class="da-schools-grid" id="schoolsGrid">
                 {% for school in trees %}
                 <div class="da-school-card" data-school="{{ school.school_prefix }}"
@@ -209,11 +228,15 @@
     <div id="inspectorColumn">
         <div id="inspectorToolbar">
             {% if not active_module.is_builtin %}
-            <button type="button" id="topEditBtn" class="da-nav-btn py-1 px-2 text-nowrap">{{ t('tree_btn_edit') }}</button>
-            <button type="button" id="topDeleteBtn" class="da-nav-btn py-1 px-2 text-danger text-nowrap">{{ t('tree_btn_delete') }}
+            <button type="button" id="topEditBtn" class="da-nav-btn py-1 px-2 text-nowrap">{{ t('tree_btn_edit') }}
+            </button>
+            <button type="button" id="topDeleteBtn" class="da-nav-btn py-1 px-2 text-danger text-nowrap">{{
+                t('tree_btn_delete') }}
             </button>
             {% endif %}
-            <button type="button" id="topBalanceBtn" class="da-nav-btn py-1 px-2 text-nowrap">{{ t('tree_btn_balance') }}</button>
+            <button type="button" id="topBalanceBtn" class="da-nav-btn py-1 px-2 text-nowrap">{{ t('tree_btn_balance')
+                }}
+            </button>
             {% if not active_module.is_builtin %}
             <label class="da-insp-drag-label">
                 <input type="checkbox" id="inspDragToggle">

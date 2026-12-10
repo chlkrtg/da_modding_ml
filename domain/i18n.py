@@ -403,6 +403,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "gear_err_not_found": "Предмет не найден",
         "gear_err_no_uti": "Выберите хотя бы один файл предмета (.uti)",
         # tree
+        "tree_hero_label": "Герой:",
+        "tree_hero_none": "Без героя (множители)",
+        "tree_insp_dmg_unit": "ед. урона",
         "tree_mod_campaign_title": "Основная кампания (campaign)",
         "tree_mod_campaign_desc": "Стандартное древо способностей Dragon Age II (изменения сохраняются локально).",
         "tree_page_title": "Древо способностей — Dragon Age II Modding Suite",
@@ -1008,6 +1011,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "gear_err_not_found": "Item not found",
         "gear_err_no_uti": "Select at least one item file (.uti)",
         # tree
+        "tree_hero_label": "Hero:",
+        "tree_hero_none": "No hero (multipliers)",
+        "tree_insp_dmg_unit": "dmg",
         "tree_mod_campaign_title": "Main Campaign (campaign)",
         "tree_mod_campaign_desc": "Default Dragon Age II ability tree (changes are saved locally).",
         "tree_page_title": "Ability Tree — Dragon Age II Modding Suite",

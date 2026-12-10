@@ -10,12 +10,63 @@ const PROPERTIES_CATALOG = JSON.parse(viewport.dataset.properties || "[]");
 const PASSIVES_MAP = JSON.parse(viewport.dataset.passives || "{}");
 const PERSISTENT_MAP = JSON.parse(viewport.dataset.persistent || "{}");
 const TREE_I18N = JSON.parse(viewport.dataset.i18n || "{}");
+
 function tTree(key, vars = {}) {
     let str = TREE_I18N[key] || key;
     Object.entries(vars).forEach(([k, v]) => {
         str = str.replace("{" + k + "}", String(v));
     });
     return str;
+}
+
+const HEROES_LIST = JSON.parse(viewport.dataset.characters || "[]");
+let selectedHeroId = null;
+
+function getSelectedHero() {
+    const sel = document.getElementById("treeHeroSelect");
+    const rawVal = sel ? sel.value : (selectedHeroId ? String(selectedHeroId) : "");
+    if (!rawVal) return null;
+    const numId = Number(rawVal);
+    if (!numId || Number.isNaN(numId)) return null;
+    return HEROES_LIST.find((h) => Number(h.id) === numId) || null;
+}
+
+const treeHeroSelect = document.getElementById("treeHeroSelect");
+if (treeHeroSelect) {
+    const urlHero = new URLSearchParams(window.location.search).get("hero");
+    const savedHero = urlHero !== null ? urlHero : (sessionStorage.getItem("da2_tree_hero_id") || "");
+    if (savedHero && HEROES_LIST.some((h) => String(h.id) === String(savedHero))) {
+        treeHeroSelect.value = String(savedHero);
+        selectedHeroId = Number(savedHero);
+    } else {
+        treeHeroSelect.value = "";
+        selectedHeroId = null;
+    }
+
+    treeHeroSelect.addEventListener("change", () => {
+        const val = treeHeroSelect.value;
+        selectedHeroId = val ? Number(val) : null;
+
+        const curUrl = new URL(window.location.href);
+        if (val) {
+            curUrl.searchParams.set("hero", val);
+            sessionStorage.setItem("da2_tree_hero_id", val);
+            const hero = getSelectedHero();
+            if (hero && hero.class_key && hero.class_key !== ACTIVE_CLASS_KEY) {
+                curUrl.pathname = "/tree/" + encodeURIComponent(hero.class_key);
+                window.location.href = curUrl.toString();
+                return;
+            }
+        } else {
+            curUrl.searchParams.delete("hero");
+            sessionStorage.removeItem("da2_tree_hero_id");
+        }
+        window.history.replaceState({}, "", curUrl.toString());
+
+        if (selectedAbilityData && typeof openAbilityInspector === "function") {
+            openAbilityInspector(selectedAbilityData);
+        }
+    });
 }
 
 const dirtyCoords = {};
