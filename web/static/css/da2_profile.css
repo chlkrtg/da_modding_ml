@@ -323,7 +323,7 @@
     border: 1px solid #4a3524;
     padding: 12px 10px;
     text-align: center;
-    cursor: help;
+    cursor: pointer;
     transition: border-color 0.15s ease, background 0.15s ease;
 }
 
