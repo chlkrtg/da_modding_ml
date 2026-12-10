@@ -216,7 +216,8 @@ chatBox.innerHTML = sessions[currentMode].domHtml;
 chatBox.scrollTop = chatBox.scrollHeight;
 
 function switchMode(newMode) {
-    if (!sessions[newMode] || newMode === currentMode) return;
+    const targetBtn = document.querySelector(`.da-mode-btn[data-mode="${newMode}"]`);
+    if (!sessions[newMode] || newMode === currentMode || (targetBtn && targetBtn.disabled)) return;
     currentMode = newMode;
 
     const meta = modeMeta[currentMode];
@@ -231,6 +232,7 @@ function switchMode(newMode) {
 const modeButtons = document.querySelectorAll(".da-mode-btn");
 modeButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
+        if (btn.disabled) return;
         modeButtons.forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         switchMode(btn.dataset.mode || "refactor");
@@ -259,6 +261,20 @@ async function refreshMachineStatuses() {
                 ? tpl.replace("{model}", st.llm_model || "Ollama")
                 : (tr.chat_llm_offline || "");
         }
+
+        const loreBtn = document.querySelector('.da-mode-btn[data-mode="lore"]');
+        if (loreBtn) {
+            const isLlmOn = Boolean(st.llm_online);
+            loreBtn.disabled = !isLlmOn;
+            loreBtn.classList.toggle("is-disabled", !isLlmOn);
+            loreBtn.title = isLlmOn ? "" : (tr.chat_lore_offline_hint || "");
+            if (!isLlmOn && currentMode === "lore") {
+                const refBtn = document.querySelector('.da-mode-btn[data-mode="refactor"]');
+                modeButtons.forEach((b) => b.classList.remove("active"));
+                if (refBtn) refBtn.classList.add("active");
+                switchMode("refactor");
+            }
+        }
     } catch (e) {
         // Игнорируем временную сетевую задержку опроса
     }
@@ -267,20 +283,44 @@ async function refreshMachineStatuses() {
 refreshMachineStatuses();
 setInterval(refreshMachineStatuses, 15000);
 
+let isSending = false;
+let lastSentAt = 0;
+
+function buildTypingHtml() {
+    const botName = escapeHtml(tr.chat_bot_name || "");
+    const typingText = escapeHtml(tr.chat_typing || "...");
+    return (
+        '<div class="da-gothic-msg bot" id="daTypingBubble">' +
+        `<div class="small text-gold fw-bold mb-1">${botName}</div>` +
+        '<div class="da-typing-indicator">' +
+        `<span>${typingText}</span>` +
+        '<span class="da-typing-dots"><span></span><span></span><span></span></span>' +
+        '</div>' +
+        '</div>'
+    );
+}
+
 async function sendPrompt() {
+    if (isSending) return;
+    const now = Date.now();
+    if (now - lastSentAt < 1800) return;
+
     const text = chatInput.value.trim();
     if (!text) return;
 
+    isSending = true;
+    lastSentAt = now;
     const targetMode = currentMode;
     const activeSession = sessions[targetMode];
 
     activeSession.domHtml += buildUserMsgHtml(text);
     if (currentMode === targetMode) {
-        chatBox.innerHTML = activeSession.domHtml;
+        chatBox.innerHTML = activeSession.domHtml + buildTypingHtml();
         chatBox.scrollTop = chatBox.scrollHeight;
     }
 
     chatInput.value = "";
+    chatInput.disabled = true;
     sendBtn.disabled = true;
     const botName = escapeHtml(tr.chat_bot_name || "");
 
@@ -340,6 +380,8 @@ async function sendPrompt() {
             chatBox.scrollTop = chatBox.scrollHeight;
         }
     } finally {
+        isSending = false;
+        chatInput.disabled = false;
         sendBtn.disabled = false;
         chatInput.focus();
         updateBranchCounter();
@@ -350,6 +392,6 @@ sendBtn.addEventListener("click", sendPrompt);
 chatInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
         e.preventDefault();
-        sendPrompt();
+        if (!isSending) sendPrompt();
     }
 });

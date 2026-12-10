@@ -25,6 +25,7 @@ class MLService:
         self._prefix_clf: Any = None
         self._lore_detector: Any = None
         self._lore_vec: Any = None
+        self._lore_num_weight: float = 0.05
         self._lore_matrix: Any = None
         self._balance_clf: Any = None
         self._wiki_index: dict[str, Any] | None = None
@@ -47,7 +48,15 @@ class MLService:
         try:
             self._proto_bundle = joblib.load(self._models_dir / "prototype_finder.joblib")
             self._prefix_clf = joblib.load(self._models_dir / "tlk_prefix_clf.joblib")
-            self._lore_detector = joblib.load(self._models_dir / "lore_detector.joblib")
+            raw_lore = joblib.load(self._models_dir / "lore_detector.joblib")
+            if isinstance(raw_lore, dict) and "detector" in raw_lore:
+                self._lore_detector = raw_lore["detector"]
+                self._lore_vec = raw_lore.get("vectorizer")
+                self._lore_num_weight = float(raw_lore.get("num_weight", 0.05))
+            else:
+                self._lore_detector = raw_lore
+                self._lore_vec = None
+                self._lore_num_weight = 1.0
             self._balance_clf = joblib.load(self._models_dir / "balance_evaluator.joblib")
             wiki_idx_path = self._models_dir / "wiki_lore_index.joblib"
             if wiki_idx_path.exists():
@@ -145,17 +154,31 @@ class MLService:
         clean_suffix = re.sub(r"[^A-Z0-9_]", "_", eff_label.upper()).strip("_")
         if not clean_suffix or clean_suffix == "CUSTOM_ABILITY":
             clean_suffix = "NEW_ABILITY"
-        suggested_label = (
-            clean_suffix
-            if clean_suffix.startswith(predicted_prefix)
-            else f"{predicted_prefix}{clean_suffix}"
-        )
+        llm_label = str(llm_fields.get("label") or "").strip().upper()
+        if llm_label.startswith(("MAGE_", "WARRIOR_", "ROGUE_")):
+            suggested_label = re.sub(r"[^A-Z0-9_]", "_", llm_label).strip("_")
+        else:
+            clean_suffix = re.sub(r"[^A-Z0-9_]", "_", eff_label.upper()).strip("_")
+            if not clean_suffix or clean_suffix == "CUSTOM_ABILITY":
+                clean_suffix = "NEW_ABILITY"
+            suggested_label = (
+                clean_suffix
+                if clean_suffix.startswith(predicted_prefix)
+                else f"{predicted_prefix}{clean_suffix}"
+            )
 
         x_num = self._build_feature_vector(effective_payload)
+        if self._lore_vec is not None:
+            from scipy.sparse import csr_matrix, hstack
 
-        raw_anomaly = float(np.asarray(self._lore_detector.decision_function(x_num)).item(0))
+            x_lore_txt = self._lore_vec.transform([eff_query])
+            x_lore_in = hstack([x_lore_txt, csr_matrix(x_num * self._lore_num_weight)]).toarray()
+        else:
+            x_lore_in = x_num
+
+        raw_anomaly = float(np.asarray(self._lore_detector.decision_function(x_lore_in)).item(0))
         lore_score = float(np.clip(0.5 + raw_anomaly * 2.5, 0.05, 0.99))
-        is_lore_friendly = bool(np.asarray(self._lore_detector.predict(x_num)).item(0) == 1)
+        is_lore_friendly = bool(np.asarray(self._lore_detector.predict(x_lore_in)).item(0) == 1)
 
         balance_verdict = str(np.asarray(self._balance_clf.predict(x_num)).item(0))
         proba = self._balance_clf.predict_proba(x_num)
@@ -175,14 +198,48 @@ class MLService:
         }
 
     @staticmethod
+    @staticmethod
     def _is_ability_prompt(text: str, mode: str) -> bool:
-        """Определяет, описывает ли пользователь игровую способность (а не лор/диалог)."""
+        """Определяет, описывает ли пользователь конкретную способность или её концепт."""
         cleaned = text.strip()
         if len(cleaned) < 6:
             return False
         lowered = cleaned.lower()
 
         if mode == "refactor":
+            return True
+
+        # Если пользователь просто просит помочь без описания идеи/класса/эффекта — ведём диалог
+        if mode == "balance" and len(cleaned.split()) <= 6:
+            concrete_hints = (
+                "воин",
+                "маг",
+                "разбойник",
+                "огонь",
+                "огн",
+                "лед",
+                "лёд",
+                "холод",
+                "молн",
+                "кров",
+                "тень",
+                "щит",
+                "удар",
+                "стрел",
+                "бомб",
+                "аур",
+                "стойк",
+                "леч",
+                "исцел",
+                "яд",
+                "оглуш",
+                "урон",
+                "контрол",
+            )
+            if not any(h in lowered for h in concrete_hints):
+                return False
+
+        if re.search(r"\bман[аыу]\b", lowered):
             return True
 
         if re.search(r"\bман[аыу]\b", lowered):
@@ -395,6 +452,61 @@ class MLService:
         )[0].strip()
         return polished
 
+    @staticmethod
+    def _sanitize_llm_ability_fields(
+        fields: dict[str, Any],
+        user_text: str,
+    ) -> dict[str, Any]:
+        """Очищает художественную часть tlk_template от чисел и нормализует слоты float."""
+        cleaned = dict(fields)
+
+        # 1. Чистим верхний художественный абзац tlk_template от голых цифр времени/процентов
+        raw_tpl = str(cleaned.get("tlk_template") or "").strip()
+        if raw_tpl:
+            parts = raw_tpl.split("\n\n", 1)
+            prose = parts[0]
+            prose = re.sub(
+                r"\s*(?:в\s+течение|на)\s+\d+(?:[.,]\d+)?\s*(?:сек\.?|секунд[ыуа]?|sec\.?)",
+                "",
+                prose,
+                flags=re.IGNORECASE,
+            )
+            prose = re.sub(r"\b\d+(?:[.,]\d+)?\s*%", "<float5x100/>%", prose, count=1)
+            prose = re.sub(r"\s{2,}", " ", prose).strip()
+            cleaned["tlk_template"] = f"{prose}\n\n{parts[1]}" if len(parts) > 1 else prose
+
+        # 2. Заменяем голые числа в блоке параметров tlk_template на теги движка
+        if "\n\n" in cleaned.get("tlk_template", ""):
+            prose_part, tags_part = cleaned["tlk_template"].split("\n\n", 1)
+            tags_part = re.sub(
+                r"(Урон\s*:\s*)\d+(?:[.,]\d+)?", r"\1<damage/>", tags_part, flags=re.IGNORECASE
+            )
+            tags_part = re.sub(
+                r"(Длительность\s*:\s*)\d+(?:[.,]\d+)?",
+                r"\1<duration/>",
+                tags_part,
+                flags=re.IGNORECASE,
+            )
+            tags_part = re.sub(
+                r"(Интервал\s*:\s*)\d+(?:[.,]\d+)?",
+                r"\1<interval/>",
+                tags_part,
+                flags=re.IGNORECASE,
+            )
+            cleaned["tlk_template"] = f"{prose_part}\n\n{tags_part}"
+
+        # 3. Процентные модификаторы в DA2 хранятся в долях (20 -> 0.2, 100 -> 1.0)
+        for key in ("modifier_pct", "float_5"):
+            raw_v = cleaned.get(key)
+            try:
+                num_v = float(raw_v) if raw_v is not None and str(raw_v).strip() != "" else 0.0
+                if abs(num_v) > 2.0:
+                    cleaned[key] = round(num_v / 100.0, 4)
+            except (TypeError, ValueError):
+                pass
+
+        return cleaned
+
     def _query_archivist_llm(
         self,
         description: str,
@@ -408,6 +520,27 @@ class MLService:
         БД -> оценка LLM-судьёй / разбор способности."""
         llm_url = os.getenv("LLM_API_URL", "").strip().rstrip("/")
         if not llm_url or not description.strip():
+            if is_ability and prototypes:
+                return self._build_local_ml_ability_response(
+                    description=description,
+                    mode=mode,
+                    prototypes=prototypes,
+                    fallback_features=fallback_features,
+                )
+            return "", {}
+
+        try:
+            with urllib.request.urlopen(f"{llm_url}/api/tags", timeout=0.4) as ping_resp:
+                if ping_resp.status != 200:
+                    raise ConnectionError("LLM offline")
+        except Exception:
+            if is_ability and prototypes:
+                return self._build_local_ml_ability_response(
+                    description=description,
+                    mode=mode,
+                    prototypes=prototypes,
+                    fallback_features=fallback_features,
+                )
             return "", {}
 
         model_name = os.getenv("LLM_MODEL_NAME", "qwen2.5:7b").strip()
@@ -415,12 +548,26 @@ class MLService:
             "Ты — Архивариус Круга магов Киркволла, мудрый и эрудированный учёный "
             "из вселенной Dragon Age II. Отвечай строго на грамотном русском языке, "
             "без латинских вставок и опечаток вроде «ВольнаяMarca».\n"
-            "Маги заключены в Казематах под надзором храмовников; в Верхнем городе правит знать"
-            "и командор Мередит; кунари стоят лагерем в портовых доках.\n"
-            "Каноничные названия мира Тедаса: Вольная Марка, город Киркволл, Казематы, "
-            "Верхний город, Нижний город, Клоака, Орден храмовников (рыцарь-командор Мередит), "
-            "Круг магов (первый чародей Орсино), кунари (Аришок), Серые Стражи, Хартия, "
-            "Ферелден, Орлей, Тевинтер. Не выдумывай несуществующие фракции вроде «Темного Ордена»."
+            "Каноничная расстановка сил в Киркволле (строго соблюдай!):\n"
+            "- Рыцарь-командор Мередит Станнард возглавляет Орден храмовников, "
+            "она ярая противница свободы магов, выступает за жёсткий контроль над Казематами, "
+            "усмирение и ужесточение запретов.\n"
+            "- Первый чародей Орсино возглавляет Круг магов в Казематах и выступает в защиту "
+            "магов от произвола храмовников Мередит.\n"
+            "- География Тедаса: Киркволл — вольный город-государство "
+            "в Вольной Марке (НЕ в Ферелдене!). "
+            "Столица Ферелдена — Денерим; Орлей — империя со столицей "
+            "Вал Руайо; Тевинтер — магиократия со столицей Минратоус. "
+            "Драконы Тедаса (высшие драконы и Древние боги) не "
+            "делятся ни на каких «драконов Тараниса» — не выдумывай несуществующих существ.\n"
+            "- В Верхнем городе правит знать (наместник Думар), в Нижнем городе и Клоаке "
+            "живут бедняки и беженцы, а в портовых доках "
+            "лагерем стоят кунари во главе с Аришоком.\n"
+            "Другие каноничные названия Тедаса: Вольная Марка, Серые Стражи, Хартия, "
+            "Ферелден, Орлей, Тевинтер. Не выдумывай несуществующие фракции."
+            "Киркволл — древний город-порт в Вольной Марке, "
+            "основанный как крепость Тевинтера, а не ради мира магов и людей; "
+            "Круг магов находится в Казематах в порту (не в Верхнем городе)"
         )
 
         try:
@@ -459,6 +606,8 @@ class MLService:
                             "- Никогда не используй мета-слова вроде «игра», «игроки», «пасхалка», "
                             "«Dragon Age II», «Инквизиция» — описывай всё "
                             "как живую историю Тедаса.\n"
+                            "Даже если пользователь написал «Dragon Age», "
+                            "отвечай только как о мире Тедаса, никогда не произнося название игры"
                             "- Опирайся строго на факты из приведённых ниже архивных записей и не "
                             "выдумывай детали, которых там нет (например, внешность или имена).\n"
                             "- Строго ЗАПРЕЩЕНО писать реплики от второго лица собеседника "
@@ -487,26 +636,51 @@ class MLService:
                 for p in prototypes[:2]
             )
 
+            tlk_examples: list[str] = []
+            for p in prototypes[:2]:
+                ex_name = str(p.get("name_ru") or p.get("name") or p.get("label") or "")
+                ex_tlk = str(p.get("raw_tlk_ru") or "").strip()
+                if ex_tlk:
+                    tlk_examples.append(f"Пример «{ex_name}»:\n{ex_tlk}")
+            examples_block = (
+                "\n\nЭталонные примеры строк .tlk из игры Dragon Age II:\n"
+                + "\n---\n".join(tlk_examples)
+                if tlk_examples
+                else ""
+            )
+
             if mode == "refactor":
                 refactor_messages = [
                     {
                         "role": "system",
                         "content": (
                             f"{persona_prompt}\n"
-                            "Ты — старший чародей-конструктор и моддер Dragon Age II.\n"
-                            "1) Напиши 2–3 живых, содержательных "
-                            "предложения о механике, синергии и "
+                            "Ты — старший чародей-конструктор и редактор "
+                            "локализации Dragon Age II.\n"
+                            "1) Напиши 2 живых, содержательных предложения о механике, синергии и "
                             "применении способности пользователя в бою (без шаблонных фраз).\n"
-                            "2) В самом конце ответа добавь блок ```json ... ``` "
-                            "с уточнёнными полями DA2:\n"
-                            '{"ability_name": "...", "label": "WIZ_...", '
+                            "2) В самом конце ответа добавь блок ```json ... ``` с полями DA2:\n"
+                            '{"ability_name": "...", "label": "MAGE_...", '
                             '"cost": 35, "cooldown": 18, '
                             '"damage_mult": 1.5, "hit_count": 1.0, '
-                            '"duration": 5.0, "float_4": 0.0, '
-                            '"modifier_pct": 0.0, "tlk_template":'
-                            ' "Художественное описание без чисел '
-                            'и тегов на 1-2 предложения."}\n'
-                            "Заполняй только те числовые поля, которые логически следуют из текста."
+                            '"duration": 5.0, "float_4": 1.0, '
+                            '"modifier_pct": 0.5, "tlk_template": "..."}\n'
+                            "Строгий формат поля tlk_template "
+                            "(как в официальных файлах .tlk игры):\n"
+                            "- Сверху: 1–2 предложения литературного описания в стиле "
+                            "DA2 БЕЗ единой цифры и без тегов.\n"
+                            "- Затем пустая строка (\\n\\n) и построчный список "
+                            "параметров с официальными тегами движка "
+                            "(только для тех полей, которые есть у способности):\n"
+                            "  Урон: <damage/>\n"
+                            "  Физическая сила: <force/>x\n"
+                            "  Длительность: <duration/> сек.\n"
+                            "  Интервал: <interval/> сек.\n"
+                            "  Модификатор / доп. эффект: <float5x100/>%\n"
+                            "- Заполняй числовые поля только теми значениями, "
+                            "которые следуют из описания пользователя "
+                            "(проценты переводи в доли, например 50% -> 0.5)."
+                            f"{examples_block}"
                         ),
                     },
                     {
@@ -518,10 +692,13 @@ class MLService:
                             f"cost={fallback_features.get('cost')}, "
                             f"cooldown={fallback_features.get('cooldown')}, "
                             f"damage_mult={fallback_features.get('damage_mult')}, "
-                            f"duration={fallback_features.get('duration')}."
+                            f"duration={fallback_features.get('duration')}, "
+                            f"float_4={fallback_features.get('float_4')}, "
+                            f"modifier_pct={fallback_features.get('modifier_pct')}."
                         ),
                     },
                 ]
+
                 raw_text = self._call_ollama_chat(
                     llm_url, model_name, refactor_messages, temperature=0.25, max_tokens=600
                 )
@@ -531,12 +708,96 @@ class MLService:
                     try:
                         parsed_json = json.loads(json_match.group(1))
                         if isinstance(parsed_json, dict):
-                            extracted_fields = parsed_json
+                            extracted_fields = self._sanitize_llm_ability_fields(
+                                parsed_json, description
+                            )
                     except json.JSONDecodeError:
                         extracted_fields = {}
                     clean_reply = raw_text[: json_match.start()].strip()
                     return (
                         clean_reply or "Способность разобрана и переведена в поля .gda и .xml:",
+                        extracted_fields,
+                    )
+                return raw_text, {}
+
+            elif mode == "balance":
+                balance_messages = [
+                    {
+                        "role": "system",
+                        "content": (
+                            f"{persona_prompt}\n"
+                            "Dragon Age II — это однопользовательская тактическая партийная RPG "
+                            "(отряд из 4 персонажей с тактической паузой и межклассовыми комбо"
+                            " ХРУПКОСТЬ / ДЕЗОРИЕНТАЦИЯ / ОШЕЛОМЛЕНИЕ). "
+                            "Никогда не пиши про онлайн-игры или «игроков» — говори "
+                            "о герое, отряде и противниках. "
+                            "Если в описании есть порезы, клинки "
+                            "или скрытность — ставь префикс ROGUE_, "
+                            "если щит/меч — WARRIOR_, если заклинания — MAGE_.\n"
+                            "Ты — старший чародей-конструктор и геймдизайнер Dragon Age II.\n"
+                            "Помоги пользователю создать сбалансированную "
+                            "способность по его концепту.\n"
+                            "Правила ответа:\n"
+                            "1) Пиши обычным чистым текстом "
+                            "(строго БЕЗ символов ### и **), 2–3 содержательных "
+                            "абзаца: раскрой идею способности в бою, "
+                            "её баланс по затратам/перезарядке и предложи "
+                            "тематическое улучшение (UPGRADE).\n"
+                            "2) В самом конце ответа обязательно "
+                            "добавь блок ```json ... ``` с готовыми полями DA2:\n"
+                            '{"ability_name": "Название способности", "label": "MAGE_...", '
+                            '"cost": <число>, "cooldown": <число>, '
+                            '"damage_mult": <число>, "hit_count": <число>, '
+                            '"duration": <число>, "float_4": <число>, "mod'
+                            'ifier_pct": <число>, '
+                            '"tlk_template": "Художественное описание '
+                            "без цифр (1–2 предложения).\\n\\n"
+                            'Урон: <damage/>\\nДлительность: <duration/> сек."}\n'
+                            "Заполняй только те числовые поля, которые подходят концепту."
+                            "В поле tlk_template пиши строго в стиле игровых "
+                            "тултипов Dragon Age II:"
+                            " «Разбойник/Маг/Воин делает то-то, нанося урон...» — 1–2 "
+                            "сухих ёмких предложения без художественной воды."
+                            f"{examples_block}"
+                        ),
+                    },
+                    *[
+                        {"role": turn["role"], "content": str(turn["content"])[:500]}
+                        for turn in history[-4:]
+                        if turn.get("role") in ("user", "assistant") and turn.get("content")
+                    ],
+                    {
+                        "role": "user",
+                        "content": (
+                            f"Концепт пользователя: {description}\n"
+                            f"Близкие механики в DA2 для ориентира "
+                            f"баланса: {analog_summary or 'нет'}."
+                        ),
+                    },
+                ]
+                raw_text = self._call_ollama_chat(
+                    llm_url, model_name, balance_messages, temperature=0.35, max_tokens=650
+                )
+                extracted_fields = {}
+                json_match = re.search(r"```json\s*(\{.*?\})\s*```", raw_text, flags=re.DOTALL)
+                if json_match:
+                    try:
+                        parsed_json = json.loads(json_match.group(1))
+                        if isinstance(parsed_json, dict):
+                            extracted_fields = self._sanitize_llm_ability_fields(
+                                parsed_json, description
+                            )
+                    except json.JSONDecodeError:
+                        extracted_fields = {}
+                    clean_reply = re.sub(
+                        r"^#{1,6}\s*",
+                        "",
+                        raw_text[: json_match.start()].strip(),
+                        flags=re.MULTILINE,
+                    )
+                    clean_reply = clean_reply.replace("**", "").strip()
+                    return (
+                        clean_reply or "Концепт способности сформирован и проверен на баланс:",
                         extracted_fields,
                     )
                 return raw_text, {}
@@ -612,7 +873,117 @@ class MLService:
                 exc,
             )
 
+        if is_ability and prototypes:
+            return self._build_local_ml_ability_response(
+                description=description,
+                mode=mode,
+                prototypes=prototypes,
+                fallback_features=fallback_features,
+            )
+
         return "", {}
+
+    def _build_local_ml_ability_response(
+        self,
+        description: str,
+        mode: str,
+        prototypes: list[dict[str, Any]],
+        fallback_features: dict[str, Any],
+    ) -> tuple[str, dict[str, Any]]:
+        """Локальный ML-рефакторинг и синтез концепта на базе прототипов DA2 без LLM."""
+        target_cat = int(fallback_features.get("type_category") or 0)
+        same_class = [p for p in prototypes if int(p.get("type_category") or 0) == target_cat]
+        top = same_class[0] if same_class else prototypes[0]
+
+        proto_name = str(top.get("name_ru") or top.get("name") or top.get("label") or "")
+        sim_pct = round(float(top.get("similarity") or 0.0) * 100.0, 1)
+
+        cost = float(fallback_features.get("cost") or top.get("cost") or 20.0)
+        cooldown = float(fallback_features.get("cooldown") or top.get("cooldown") or 15.0)
+        dmg_mult = float(fallback_features.get("damage_mult") or top.get("damage_mult") or 1.5)
+        duration = float(fallback_features.get("duration") or top.get("duration") or 0.0)
+        interval = float(fallback_features.get("float_4") or 0.0)
+        mod_pct = float(fallback_features.get("modifier_pct") or top.get("modifier_pct") or 0.0)
+
+        raw_text = description.strip()
+        user_title = ""
+        if ":" in raw_text:
+            head, tail = raw_text.split(":", 1)
+            if 2 <= len(head.strip()) <= 45:
+                user_title = head.strip()
+                raw_text = tail.strip()
+
+        clean_body = (
+            re.split(
+                r"(?:\.\s*(?:Мана|Выносливость|Откат|Перезарядка)\b)",
+                raw_text,
+                maxsplit=1,
+                flags=re.IGNORECASE,
+            )[0]
+            .strip()
+            .rstrip(".")
+        )
+        if dmg_mult > 0:
+            clean_body = re.sub(
+                r"\b\d+(?:[.,]\d+)?\s*x\b",
+                "<damage/>",
+                clean_body,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+        if duration > 0:
+            clean_body = re.sub(
+                r"\b\d+(?:[.,]\d+)?\s*(?:сек\.?|секунд[ыу]?|sec\.?)\b",
+                "<duration/> сек.",
+                clean_body,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+        if interval > 0:
+            clean_body = re.sub(
+                r"\b\d+(?:[.,]\d+)?\s*(?:сек\.?|секунд[ыуа]?|sec\.?)\b",
+                "<interval/> сек.",
+                clean_body,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+        if mod_pct != 0:
+            clean_body = re.sub(
+                r"\b\d+(?:[.,]\d+)?\s*%",
+                "<float5x100/>%",
+                clean_body,
+                count=1,
+            )
+        if clean_body:
+            clean_body = clean_body[0].upper() + clean_body[1:]
+        raw_tpl = clean_body + "."
+
+        fields: dict[str, Any] = {
+            "ability_name": str(fallback_features.get("ability_name") or user_title),
+            "cost": round(cost, 1),
+            "cooldown": round(cooldown, 1),
+            "damage_mult": round(dmg_mult, 2),
+            "duration": round(duration, 1),
+            "float_4": round(interval, 1),
+            "modifier_pct": round(mod_pct, 2),
+            "tlk_template": raw_tpl,
+        }
+
+        if mode == "balance":
+            reply = (
+                f"Локальный ML-модуль синтезировал концепт "
+                f"способности на основе игрового прототипа "
+                f"«{proto_name}» (сходство {sim_pct}%). Подобраны сбалансированные параметры "
+                f"стоимости ({round(cost, 1)}) и перезарядки ({round(cooldown, 1)} сек.), "
+                f"а также канонический шаблон описания с тегами движка DA2."
+            )
+        else:
+            reply = (
+                f"Локальный ML-анализатор сопоставил описание с механикой «{proto_name}» "
+                f"(совпадение с базой DA2: {sim_pct}%), перевёл параметры в поля таблицы .gda "
+                f"и подготовил шаблон строки локализации .xml."
+            )
+        return reply, fields
 
     def _ensure_loaded(self) -> None:
         if not self.is_loaded or self._proto_bundle is None:

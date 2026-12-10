@@ -53,7 +53,8 @@
                 <button type="button" class="da-mode-btn active" data-mode="refactor">
                     {{ t('chat_mode_refactor_btn') }}
                 </button>
-                <button type="button" class="da-mode-btn" data-mode="lore">
+                <button type="button" class="da-mode-btn is-disabled" data-mode="lore" disabled
+                        title="{{ t('chat_lore_offline_hint') }}">
                     {{ t('chat_mode_lore_btn') }}
                 </button>
                 <button type="button" class="da-mode-btn" data-mode="balance">
@@ -66,13 +67,29 @@
                         {{ t('chat_tags_title') }}
                     </div>
                     <div class="small da-tags-ref-list">
-                        <div><code class="text-gold">&lt;damage/&gt;</code> · <code class="text-gold">&lt;force/&gt;</code> {{ t('chat_tag_1') }} (<code>float_1</code>, <code>float_2</code>)</div>
-                        <div><code class="text-gold">&lt;duration/&gt;</code> · <code class="text-gold">&lt;interval/&gt;</code> {{ t('chat_tag_2') }} (<code>float_3</code>, <code>float_4</code>)</div>
-                        <div><code class="text-gold">&lt;radius/&gt;</code> · <code class="text-gold">&lt;procchance/&gt;</code> {{ t('chat_tag_3') }}</div>
-                        <div><code class="text-gold">&lt;float5x100/&gt;%</code> · <code class="text-gold">&lt;float5/&gt;</code> {{ t('chat_tag_4') }}</div>
-                        <div><code class="text-gold">&lt;float6x100/&gt;%</code> · <code class="text-gold">&lt;float8x100/&gt;%</code> {{ t('chat_tag_5') }}</div>
-                        <div><code class="text-gold">&lt;passive1/&gt;</code> · <code class="text-gold">&lt;upgrade1/&gt;</code> {{ t('chat_tag_6') }}</div>
-                        <div><code class="text-gold">ОШЕЛОМЛЯЮТСЯ (&lt;staggericon/&gt;)</code> · <code class="text-gold">ХРУПКИЕ (&lt;brittleicon/&gt;)</code> · <code class="text-gold">ДЕЗОРИЕНТИРОВАНЫ (&lt;desorienticon/&gt;)</code> {{ t('chat_tag_7') }}</div>
+                        <div><code class="text-gold">&lt;damage/&gt;</code> · <code
+                                class="text-gold">&lt;force/&gt;</code> {{ t('chat_tag_1') }} (<code>float_1</code>,
+                            <code>float_2</code>)
+                        </div>
+                        <div><code class="text-gold">&lt;duration/&gt;</code> · <code class="text-gold">&lt;interval/&gt;</code>
+                            {{ t('chat_tag_2') }} (<code>float_3</code>, <code>float_4</code>)
+                        </div>
+                        <div><code class="text-gold">&lt;radius/&gt;</code> · <code class="text-gold">&lt;procchance/&gt;</code>
+                            {{ t('chat_tag_3') }}
+                        </div>
+                        <div><code class="text-gold">&lt;float5x100/&gt;%</code> · <code class="text-gold">&lt;float5/&gt;</code>
+                            {{ t('chat_tag_4') }}
+                        </div>
+                        <div><code class="text-gold">&lt;float6x100/&gt;%</code> · <code class="text-gold">&lt;float8x100/&gt;%</code>
+                            {{ t('chat_tag_5') }}
+                        </div>
+                        <div><code class="text-gold">&lt;passive1/&gt;</code> · <code class="text-gold">&lt;upgrade1/&gt;</code>
+                            {{ t('chat_tag_6') }}
+                        </div>
+                        <div><code class="text-gold">ОШЕЛОМЛЯЮТСЯ (&lt;staggericon/&gt;)</code> · <code
+                                class="text-gold">ХРУПКИЕ (&lt;brittleicon/&gt;)</code> · <code class="text-gold">ДЕЗОРИЕНТИРОВАНЫ
+                            (&lt;desorienticon/&gt;)</code> {{ t('chat_tag_7') }}
+                        </div>
                     </div>
                 </div>
 
