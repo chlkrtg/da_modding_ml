@@ -202,7 +202,9 @@ class ModTreeService:
                             if mod_val.is_integer()
                             else f"{mod_val:.2f}".rstrip("0").rstrip(".")
                         )
-                    p_entry["label"] = f"{en_prop_name}: {sign}{num_str}"
+                    formatted = f"{en_prop_name}: {sign}{num_str}"
+                    p_entry["label"] = formatted
+                    p_entry["summary"] = formatted
 
         return {
             "class_key": norm_class,
