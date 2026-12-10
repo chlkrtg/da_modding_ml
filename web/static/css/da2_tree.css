@@ -1024,12 +1024,69 @@
         font-size: 1rem;
     }
 
-    .da-tree-nav-row .da-nav-btn,
+    .da-tree-nav-row .da-nav-btn {
+        min-width: 132px;
+        height: 40px;
+        padding: 0 1.1rem;
+        font-size: 0.96rem;
+    }
+
     .da-module-bar .da-nav-btn {
         min-width: 0;
         height: 38px;
         padding: 0 0.85rem;
         font-size: 0.88rem;
+    }
+
+    .da-gothic-popover {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        padding: 2.1rem 2.8rem 2.5rem !important;
+        max-height: calc(100dvh - 8.5rem);
+    }
+
+    .da-gothic-popover .da-editor-form {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        padding-right: 0.45rem;
+        gap: 0.45rem;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(212, 175, 99, 0.55) rgba(12, 9, 8, 0.4);
+    }
+
+    .da-gothic-popover .da-editor-form::-webkit-scrollbar {
+        width: 5px;
+    }
+
+    .da-gothic-popover .da-editor-form::-webkit-scrollbar-track {
+        background: rgba(12, 9, 8, 0.4);
+    }
+
+    .da-gothic-popover .da-editor-form::-webkit-scrollbar-thumb {
+        background: rgba(212, 175, 99, 0.55);
+        border-radius: 2px;
+    }
+
+    .da-gothic-popover .da-gothic-label {
+        font-size: 0.82rem;
+    }
+
+    .da-gothic-popover .da-gothic-input,
+    .da-gothic-popover .da-gothic-textarea {
+        font-size: 0.9rem;
+        padding: 0.35rem 0.6rem;
+    }
+
+    .da-gothic-popover .da-gothic-textarea {
+        min-height: 48px;
+        max-height: 68px;
+    }
+
+    .da-gothic-popover .da-nav-btn {
+        height: 38px !important;
+        font-size: 0.92rem !important;
     }
 
     #inspectorColumn {
@@ -1248,6 +1305,65 @@
         0 12px 28px rgba(0, 0, 0, 0.9);
         border-radius: 2px;
         filter: none;
+    }
+
+    .da-gothic-popover {
+        position: fixed !important;
+        top: 8.5rem !important;
+        left: 50% !important;
+        right: auto !important;
+        bottom: auto !important;
+        transform: translateX(-50%);
+        width: min(580px, calc(100vw - 1.5rem)) !important;
+        max-width: none !important;
+        max-height: calc(100dvh - 9.5rem);
+        overflow-y: auto;
+        padding: 0.9rem 0.95rem 1rem !important;
+        background: linear-gradient(180deg, #1e1714 0%, #110c0a 100%) !important;
+        border: 1.5px solid var(--da-gold) !important;
+        box-shadow: inset 0 0 0 1px rgba(242, 207, 133, 0.2),
+        0 0 0 9999px rgba(3, 2, 2, 0.62),
+        0 18px 42px rgba(0, 0, 0, 0.98) !important;
+        border-radius: 3px;
+        filter: none !important;
+        z-index: 10005 !important;
+    }
+
+    .da-gothic-popover .da-gothic-input,
+    .da-gothic-popover .da-gothic-textarea {
+        font-size: 0.88rem;
+        padding: 0.35rem 0.55rem;
+        background: #0a0706 !important;
+        border: 1px solid rgba(212, 175, 99, 0.45) !important;
+    }
+
+    .da-gothic-popover .da-editor-form {
+        gap: 0.5rem;
+    }
+
+    .da-gothic-popover .da-nav-btn {
+        height: 36px !important;
+        font-size: 0.88rem !important;
+    }
+
+    .da-gothic-popover .da-gothic-label {
+        font-size: 0.78rem;
+        margin-bottom: 2px;
+    }
+
+    .da-gothic-popover .da-gothic-textarea {
+        min-height: 56px;
+        max-height: 76px;
+    }
+
+    .da-gothic-popover .da-editor-grid-3 {
+        grid-template-columns: repeat(3, 1fr) !important;
+        gap: 6px;
+    }
+
+    .da-gothic-popover .da-nav-btn {
+        height: 38px !important;
+        font-size: 0.88rem !important;
     }
 
     .da-tree-inspector::after {
