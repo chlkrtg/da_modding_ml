@@ -31,14 +31,21 @@
                         {{ form.password(class="da-auth-input", placeholder=t('auth_pass_ph')) }}
                     </div>
 
-                    {% if mode == 'register' and form.agree_privacy is defined %}
-                    <div class="da-auth-consent">
+                    {% if mode == 'register' and form.agree_terms is defined and form.agree_privacy is defined %}
+                    <div class="da-auth-consent d-flex flex-column gap-2">
+                        <label class="da-auth-consent-label">
+                            {{ form.agree_terms() }}
+                            <span>
+                                {{ t('auth_terms_pre') }}
+                                <a href="{{ url_for('about_page') }}#terms" target="_blank"
+                                   class="da-auth-consent-link">{{ t('auth_terms_link') }}</a>.
+                            </span>
+                        </label>
                         <label class="da-auth-consent-label">
                             {{ form.agree_privacy() }}
                             <span>
                                 {{ t('auth_consent_pre') }}
-                                <a href="{{ url_for('privacy_page') }}" target="_blank" class="da-auth-consent-link">{{ t('auth_consent_link') }}</a>
-                                {{ t('auth_consent_post') }}
+                                <a href="{{ url_for('privacy_page') }}" target="_blank" class="da-auth-consent-link">{{ t('auth_consent_link') }}</a>.
                             </span>
                         </label>
                     </div>
@@ -46,7 +53,7 @@
 
                     {% set flash_msgs = get_flashed_messages(with_categories=true) %}
                     {% if flash_msgs or form.username.errors or form.password.errors or (mode == 'register' and
-                    form.agree_privacy is defined and form.agree_privacy.errors) %}
+                    (form.agree_terms.errors or form.agree_privacy.errors)) %}
                     <div class="da-auth-alert">
                         {% for _, msg in flash_msgs %}
                         <div>{{ msg }}</div>
@@ -57,7 +64,10 @@
                         {% if form.password.errors %}
                         <div>{{ t('auth_err_pass') }}</div>
                         {% endif %}
-                        {% if mode == 'register' and form.agree_privacy is defined and form.agree_privacy.errors %}
+                        {% if mode == 'register' and form.agree_terms.errors %}
+                        <div>{{ t('auth_err_terms') }}</div>
+                        {% endif %}
+                        {% if mode == 'register' and form.agree_privacy.errors %}
                         <div>{{ t('auth_err_consent') }}</div>
                         {% endif %}
                     </div>

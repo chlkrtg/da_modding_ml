@@ -34,12 +34,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "auth_pass_label": "Пароль",
         "auth_user_ph": "Введите имя профиля (например, Hawke)...",
         "auth_pass_ph": "Введите пароль...",
-        "auth_consent_pre": "Я принимаю",
-        "auth_consent_link": "Политику конфиденциальности",
-        "auth_consent_post": "и даю согласие на обработку персональных данных.",
+        "auth_consent_pd": "Даю согласие на обработку моих персональных данных в целях регистрации и использования функциональности Сервиса.",
+        "auth_policy_note_pre": "Ознакомиться с условиями обработки данных можно в",
+        "auth_consent_link": "Политике конфиденциальности и обработки ПД",
         "auth_err_user": "Укажите имя героя (от 3 до 64 символов)",
         "auth_err_pass": "Укажите пароль (не менее 4 символов)",
-        "auth_err_consent": "Необходимо согласиться с Политикой конфиденциальности и обработкой ПД",
+        "auth_err_consent": "Для регистрации необходимо поставить отметку о согласии на обработку персональных данных",
         "auth_btn_create": "Создать",
         "auth_btn_have_acc": "Уже есть профиль",
         "auth_btn_login": "Войти",
@@ -87,52 +87,64 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "7B-модель <strong>Qwen 2.5</strong> с базой знаний по вселенной."
         ),
         "about_quote": "Сделано с душой в этом безумном мире!",
+        "auth_terms_pre": "Я принимаю",
+        "auth_terms_link": "Условия использования сервиса",
+        "auth_consent_pre": "Даю согласие на обработку моих персональных данных согласно",
+        "auth_err_terms": "Необходимо принять Условия использования сервиса",
+        "about_h_terms": "Условия использования сервиса (Пользовательское соглашение)",
+        "about_term_1": "<strong>Назначение и статус:</strong> Сервис предоставляется «как есть» (as is) в некоммерческих образовательных и исследовательских целях для создания модификаций к игре Dragon Age II.",
+        "about_term_2": "<strong>Ответственность пользователя:</strong> Вы обязуетесь не загружать вредоносные файлы, не нарушать работу сервера и не размещать контент, нарушающий законодательство РФ или права третьих лиц.",
+        "about_term_3": "<strong>Авторские права:</strong> Созданные вами модификации (комбинации параметров, тексты и структуры таблиц) принадлежат вам; игровые ресурсы и торговые марки Dragon Age принадлежат BioWare и Electronic Arts.",
+        "about_term_4": "<strong>Ограничение ответственности:</strong> Администрация Сервиса не гарантирует бесперебойную работу локальных ИИ-моделей и не несёт ответственности за совместимость экспортируемых модов со сторонними сборками игры.",
         # Privacy page
         "priv_page_title": "Политика конфиденциальности и Cookies — Dragon Age Modding ML",
         "priv_heading": "Политика конфиденциальности и Cookies",
-        "priv_updated": "Обновлено: 7 декабря 2026 г.",
+        "priv_updated": "Обновлено: 10 декабря 2026 г.",
         "priv_body_html": """
         <p class="da-info-p">
-            Настоящая Политика конфиденциальности описывает, какие данные мы собираем, когда вы пользуетесь
-            веб-сервисом <strong>Dragon Age Modding ML Suite</strong> (далее — «Сервис»), зачем мы их собираем,
-            как используем, храним и какие права есть у пользователя в соответствии с Федеральным законом № 152-ФЗ «О персональных данных».
+            Настоящая Политика конфиденциальности и обработки персональных данных описывает, какие данные собираются при
+            использовании веб-сервиса <strong>Dragon Age Modding ML Suite</strong> (далее — «Сервис»), цели и правовые
+            основания их обработки, порядок локального хранения, а также права субъекта персональных данных в соответствии
+            с Федеральным законом от 27.07.2006 № 152-ФЗ «О персональных данных».
         </p>
         <h5 class="text-gold text-uppercase da-info-h5">1. Какие данные мы собираем</h5>
         <ul class="da-info-list">
             <li><strong>Данные учётной записи:</strong> выбранное вами имя профиля (логин) и пароль (хранится исключительно в виде солёного криптографического хэша PBKDF2-SHA256, никогда в открытом виде).</li>
             <li><strong>Игровые и пользовательские данные:</strong> созданные вами персонажи, модификации, ветки способностей, загружаемые файлы сохранений (<code>.das</code>) и предметов (<code>.uti</code>), а также история запросов и диалогов с ML/LLM-ассистентом.</li>
-            <li><strong>Технические данные:</strong> временные метки запросов в оперативном журнале работы сервера и подписанный идентификатор сессии авторизации; IP-адреса и сведения о браузере в базе данных Сервиса не сохраняются.</li>
+            <li><strong>Технические данные:</strong> временные метки запросов в оперативном журнале работы сервера, подписанный идентификатор сессии авторизации и выбранный язык интерфейса; IP-адреса и цифровые отпечатки браузера в базе данных Сервиса не сохраняются.</li>
         </ul>
         <h5 class="text-gold text-uppercase da-info-h5">2. Цели и правовые основания обработки</h5>
         <ul class="da-info-list">
-            <li><strong>Согласие пользователя и предоставление функциональности Сервиса:</strong> регистрация и поддержание учётной записи, сохранение модов, героев и истории запросов, расчёт игровых характеристик и генерация ответов ML/LLM-моделями.</li>
-            <li><strong>Законные интересы и безопасность:</strong> защита Сервиса и учётных записей от несанкционированного доступа, CSRF-атак, злоупотреблений и диагностика технических сбоев.</li>
+            <li><strong>Отдельное согласие пользователя (п. 1 ч. 1 ст. 6 152-ФЗ) и предоставление функциональности Сервиса:</strong> регистрация и поддержание учётной записи, сохранение модов, героев и истории запросов, расчёт игровых характеристик и генерация ответов ИИ-моделями.</li>
+            <li><strong>Обеспечение безопасности:</strong> защита Сервиса и учётных записей от несанкционированного доступа, CSRF-атак, злоупотреблений и диагностика технических сбоев.</li>
         </ul>
-        <h5 class="text-gold text-uppercase da-info-h5">3. У кого есть доступ к вашим данным</h5>
+        <h5 class="text-gold text-uppercase da-info-h5">3. Локальность хранения и отсутствие передачи третьим лицам</h5>
         <p class="da-info-p">
-            Доступ к данным учётной записи ограничен администратором Сервиса в объёме, необходимом для технического
-            обслуживания. Мы не продаём ваши данные и не передаём их рекламным сетям, брокерам данных или сторонним
-            аналитическим платформам.
+            <strong>Все базы данных (PostgreSQL), файлы пользователей и модели искусственного интеллекта развёрнуты и исполняются исключительно локально на оборудовании (ПК/сервере) владельца Сервиса.</strong>
+            Ваши данные и текстовые запросы не отправляются во внешние облачные сервисы (OpenAI, Google, Anthropic и др.), не передаются рекламным сетям, брокерам данных или сторонним аналитическим платформам. Доступ к базе данных ограничен администратором Сервиса строго в объёме технического обслуживания.
         </p>
-        <h5 class="text-gold text-uppercase da-info-h5">4. Обработка запросов ML и языковой моделью</h5>
-        <p class="da-info-p">
-            Текстовые описания способностей и вопросы, отправляемые вами в чат или конструктор, передаются внутреннему
-            микросервису машинного обучения (FastAPI) и локально развёрнутой языковой модели (Ollama) исключительно
-            для формирования ответа и расчёта параметров модификации. В указанные запросы не передаются ваш пароль
-            или служебные токены сессии.
+        <h5 class="text-gold text-uppercase da-info-h5">4. Используемые модели искусственного интеллекта (ML и LLM)</h5>
+        <p class="da-info-p-tight">
+            Для анализа игровых параметров и генерации контента в локальном контуре Сервиса используются два класса моделей:
         </p>
+        <ul class="da-info-list">
+            <li><strong>Локальные классические ML-модели (<code>scikit-learn</code> в микросервисе FastAPI):</strong> специализированные модели поиска ближайших игровых прототипов способностей, классификатор принадлежности к веткам/лору и модель оценки игрового баланса по числовым признакам таблиц <code>.gda</code>.</li>
+            <li><strong>Локальная большая языковая модель (LLM <code>Qwen 2.5 7B</code> с LoRA-адаптацией в среде Ollama):</strong> исполняется локально на видеокарте/процессоре сервера без доступа в интернет для рефакторинга описаний способностей в теги <code>.xml</code>, синтеза улучшений (<code>UPGRADE</code>) и ответов по базе знаний Тедаса (RAG).</li>
+            <li><strong>Изоляция учётных данных:</strong> в указанные модели передаётся только текст вашего запроса и игровые параметры; логин, хэш пароля и токены сессии в ML/LLM никогда не передаются.</li>
+        </ul>
         <h5 class="text-gold text-uppercase da-info-h5">5. Cookies и аналогичные технологии</h5>
         <p class="da-info-p-tight">
-            Мы используем только <strong>строго необходимые</strong> технические cookies и локальное хранилище вкладки браузера:
+            Мы используем только <strong>строго необходимые</strong> технические cookies и хранилище вкладки браузера:
         </p>
         <ul class="da-info-list">
             <li><strong>Сессионная cookie (<code>session</code>, <code>HttpOnly</code>, <code>SameSite=Lax</code>):</strong> необходима для поддержания авторизации и проверки антифорджери-токена CSRF при отправке форм.</li>
-            <li><strong>Хранилище вкладки (<code>sessionStorage</code>):</strong> запоминает состояние анимации вступительного меню в рамках текущей вкладки и очищается автоматически при её закрытии.</li>
-            <li><strong>Аналитические и рекламные cookies:</strong> не используются. Отключить технические cookies можно в настройках браузера (Chrome, Firefox, Edge, Safari), однако без них вход в учётную запись будет недоступен.</li>
+            <li><strong>Cookie языка интерфейса (<code>da2_lang</code>, <code>SameSite=Lax</code>, срок хранения до 1 года):</strong> сохраняет выбранный пользователем язык отображения интерфейса и игровых таблиц (<code>ru</code> или <code>en</code>) между посещениями.</li>
+            <li><strong>Хранилище вкладки (<code>sessionStorage</code> / <code>localStorage</code>):</strong> запоминает состояние вступительной заставки и выбранную фоновую сцену в профиле/оружейной.</li>
+            <li><strong>Аналитические и рекламные cookies:</strong> не используются. Отключить cookies можно в настройках браузера, однако при отключении сессионной cookie авторизация в Сервисе будет недоступна.</li>
         </ul>
         <h5 class="text-gold text-uppercase da-info-h5">6. Сроки хранения данных</h5>
         <ul class="da-info-list">
-            <li>Данные учётной записи, персонажи, моды и история запросов хранятся в течение всего времени использования аккаунта до момента их удаления пользователем или закрытия учётной записи.</li>
+            <li>Данные учётной записи, персонажи, моды и история запросов хранятся локально в течение всего времени использования аккаунта до момента их удаления пользователем или закрытия учётной записи.</li>
             <li>Технические журналы запросов и ошибок хранятся не более 30 дней в целях диагностики и безопасности.</li>
         </ul>
         <h5 class="text-gold text-uppercase da-info-h5">7. Безопасность</h5>
@@ -630,12 +642,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "auth_pass_label": "Password",
         "auth_user_ph": "Enter profile name (e.g. Hawke)...",
         "auth_pass_ph": "Enter password...",
-        "auth_consent_pre": "I accept the",
+        "auth_consent_pd": "I consent to the processing of my personal data for registration and using the Service features.",
+        "auth_policy_note_pre": "You can review our data processing terms in the",
         "auth_consent_link": "Privacy Policy",
-        "auth_consent_post": "and consent to personal data processing.",
         "auth_err_user": "Enter a hero name (3 to 64 characters)",
         "auth_err_pass": "Enter a password (at least 4 characters)",
-        "auth_err_consent": "You must accept the Privacy Policy and data processing terms",
+        "auth_err_consent": "You must check the personal data processing consent box to register",
         "auth_btn_create": "Create",
         "auth_btn_have_acc": "Already have a profile",
         "auth_btn_login": "Sign In",
@@ -683,50 +695,64 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Thedas knowledge base."
         ),
         "about_quote": "Crafted with soul in this mad world!",
+        "auth_terms_pre": "I accept the",
+        "auth_terms_link": "Terms of Use",
+        "auth_consent_pre": "I consent to the processing of my personal data under the",
+        "auth_err_terms": "You must accept the Terms of Use",
+        "about_h_terms": "Terms of Use",
+        "about_term_1": "<strong>Purpose & Status:</strong> The Service is provided “as is” for non-commercial educational and research purposes to assist in modding Dragon Age II.",
+        "about_term_2": "<strong>User Conduct:</strong> You agree not to upload malicious files, disrupt server operation, or submit content that violates applicable laws or third-party rights.",
+        "about_term_3": "<strong>Intellectual Property:</strong> Original mod configurations and descriptions you author remain yours; Dragon Age game assets and trademarks belong to BioWare and Electronic Arts.",
+        "about_term_4": "<strong>Limitation of Liability:</strong> The Service administration does not guarantee uninterrupted availability of local AI models or compatibility of exported mods with third-party game builds.",
         # Privacy page
         "priv_page_title": "Privacy Policy & Cookies — Dragon Age Modding ML",
         "priv_heading": "Privacy Policy & Cookies",
-        "priv_updated": "Updated: December 7, 2026",
+        "priv_updated": "Updated: December 10, 2026",
         "priv_body_html": """
         <p class="da-info-p">
             This Privacy Policy describes what data we collect when you use the <strong>Dragon Age Modding ML Suite</strong>
-            web service (hereinafter the “Service”), why we collect it, how we use and store it, and what rights you have.
+            web service (hereinafter the “Service”), why we collect it, how it is processed and stored locally, and what rights
+            you have in accordance with Federal Law No. 152-FZ “On Personal Data”.
         </p>
         <h5 class="text-gold text-uppercase da-info-h5">1. Data We Collect</h5>
         <ul class="da-info-list">
             <li><strong>Account data:</strong> your chosen profile name (login) and password (stored strictly as a salted PBKDF2-SHA256 cryptographic hash, never in plain text).</li>
-            <li><strong>Gameplay & user content:</strong> created characters, mods, ability trees, uploaded save files (<code>.das</code>) and items (<code>.uti</code>), as well as ML/LLM assistant prompt history.</li>
-            <li><strong>Technical data:</strong> request timestamps in server operational logs and a signed session identifier; IP addresses and browser fingerprints are not stored in the Service database.</li>
+            <li><strong>Gameplay & user content:</strong> created characters, mods, ability trees, uploaded save files (<code>.das</code>) and items (<code>.uti</code>), as well as AI assistant prompt history.</li>
+            <li><strong>Technical data:</strong> request timestamps in server operational logs, a signed session identifier, and selected UI language; IP addresses and browser fingerprints are not stored in the Service database.</li>
         </ul>
         <h5 class="text-gold text-uppercase da-info-h5">2. Purposes & Legal Basis</h5>
         <ul class="da-info-list">
-            <li><strong>User consent & Service functionality:</strong> account registration and maintenance, saving mods, heroes and history, computing game stats, and generating ML/LLM responses.</li>
-            <li><strong>Legitimate interests & security:</strong> protecting accounts and the Service against unauthorized access, CSRF attacks, abuse, and diagnosing technical issues.</li>
+            <li><strong>Explicit user consent & Service functionality:</strong> account registration and maintenance, saving mods, heroes and history, computing game stats, and generating AI responses.</li>
+            <li><strong>Security & diagnostics:</strong> protecting accounts and the Service against unauthorized access, CSRF attacks, abuse, and troubleshooting errors.</li>
         </ul>
-        <h5 class="text-gold text-uppercase da-info-h5">3. Data Access</h5>
+        <h5 class="text-gold text-uppercase da-info-h5">3. Local Storage & No Third-Party Sharing</h5>
         <p class="da-info-p">
-            Access to account data is restricted to the Service administrator strictly for technical maintenance.
-            We do not sell your data or share it with ad networks, data brokers, or third-party analytics platforms.
+            <strong>All databases (PostgreSQL), user files, and AI models are hosted and executed strictly locally on the Service owner's hardware (PC/server).</strong>
+            Your data and prompts are never sent to external cloud APIs (OpenAI, Google, Anthropic, etc.), ad networks, data brokers, or third-party analytics platforms.
         </p>
-        <h5 class="text-gold text-uppercase da-info-h5">4. ML & Language Model Processing</h5>
-        <p class="da-info-p">
-            Ability descriptions and questions sent in the chat or constructor are forwarded to the internal ML microservice
-            (FastAPI) and the locally hosted language model (Ollama) solely to generate responses and compute mod parameters.
-            Your password and session tokens are never included in these requests.
-        </p>
-        <h5 class="text-gold text-uppercase da-info-h5">5. Cookies & Local Storage</h5>
+        <h5 class="text-gold text-uppercase da-info-h5">4. Artificial Intelligence Models Used (ML & LLM)</h5>
         <p class="da-info-p-tight">
-            We use only <strong>strictly necessary</strong> technical cookies and browser tab storage:
+            Two classes of locally hosted models are used within the Service perimeter:
         </p>
         <ul class="da-info-list">
-            <li><strong>Session & language cookies (<code>session</code>, <code>da2_lang</code>):</strong> required to maintain authentication, CSRF token verification, and selected UI language (RU/EN).</li>
-            <li><strong>Tab storage (<code>sessionStorage</code>):</strong> remembers intro menu animation state within the current tab and clears automatically when closed.</li>
+            <li><strong>Classical ML models (<code>scikit-learn</code> in the FastAPI microservice):</strong> models for finding closest game ability prototypes, branch/lore classification, and numerical balance evaluation based on <code>.gda</code> tables.</li>
+            <li><strong>Local Large Language Model (LLM <code>Qwen 2.5 7B</code> with LoRA fine-tuning via Ollama):</strong> runs locally on the host GPU/CPU with no external internet calls to refactor ability descriptions into <code>.xml</code> tags, synthesize <code>UPGRADE</code> nodes, and answer Thedas lore queries (RAG).</li>
+            <li><strong>Credential isolation:</strong> only your prompt text and numerical ability parameters are passed to these models; login names, password hashes, and session tokens are never forwarded.</li>
+        </ul>
+        <h5 class="text-gold text-uppercase da-info-h5">5. Cookies & Local Storage</h5>
+        <p class="da-info-p-tight">
+            We use only <strong>strictly necessary</strong> technical cookies and browser storage:
+        </p>
+        <ul class="da-info-list">
+            <li><strong>Session cookie (<code>session</code>, <code>HttpOnly</code>, <code>SameSite=Lax</code>):</strong> required to maintain authentication and verify CSRF tokens on form submissions.</li>
+            <li><strong>Language preference cookie (<code>da2_lang</code>, <code>SameSite=Lax</code>, stored up to 1 year):</strong> remembers your chosen UI and game table language (<code>ru</code> or <code>en</code>) across visits.</li>
+            <li><strong>Browser storage (<code>sessionStorage</code> / <code>localStorage</code>):</strong> stores intro splash state and selected background scene in Profile/Equipment.</li>
             <li><strong>Analytics & advertising cookies:</strong> none are used.</li>
         </ul>
         <h5 class="text-gold text-uppercase da-info-h5">6. Data Retention</h5>
         <ul class="da-info-list">
-            <li>Account data, characters, mods, and history are retained while the account remains active until deleted by the user.</li>
-            <li>Operational error logs are kept for up to 30 days for security and diagnostics.</li>
+            <li>Account data, characters, mods, and history are retained locally while the account remains active until deleted by the user.</li>
+            <li>Operational request and error logs are kept for up to 30 days for security and diagnostics.</li>
         </ul>
         <h5 class="text-gold text-uppercase da-info-h5">7. Security</h5>
         <p class="da-info-p">

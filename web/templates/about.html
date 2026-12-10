@@ -1,128 +1,58 @@
 {% extends "base.html" %}
-{% block title %}{{ 'About — Dragon Age Modding ML Suite' if current_lang == 'en' else 'О приложении — Dragon Age Modding ML Suite' }}{% endblock %}
+{% block title %}{{ t('about_page_title') }}{% endblock %}
 {% block body_class %}da-info-page{% endblock %}
 {% block content %}
 <div class="da-auth-stage">
     <div class="da-auth-wrap da-info-wrap">
         <div class="da-info-header">
-            <span class="da-title da-info-title">
-                {{ 'About the Application' if current_lang == 'en' else 'О приложении' }}
-            </span>
+            <span class="da-title da-info-title">{{ t('about_heading') }}</span>
         </div>
 
         <div class="da-auth-frame da-info-frame">
             <div class="da-auth-body da-info-body">
                 <div class="da-frame-title da-info-frame-title">
                     <span>Dragon Age II Modding ML Suite</span>
-                    <span>{{ 'Kirkwall Chronicles' if current_lang == 'en' else 'Хроники Киркволла' }}</span>
+                    <span>{{ t('about_subtitle') }}</span>
                 </div>
 
                 <div class="da-info-scroll">
-                    {% if current_lang == 'en' %}
-                    <p class="da-info-p">
-                        <strong>Dragon Age Modding ML Suite</strong> is a specialized workspace for analyzing game mechanics,
-                        calculating character stats, and building mods for <strong>Dragon Age II</strong>, combining native
-                        Eclipse / Lycium engine binary parsers with machine learning models.
-                    </p>
+                    <p class="da-info-p">{{ t('about_intro') | safe }}</p>
 
-                    <h5 class="text-gold text-uppercase da-info-h5">Features & Modules</h5>
+                    <h5 class="text-gold text-uppercase da-info-h5">{{ t('about_h_features') }}</h5>
                     <div class="da-about-grid">
                         <div class="da-about-tile">
-                            <div class="da-about-tile-title">1. Archivist Chat (ML + LLM)</div>
-                            <div class="da-about-tile-text">
-                                Three specialized modes: <strong>Refactoring</strong> (translating ability concepts into <code>.gda</code> parameters and <code>.xml</code> descriptions),
-                                <strong>Codex & Lore</strong> (RAG search across 5,200+ Thedas lore entries), and <strong>Synthesis & Balance</strong> (generating <code>UPGRADE</code> nodes).
-                            </div>
+                            <div class="da-about-tile-title">{{ t('about_t1_title') }}</div>
+                            <div class="da-about-tile-text">{{ t('about_t1_text') | safe }}</div>
                         </div>
 
                         <div class="da-about-tile">
-                            <div class="da-about-tile-title">2. Ability Tree Editor</div>
-                            <div class="da-about-tile-text">
-                                Visual talent tree constructor for Warrior, Rogue, and Mage, including custom specializations,
-                                prerequisites, passives, persistent AoE zones, and export to <code>.gda</code> / <code>.xml</code> / <code>.zip</code> / <code>.tlk</code>.
-                            </div>
+                            <div class="da-about-tile-title">{{ t('about_t2_title') }}</div>
+                            <div class="da-about-tile-text">{{ t('about_t2_text') | safe }}</div>
                         </div>
 
                         <div class="da-about-tile">
-                            <div class="da-about-tile-title">3. Equipment & Stat Calculator</div>
-                            <div class="da-about-tile-text">
-                                Item catalog parsed from <code>.uti</code> files with authentic DA2 hero-level scaling formulas,
-                                rune sockets, and custom item import.
-                            </div>
+                            <div class="da-about-tile-title">{{ t('about_t3_title') }}</div>
+                            <div class="da-about-tile-text">{{ t('about_t3_text') | safe }}</div>
                         </div>
 
                         <div class="da-about-tile">
-                            <div class="da-about-tile-title">4. Profile & .das Save Parser</div>
-                            <div class="da-about-tile-text">
-                                Direct binary parsing of <code>.das</code> save files: importing Hawke and companions with all 59 stats,
-                                learned abilities, and equipped gear with runes.
-                            </div>
+                            <div class="da-about-tile-title">{{ t('about_t4_title') }}</div>
+                            <div class="da-about-tile-text">{{ t('about_t4_text') | safe }}</div>
                         </div>
                     </div>
 
-                    <h5 class="text-gold text-uppercase da-info-h5">Architecture & Purpose</h5>
-                    <p class="da-info-p-tight">
-                        Modding Dragon Age II usually requires manual editing of dozens of GDA tables, TLK string tables, and GFF structures.
-                        This suite automates the workflow using fast local ML models (prototype search, balance & lore classifiers) paired
-                        with the 7B <strong>Qwen 2.5</strong> language model grounded in a Thedas knowledge base.
-                    </p>
+                    <h5 class="text-gold text-uppercase da-info-h5">{{ t('about_h_arch') }}</h5>
+                    <p class="da-info-p-tight">{{ t('about_arch_text') | safe }}</p>
 
-                    <div class="da-about-soul-quote">
-                        Crafted with soul in this mad world!
-                    </div>
-                    {% else %}
-                    <p class="da-info-p">
-                        <strong>Dragon Age Modding ML Suite</strong> — это специализированная рабочая среда для анализа игровых
-                        механик, расчёта характеристик персонажей и создания модификаций для <strong>Dragon Age II</strong>,
-                        объединяющая нативные парсеры форматов движка Eclipse / Lycium с моделями машинного обучения.
-                    </p>
+                    <h5 id="terms" class="text-gold text-uppercase da-info-h5">{{ t('about_h_terms') }}</h5>
+                    <ul class="da-info-list">
+                        <li>{{ t('about_term_1') | safe }}</li>
+                        <li>{{ t('about_term_2') | safe }}</li>
+                        <li>{{ t('about_term_3') | safe }}</li>
+                        <li>{{ t('about_term_4') | safe }}</li>
+                    </ul>
 
-                    <h5 class="text-gold text-uppercase da-info-h5">Что здесь есть и как этим пользоваться</h5>
-                    <div class="da-about-grid">
-                        <div class="da-about-tile">
-                            <div class="da-about-tile-title">1. Чат с Архивариусом (ML + LLM)</div>
-                            <div class="da-about-tile-text">
-                                Три режима работы: <strong>Рефакторинг</strong> (перевод идеи способности в параметры <code>.gda</code> и описание <code>.xml</code>),
-                                <strong>Кодекс и Лор</strong> (RAG-поиск по 5 200+ архивным статьям Тедаса или просто общение) и <strong>Синтез и баланс</strong> (генерация улучшений <code>UPGRADE</code>).
-                            </div>
-                        </div>
-
-                        <div class="da-about-tile">
-                            <div class="da-about-tile-title">2. Древо способностей</div>
-                            <div class="da-about-tile-text">
-                                Визуальный редактор веток Воина, Мага и Разбойника, включая создание собственных специализаций,
-                                настройка связей, пассивок, областей действия и экспорт готового пакета мода в <code>.gda</code> / <code>.xml</code> / <code>.zip</code> / <code>.tlk</code>.
-                            </div>
-                        </div>
-
-                        <div class="da-about-tile">
-                            <div class="da-about-tile-title">3. Снаряжение и калькулятор</div>
-                            <div class="da-about-tile-text">
-                                Каталог предметов из <code>.uti</code> с реальными формулами скейлинга DA2 от уровня героя,
-                                поддержкой рун и импортом снаряжения, не представленного в оригинальной кампании.
-                            </div>
-                        </div>
-
-                        <div class="da-about-tile">
-                            <div class="da-about-tile-title">4. Профиль и сохранения .das</div>
-                            <div class="da-about-tile-text">
-                                Прямой разбор файлов сохранений <code>.das</code>: импорт Хоука и спутников со всеми 59 характеристиками,
-                                изученными способностями и надетой экипировкой с рунами.
-                            </div>
-                        </div>
-                    </div>
-
-                    <h5 class="text-gold text-uppercase da-info-h5">Почему и как это устроено</h5>
-                    <p class="da-info-p-tight">
-                        Процесс создания модификаций для игры Dragon Age II требует ручной правки десятков таблиц GDA, строковых ресурсов TLK и GFF-структур.
-                        Этот проект автоматизирует рутину: работают быстрые ML-модели (поиск прототипов способностей, оценка
-                        баланса и лорности), а за глубокий текстовый разбор отвечает 7B-модель <strong>Qwen 2.5</strong> с базой знаний по вселенной.
-                    </p>
-
-                    <div class="da-about-soul-quote">
-                        Сделано с душой в этом безумном мире!
-                    </div>
-                    {% endif %}
+                    <div class="da-about-soul-quote">{{ t('about_quote') }}</div>
                 </div>
 
                 <div class="da-info-footer-actions">

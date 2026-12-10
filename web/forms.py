@@ -31,15 +31,17 @@ class AuthForm(FlaskForm):
 
 
 class RegisterForm(AuthForm):
-    """Форма регистрации с обязательным согласием на обработку персональных данных."""
+    """Форма регистрации нового пользователя с раздельным принятием условий и согласия 152-ФЗ."""
 
+    agree_terms = BooleanField(
+        "Accept Terms of Use",
+        default=False,
+        validators=[DataRequired()],
+    )
     agree_privacy = BooleanField(
-        "Я согласен на обработку персональных данных и принимаю Политику конфиденциальности",
-        validators=[
-            DataRequired(
-                message="Для создания профиля необходимо принять Политику конфиденциальности."
-            )
-        ],
+        "Consent to Personal Data Processing",
+        default=False,
+        validators=[DataRequired()],
     )
 
 
