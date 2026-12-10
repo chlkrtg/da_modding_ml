@@ -305,8 +305,17 @@
   .da-auth-title {
     font-size: 1.45rem;
   }
-  .da-auth-frame {
-    padding: 1.4rem 8% 1.8rem;
+    .da-auth-frame {
+    padding: 1.15rem 1.25rem 1.35rem;
+    background: linear-gradient(180deg, rgba(24, 19, 16, 0.96) 0%, rgba(12, 9, 8, 0.98) 100%) !important;
+    border: 1px solid var(--da-gold-dim);
+    box-shadow: inset 0 0 0 1px rgba(212, 175, 99, 0.14),
+                0 12px 28px rgba(0, 0, 0, 0.92);
+    border-radius: 2px;
+    filter: none;
+  }
+  .da-auth-frame::after {
+    display: none;
   }
   .da-auth-label {
     font-size: 0.88rem;
@@ -334,37 +343,47 @@
   }
 }
 
-/* === Адаптация под смартфоны и узкие экраны === */
-@media (max-width: 640px) {
+/* === Адаптация под планшеты и мобильный карточный режим (<= 960px) === */
+@media (max-width: 960px) {
   .da-auth-stage {
-    padding: 1rem 0.65rem 2.8rem;
+    padding: 1rem 0.75rem 2.8rem;
     justify-content: flex-start;
     min-height: 100dvh;
     overflow-y: auto;
   }
   .da-auth-wrap {
+    max-width: 540px;
     margin: auto;
   }
   .da-auth-header {
     margin-bottom: 0.85rem;
   }
   .da-auth-title {
-    font-size: clamp(1.38rem, 6vw, 1.8rem);
+    font-size: clamp(1.38rem, 5vw, 1.85rem);
     letter-spacing: 0.08em;
     line-height: 1.25;
   }
   .da-auth-frame {
-    padding: 2.3rem 8.5% 2.8rem;
+    padding: 1.35rem 1.25rem 1.5rem;
+    background: linear-gradient(180deg, rgba(24, 19, 16, 0.96) 0%, rgba(12, 9, 8, 0.98) 100%) !important;
+    border: 1px solid var(--da-gold-dim);
+    box-shadow: inset 0 0 0 1px rgba(212, 175, 99, 0.14),
+                0 12px 28px rgba(0, 0, 0, 0.92);
+    border-radius: 2px;
+    filter: none;
+  }
+  .da-auth-frame::after {
+    display: none;
   }
   .da-auth-frame .da-frame-title {
-    font-size: 0.88rem;
+    font-size: 0.92rem;
     gap: 0.4rem;
   }
   .da-auth-frame .da-frame-title span:last-child {
-    font-size: 0.95rem !important;
+    font-size: 0.98rem !important;
   }
   .da-auth-label {
-    font-size: 0.92rem;
+    font-size: 0.95rem;
     margin-top: 0.95rem;
     margin-bottom: 0.35rem;
   }
@@ -372,8 +391,8 @@
     margin-top: 0;
   }
   .da-auth-input {
-    height: 44px;
-    font-size: 0.92rem;
+    height: 46px;
+    font-size: 0.96rem;
     padding: 0 0.95rem;
     background: rgba(12, 9, 8, 0.92) !important;
     border: 1px solid rgba(212, 175, 99, 0.42);
@@ -386,33 +405,20 @@
     filter: none;
   }
   .da-auth-consent-label {
-    font-size: 0.84rem;
-    line-height: 1.4;
+    font-size: 0.88rem;
+    line-height: 1.42;
   }
   .da-auth-alert {
-    font-size: 0.9rem;
+    font-size: 0.92rem;
     padding: 0.55rem 0.8rem;
     margin-top: 1rem;
     margin-bottom: 1rem;
   }
-  .da-auth-actions {
-    flex-direction: column;
-    gap: 0.65rem;
-    margin-top: 1.2rem;
-  }
   .da-auth-actions .da-nav-btn {
     box-sizing: border-box !important;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    width: 100%;
-    max-width: 100%;
     height: 44px;
     font-size: 0.96rem;
-    padding: 0 0.75rem;
-    text-align: center;
-    white-space: nowrap;
+    padding: 0 0.85rem;
     background: linear-gradient(90deg, rgba(20, 14, 12, 0.92), rgba(110, 28, 24, 0.55), rgba(20, 14, 12, 0.92)) !important;
     border: 1px solid rgba(212, 175, 99, 0.55) !important;
     border-radius: 2px;
@@ -426,8 +432,32 @@
     display: block;
     width: 100%;
     text-align: center;
-    font-size: 0.82rem;
+    font-size: 0.86rem;
     letter-spacing: 0.05em;
+  }
+}
+
+/* === Смартфоны (<= 640px) === */
+@media (max-width: 640px) {
+  .da-auth-stage {
+    padding: 1rem 0.65rem 2.8rem;
+  }
+  .da-auth-frame {
+    padding: 1.2rem 1rem 1.35rem;
+  }
+  .da-auth-actions {
+    flex-direction: column;
+    gap: 0.65rem;
+    margin-top: 1.2rem;
+  }
+  .da-auth-actions .da-nav-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 100%;
+    max-width: 100%;
+    white-space: nowrap;
   }
 }
 
