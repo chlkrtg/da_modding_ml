@@ -65,16 +65,38 @@ _ROOT_ENV = Path(__file__).resolve().parent.parent / ".env"
 @app.before_request
 def check_maintenance_mode() -> Any:
     """Показывает экран технических работ со статусом 503 при MAINTENANCE_MODE=1."""
-    env_file_val = dotenv_values(_ROOT_ENV).get("MAINTENANCE_MODE") if _ROOT_ENV.exists() else None
+    env_cfg = dotenv_values(_ROOT_ENV) if _ROOT_ENV.exists() else {}
+    raw_flag = env_cfg.get("MAINTENANCE_MODE")
     flag = (
-        str(env_file_val if env_file_val is not None else os.getenv("MAINTENANCE_MODE", ""))
-        .strip()
-        .lower()
+        str(raw_flag if raw_flag is not None else os.getenv("MAINTENANCE_MODE", "")).strip().lower()
     )
     if flag not in ("1", "true", "yes", "on"):
         return None
     if request.path.startswith("/static/") or request.path.startswith("/lang/"):
         return None
+
+    raw_token = env_cfg.get("MAINTENANCE_BYPASS_TOKEN")
+    bypass_token = str(
+        raw_token if raw_token is not None else os.getenv("MAINTENANCE_BYPASS_TOKEN", "")
+    ).strip()
+
+    if bypass_token:
+        # 1. Если зашли по секретной ссылке ?bypass=... — ставим куку и пускаем на страницу
+        if request.args.get("bypass") == bypass_token:
+            clean_url = request.path
+            resp = redirect(clean_url)
+            resp.set_cookie(
+                "da2_maint_bypass",
+                bypass_token,
+                max_age=60 * 60 * 24,
+                httponly=True,
+                samesite="Lax",
+            )
+            return resp
+        # 2. Если секретная кука уже установлена — пускаем свободно
+        if request.cookies.get("da2_maint_bypass") == bypass_token:
+            return None
+
     resp = app.make_response((render_template("maintenance.html"), 503))
     resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return resp

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from sqlalchemy import insert, select
+from sqlalchemy import select
 
 from infrastructure.bioware import (
     format_da2_description,
@@ -14,7 +14,7 @@ from infrastructure.bioware import (
     load_guitypes_list,
     load_tlk_strings,
 )
-from infrastructure.db import Base, SessionLocal, engine
+from infrastructure.db import SessionLocal
 from infrastructure.models import UserAbilityModel
 
 CLASS_META: dict[str, dict[str, Any]] = {
@@ -418,73 +418,13 @@ def invalidate_user_trees_cache(user_id: int) -> None:
 
 
 def _seed_user_abilities_worker(user_id: int) -> None:
-    """Фоновая задача: записывает базовые способности пользователя в модуль campaign."""
-    Base.metadata.create_all(bind=engine)
-    with SessionLocal() as session:
-        exists_stmt = (
-            select(UserAbilityModel.id)
-            .where(
-                UserAbilityModel.user_id == user_id,
-                UserAbilityModel.module_uid == "campaign",
-            )
-            .limit(1)
-        )
-        if session.execute(exists_stmt).first() is not None:
-            return
-
-        templates = _get_cached_base_templates()
-        rows_to_insert: list[dict[str, Any]] = []
-        for class_key, trees in templates.items():
-            for school in trees:
-                school_prefix = str(school["school_prefix"])
-                for node in school["nodes"]:
-                    rows_to_insert.append(
-                        {
-                            "user_id": user_id,
-                            "module_uid": "campaign",
-                            "ability_id": int(node["id"]),
-                            "class_key": class_key,
-                            "school_prefix": school_prefix,
-                            "label": str(node["label"]),
-                            "name": str(node["name"]),
-                            "description": str(node.get("description", "")),
-                            "prereq_level": int(node.get("prereq_level", 0)),
-                            "prereq_investment": int(node.get("prereq_investment", 0)),
-                            "shape": str(node["shape"]),
-                            "is_upgrade": bool(node.get("is_upgrade", False)),
-                            "type_use": int(node["type_use"]),
-                            "icon": str(node["icon"]),
-                            "x": float(node["x"]),
-                            "y": float(node["y"]),
-                            "req_1": int(node["req_1"]),
-                            "req_2": int(node["req_2"]),
-                            "cost": float(node["cost"]),
-                            "cooldown": float(node["cooldown"]),
-                            "float_1": float(node["float_1"]),
-                            "float_2": float(node["float_2"]),
-                            "upgraded_description": str(node.get("upgraded_description", "")),
-                            "upgraded_stats": dict(node.get("upgraded_stats") or {}),
-                            "base_stats": dict(node.get("base_stats") or {}),
-                            "raw_fields": dict(node.get("raw_fields") or {}),
-                            "is_custom": bool(node.get("is_custom", False)),
-                            "is_deleted": False,
-                        }
-                    )
-
-        if rows_to_insert:
-            session.execute(insert(UserAbilityModel), rows_to_insert)
-            session.commit()
+    """Базовые способности кампании отдаются из общего кэша без дублирования в БД."""
     invalidate_user_trees_cache(user_id)
 
 
 def schedule_user_abilities_seed(user_id: int) -> None:
-    """Запускает наполнение БД пользователя в отдельном фоновом потоке."""
-    thread = threading.Thread(
-        target=_seed_user_abilities_worker,
-        args=(user_id,),
-        daemon=True,
-    )
-    thread.start()
+    """Базовые способности кампании не требуют записи в БД при регистрации."""
+    return None
 
 
 def build_user_class_trees(
@@ -493,7 +433,9 @@ def build_user_class_trees(
     module_uid: str = "campaign",
     lang: str = "ru",
 ) -> list[dict[str, Any]]:
-    """Возвращает деревья класса для выбранного модуля с учётом выбранного языка ('ru' / 'en')."""
+    """Возвращает деревья класса для выбранного модуля (общий кэш + дельта пользователя из БД)."""
+    import copy
+
     norm_lang = "en" if str(lang).strip().lower() == "en" else "ru"
     safe_module = (module_uid or "campaign").strip() or "campaign"
     cache_key = (user_id, f"{class_key}:{safe_module}:{norm_lang}")
@@ -503,138 +445,127 @@ def build_user_class_trees(
     meta = CLASS_META.get(class_key, CLASS_META["mage"])
     class_prefix = str(meta["prefix"])
 
+    base_tpls = copy.deepcopy(_get_cached_base_templates().get(class_key, []))
+
     with SessionLocal() as session:
-        base_stmt = (
+        stmt = (
             select(UserAbilityModel)
             .where(
                 UserAbilityModel.user_id == user_id,
                 UserAbilityModel.class_key == class_key,
-                UserAbilityModel.module_uid == "campaign",
+                UserAbilityModel.module_uid.in_(["campaign", safe_module]),
             )
             .order_by(UserAbilityModel.ability_id.asc())
         )
-        base_rows = list(session.scalars(base_stmt).all())
+        db_rows = list(session.scalars(stmt).all())
 
-        mod_rows: list[UserAbilityModel] = []
-        if safe_module != "campaign":
-            mod_stmt = (
-                select(UserAbilityModel)
-                .where(
-                    UserAbilityModel.user_id == user_id,
-                    UserAbilityModel.class_key == class_key,
-                    UserAbilityModel.module_uid == safe_module,
-                )
-                .order_by(UserAbilityModel.ability_id.asc())
-            )
-            mod_rows = list(session.scalars(mod_stmt).all())
-
-    if not base_rows and not mod_rows:
-        schedule_user_abilities_seed(user_id)
-        base_tpls = _get_cached_base_templates().get(class_key, [])
-        if norm_lang == "ru":
-            return base_tpls
-        import copy
-
-        tlk_en = load_tlk_strings("en")
-        cloned_tpls = copy.deepcopy(base_tpls)
-        for school in cloned_tpls:
-            for nd in school.get("nodes") or []:
-                rf = nd.get("raw_fields") or {}
-                s_name = int(rf.get("string_name") or 0)
-                s_desc = int(rf.get("string_description") or 0)
-                if s_name and tlk_en.get(s_name):
-                    nd["name"] = tlk_en[s_name].strip()
-                if s_desc and tlk_en.get(s_desc):
-                    nd["description"] = tlk_en[s_desc].strip()
-                    if nd.get("has_upgrades") and nd.get("upgraded_stats"):
-                        nd["upgraded_description"] = format_da2_description(
-                            tlk_en[s_desc], nd["upgraded_stats"], lang="en"
-                        )
-                    else:
-                        nd["upgraded_description"] = nd["description"]
-            root_nd = next(
-                (x for x in (school.get("nodes") or []) if x.get("shape") == "root"), None
-            )
-            if root_nd and root_nd.get("name"):
-                school["title"] = root_nd["name"]
-        return cloned_tpls
-
-    merged_by_id: dict[int, UserAbilityModel] = {int(r.ability_id): r for r in base_rows}
-    for mr in mod_rows:
-        merged_by_id[int(mr.ability_id)] = mr
-
-    active_rows = [r for r in merged_by_id.values() if not r.is_deleted]
-    active_rows.sort(key=lambda r: int(r.ability_id))
+    overrides_by_id: dict[int, UserAbilityModel] = {}
+    for r in db_rows:
+        if r.ability_id not in overrides_by_id or r.module_uid == safe_module:
+            overrides_by_id[int(r.ability_id)] = r
 
     tlk_target = load_tlk_strings(norm_lang) if norm_lang == "en" else {}
 
-    by_school: dict[str, list[UserAbilityModel]] = {}
-    for row in active_rows:
-        by_school.setdefault(row.school_prefix, []).append(row)
+    def _localize_base_node(nd: dict[str, Any]) -> None:
+        if norm_lang != "en":
+            return
+        rf = nd.get("raw_fields") or {}
+        s_name = int(rf.get("string_name") or 0)
+        s_desc = int(rf.get("string_description") or 0)
+        if s_name and tlk_target.get(s_name):
+            nd["name"] = tlk_target[s_name].strip()
+        if s_desc and tlk_target.get(s_desc):
+            raw_en_desc = tlk_target[s_desc].strip()
+            nd["description"] = raw_en_desc
+            if nd.get("has_upgrades") and nd.get("upgraded_stats"):
+                nd["upgraded_description"] = format_da2_description(
+                    raw_en_desc, nd["upgraded_stats"], lang="en"
+                )
+            else:
+                nd["upgraded_description"] = raw_en_desc
 
     trees: list[dict[str, Any]] = []
-    for school_prefix, school_rows in by_school.items():
-        root_row = next((r for r in school_rows if r.shape == "root"), school_rows[0])
-        nodes: list[dict[str, Any]] = []
-        for r in school_rows:
-            nd = r.to_node_dict()
-            if norm_lang == "en" and not r.is_custom and r.module_uid == "campaign":
-                rf = r.raw_fields or {}
-                s_name = int(rf.get("string_name") or 0)
-                s_desc = int(rf.get("string_description") or 0)
-                if s_name and tlk_target.get(s_name):
-                    nd["name"] = tlk_target[s_name].strip()
-                if s_desc and tlk_target.get(s_desc):
-                    raw_en_desc = tlk_target[s_desc].strip()
-                    nd["description"] = raw_en_desc
-                    if nd.get("has_upgrades") and nd.get("upgraded_stats"):
-                        nd["upgraded_description"] = format_da2_description(
-                            raw_en_desc, nd["upgraded_stats"], lang="en"
-                        )
-                    else:
-                        nd["upgraded_description"] = raw_en_desc
-            nodes.append(nd)
+    seen_school_prefixes: set[str] = set()
 
-        id_to_coords = {int(n["id"]): (float(n["x"]), float(n["y"])) for n in nodes}
+    for school in base_tpls:
+        spref = str(school["school_prefix"])
+        seen_school_prefixes.add(spref)
+        merged_nodes: list[dict[str, Any]] = []
 
+        for base_nd in school.get("nodes") or []:
+            nid = int(base_nd["id"])
+            ov = overrides_by_id.pop(nid, None)
+            if ov is not None:
+                if ov.is_deleted:
+                    continue
+                nd = ov.to_node_dict()
+                if not ov.is_custom and ov.module_uid == "campaign":
+                    _localize_base_node(nd)
+                merged_nodes.append(nd)
+            else:
+                _localize_base_node(base_nd)
+                merged_nodes.append(base_nd)
+
+        # Добавляем кастомные способности, добавленные пользователем в эту базовую школу
+        extra_in_school = [ov for ov in list(overrides_by_id.values()) if ov.school_prefix == spref]
+        for ov in extra_in_school:
+            overrides_by_id.pop(int(ov.ability_id), None)
+            if not ov.is_deleted:
+                merged_nodes.append(ov.to_node_dict())
+
+        if not merged_nodes:
+            continue
+
+        id_to_coords = {int(n["id"]): (float(n["x"]), float(n["y"])) for n in merged_nodes}
         edges: list[dict[str, float]] = []
-        for n in nodes:
+        for n in merged_nodes:
             if bool(n.get("is_upgrade")):
                 continue
             for req_id in (int(n["req_1"]), int(n["req_2"])):
                 if req_id and req_id in id_to_coords:
                     x1, y1 = id_to_coords[req_id]
-                    edges.append(
-                        {
-                            "x1": x1,
-                            "y1": y1,
-                            "x2": float(n["x"]),
-                            "y2": float(n["y"]),
-                        }
-                    )
+                    edges.append({"x1": x1, "y1": y1, "x2": float(n["x"]), "y2": float(n["y"])})
 
+        root_nd = next((n for n in merged_nodes if n.get("shape") == "root"), merged_nodes[0])
+        if root_nd.get("name"):
+            school["title"] = str(root_nd["name"])
+        school["nodes"] = merged_nodes
+        school["edges"] = edges
+        trees.append(school)
+
+    # Добавляем полностью пользовательские ветки/специализации, созданные в модуле
+    custom_by_school: dict[str, list[UserAbilityModel]] = {}
+    for ov in overrides_by_id.values():
+        if not ov.is_deleted and ov.school_prefix not in seen_school_prefixes:
+            custom_by_school.setdefault(ov.school_prefix, []).append(ov)
+
+    for spref, s_rows in custom_by_school.items():
+        s_rows.sort(key=lambda r: int(r.ability_id))
+        root_row = next((r for r in s_rows if r.shape == "root"), s_rows[0])
+        c_nodes = [r.to_node_dict() for r in s_rows]
+        id_to_coords = {int(n["id"]): (float(n["x"]), float(n["y"])) for n in c_nodes}
+        c_edges: list[dict[str, float]] = []
+        for n in c_nodes:
+            if bool(n.get("is_upgrade")):
+                continue
+            for req_id in (int(n["req_1"]), int(n["req_2"])):
+                if req_id and req_id in id_to_coords:
+                    x1, y1 = id_to_coords[req_id]
+                    c_edges.append({"x1": x1, "y1": y1, "x2": float(n["x"]), "y2": float(n["y"])})
         root_raw = root_row.raw_fields or {}
-        gui_type_id = int(root_raw.get("gui_type_id") or 0)
-        is_spec = bool(int(root_raw.get("is_spec") or 0))
         fallback_title = (
             root_row.label.replace(class_prefix, "").replace("_ROOT", "").replace("_", " ")
-        )
-        root_node_dict = next((n for n in nodes if n.get("shape") == "root"), None)
-        school_title = (
-            str(root_node_dict["name"])
-            if root_node_dict and root_node_dict.get("name")
-            else (root_row.name if root_row.name else fallback_title)
         )
         trees.append(
             {
                 "root_id": int(root_row.ability_id),
-                "gui_type_id": gui_type_id,
-                "is_spec": is_spec,
-                "school_prefix": school_prefix,
-                "title": school_title,
+                "gui_type_id": int(root_raw.get("gui_type_id") or 0),
+                "is_spec": bool(int(root_raw.get("is_spec") or 0)),
+                "school_prefix": spref,
+                "title": root_row.name if root_row.name else fallback_title,
                 "root_icon": root_row.icon,
-                "nodes": nodes,
-                "edges": edges,
+                "nodes": c_nodes,
+                "edges": c_edges,
             }
         )
 
