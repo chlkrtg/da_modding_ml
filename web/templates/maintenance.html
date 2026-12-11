@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ t('maint_page_title') }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/da2_base.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/da2_maintenance.css') }}">
+</head>
+<body class="da-maint-body">
+<video id="daMaintVideo" class="da-maint-video" autoplay muted loop playsinline
+       data-rate="0.65">
+    <source src="{{ url_for('static', filename='video/maintenance.mp4') }}" type="video/mp4">
+</video>
+<div class="da-maint-vignette"></div>
+
+<main class="da-maint-stage">
+    <section class="da-maint-card">
+        <div class="da-maint-badge">{{ t('maint_badge') }}</div>
+        <h1 class="da-title da-maint-title">{{ t('maint_heading') }}</h1>
+        <p class="da-maint-desc">{{ t('maint_desc') }}</p>
+
+        <div class="da-maint-actions">
+            <a href="{{ request.path }}" class="da-nav-btn da-maint-btn">
+                {{ t('maint_retry_btn') }}
+            </a>
+            <div class="da-maint-langs">
+                <a href="{{ url_for('set_language', lang_code='ru') }}"
+                   class="da-lang-pill {% if current_lang == 'ru' %}active{% endif %}">RU</a>
+                <a href="{{ url_for('set_language', lang_code='en') }}"
+                   class="da-lang-pill {% if current_lang == 'en' %}active{% endif %}">EN</a>
+            </div>
+        </div>
+    </section>
+</main>
+
+<script src="{{ url_for('static', filename='js/maintenance.js') }}"></script>
+</body>
+</html>

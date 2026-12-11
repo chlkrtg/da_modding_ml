@@ -631,6 +631,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "priv_revoked_ok": "Согласие на обработку ПДн отозвано. Учётная запись и все данные удалены.",
         "priv_revoke_cancel": "Отмена",
         "priv_revoke_confirm_btn": "Да, удалить аккаунт",
+        "maint_page_title": "Технические работы — Dragon Age Modding ML Suite",
+        "maint_badge": "Архивы временно закрыты · 503",
+        "maint_heading": "Идут работы в Казематах",
+        "maint_desc": "Архивариусы обновляют фолианты способностей и перенастраивают руны предсказаний. Совсем скоро ворота снова откроются.",
+        "maint_retry_btn": "Обновить страницу",
     },
     "en": {
         "site_title": "Dragon Age Modding ML Suite",
@@ -1256,6 +1261,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "priv_revoked_ok": "Personal data consent withdrawn. Your account and all data have been erased.",
         "priv_revoke_cancel": "Cancel",
         "priv_revoke_confirm_btn": "Yes, delete account",
+        "maint_page_title": "Maintenance — Dragon Age Modding ML Suite",
+        "maint_badge": "Archives Temporarily Closed · 503",
+        "maint_heading": "Works in the Gallows",
+        "maint_desc": "The Archivists are updating the ability tomes and recalibrating prediction runes. The gates will reopen shortly.",
+        "maint_retry_btn": "Refresh Page",
     },
 }
 

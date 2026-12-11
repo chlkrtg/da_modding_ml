@@ -1,0 +1,171 @@
+html:has(.da-maint-body),
+.da-maint-body {
+    margin: 0;
+    padding: 0;
+    height: 100dvh;
+    overflow: hidden;
+    background: #070505;
+    color: var(--da-text, #e8dcc8);
+    font-family: var(--da-font-body, 'Cormorant Garamond', Georgia, serif);
+    position: relative;
+}
+
+.da-maint-body *,
+.da-maint-body *::before,
+.da-maint-body *::after {
+    box-sizing: border-box;
+}
+
+.da-maint-video {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 0;
+    filter: brightness(0.88) contrast(1.06) saturate(1.08);
+}
+
+.da-maint-vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: radial-gradient(
+        circle at center,
+        rgba(8, 6, 5, 0.08) 0%,
+        rgba(6, 5, 5, 0.42) 68%,
+        rgba(4, 3, 3, 0.78) 100%
+    );
+}
+
+.da-maint-stage {
+    position: relative;
+    z-index: 2;
+    height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+}
+
+.da-maint-card {
+    width: min(640px, 100%);
+    padding: 2.1rem 2.4rem;
+    text-align: center;
+    background: linear-gradient(180deg, rgba(20, 15, 13, 0.76) 0%, rgba(10, 8, 7, 0.84) 100%);
+    border: 1px solid var(--da-gold-dim, #9e7d3c);
+    box-shadow:
+        inset 0 0 0 1px rgba(212, 175, 99, 0.18),
+        0 20px 50px rgba(0, 0, 0, 0.88);
+    backdrop-filter: blur(5px);
+    border-radius: 3px;
+}
+
+.da-maint-badge {
+    display: inline-block;
+    padding: 0.26rem 0.85rem;
+    margin-bottom: 0.9rem;
+    font-family: var(--da-font-display, 'Cinzel', serif);
+    font-size: 0.8rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--da-gold-bright, #f2cf85);
+    border: 1px solid rgba(212, 175, 99, 0.5);
+    background: rgba(110, 28, 24, 0.45);
+}
+
+.da-maint-title {
+    font-family: var(--da-font-display, 'Cinzel', serif);
+    font-size: clamp(1.45rem, 3.8vw, 2.1rem);
+    letter-spacing: 0.08em;
+    margin: 0 0 0.95rem;
+    line-height: 1.25;
+}
+
+.da-maint-desc {
+    font-size: 1.15rem;
+    line-height: 1.58;
+    color: #e4d6c0;
+    margin: 0 auto 1.75rem;
+    max-width: 510px;
+}
+
+.da-maint-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.da-maint-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 210px;
+    height: 44px;
+    padding: 0 1.6rem;
+    text-decoration: none;
+    font-family: var(--da-font-display, 'Cinzel', serif);
+    font-size: 0.92rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--da-gold-bright, #f2cf85);
+    background: linear-gradient(90deg, rgba(20, 14, 12, 0.92), rgba(110, 28, 24, 0.6), rgba(20, 14, 12, 0.92));
+    border: 1px solid rgba(212, 175, 99, 0.65);
+    border-radius: 2px;
+    transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.da-maint-btn:hover {
+    color: #fff6df;
+    border-color: var(--da-gold-bright, #f2cf85);
+    background: linear-gradient(90deg, rgba(28, 18, 14, 0.95), rgba(143, 29, 29, 0.78), rgba(28, 18, 14, 0.95));
+    box-shadow: 0 0 16px rgba(242, 207, 133, 0.25);
+}
+
+.da-maint-langs {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.da-maint-langs .da-lang-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 42px;
+    height: 44px;
+    padding: 0 0.7rem;
+    text-decoration: none;
+    font-family: var(--da-font-display, 'Cinzel', serif);
+    font-size: 0.85rem;
+    letter-spacing: 0.08em;
+    color: #bfa982;
+    background: rgba(16, 12, 10, 0.88);
+    border: 1px solid rgba(212, 175, 99, 0.35);
+    border-radius: 2px;
+    transition: all 0.2s ease;
+}
+
+.da-maint-langs .da-lang-pill:hover,
+.da-maint-langs .da-lang-pill.active {
+    color: var(--da-gold-bright, #f2cf85);
+    border-color: var(--da-gold-bright, #f2cf85);
+    background: rgba(110, 28, 24, 0.45);
+}
+
+@media (max-width: 640px) {
+    .da-maint-card {
+        padding: 1.45rem 1.15rem;
+    }
+
+    .da-maint-actions {
+        flex-direction: column;
+    }
+
+    .da-maint-btn {
+        width: 100%;
+    }
+}

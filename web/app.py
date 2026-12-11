@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import logging
 import os
+from pathlib import Path
 from typing import Any
 
+from dotenv import dotenv_values
 from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
 from flask import session as flask_session
 from flask_login import (
@@ -56,6 +58,26 @@ logging.basicConfig(
 
 app = Flask(__name__, template_folder="templates")
 app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "dev-dragon-age-secret-key-change-me")
+
+_ROOT_ENV = Path(__file__).resolve().parent.parent / ".env"
+
+
+@app.before_request
+def check_maintenance_mode() -> Any:
+    """Показывает экран технических работ со статусом 503 при MAINTENANCE_MODE=1."""
+    env_file_val = dotenv_values(_ROOT_ENV).get("MAINTENANCE_MODE") if _ROOT_ENV.exists() else None
+    flag = (
+        str(env_file_val if env_file_val is not None else os.getenv("MAINTENANCE_MODE", ""))
+        .strip()
+        .lower()
+    )
+    if flag not in ("1", "true", "yes", "on"):
+        return None
+    if request.path.startswith("/static/") or request.path.startswith("/lang/"):
+        return None
+    resp = app.make_response((render_template("maintenance.html"), 503))
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return resp
 
 
 @app.context_processor
