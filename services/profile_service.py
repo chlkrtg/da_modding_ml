@@ -272,26 +272,57 @@ class ProfileService:
             },
         )
 
+        from services.item_catalog_service import get_virtual_base_items
+
         all_user_items = self._repo.ensure_user_items_synced(user_id)
-        items_by_key: dict[str, EquipmentItemModel] = {}
+        db_items_by_key: dict[str, EquipmentItemModel] = {}
         for row in all_user_items:
             if row.item_tag:
-                items_by_key[row.item_tag.lower()] = row
+                db_items_by_key[row.item_tag.lower()] = row
             raw_rf = row.raw_fields or {}
             resref_rf = str(raw_rf.get("resref") or "").strip().lower()
             if resref_rf:
-                items_by_key[resref_rf] = row
+                db_items_by_key[resref_rf] = row
+
+        virtual_by_key: dict[str, dict[str, Any]] = {}
+        for v_it in get_virtual_base_items():
+            v_tag = str(v_it.get("item_tag") or "").strip().lower()
+            if v_tag:
+                virtual_by_key[v_tag] = v_it
+            v_resref = str((v_it.get("raw_fields") or {}).get("resref") or "").strip().lower()
+            if v_resref:
+                virtual_by_key[v_resref] = v_it
 
         equipped_slots: dict[str, int] = {}
         equipped_raw_list = hero.get("equipped_raw") or ()
         for idx_eq, raw_eq in enumerate(equipped_raw_list):
             lookup_key = str(raw_eq.get("resref") or raw_eq.get("tag") or "").strip().lower()
-            base_item_row = items_by_key.get(lookup_key) if lookup_key else None
+            db_row = db_items_by_key.get(lookup_key) if lookup_key else None
+            virt_item = virtual_by_key.get(lookup_key) if lookup_key else None
 
-            merged_raw: dict[str, Any] = (
-                dict(base_item_row.raw_fields or {}) if base_item_row else {}
+            base_raw = (
+                dict(db_row.raw_fields or {})
+                if db_row is not None
+                else (dict(virt_item.get("raw_fields") or {}) if virt_item is not None else {})
             )
-            if base_item_row is None:
+            base_slot = (
+                db_row.slot
+                if db_row is not None
+                else (str(virt_item.get("slot") or "") if virt_item is not None else "")
+            )
+            base_name = (
+                db_row.name
+                if db_row is not None
+                else (str(virt_item.get("name") or "") if virt_item is not None else "")
+            )
+            base_desc = (
+                db_row.description
+                if db_row is not None
+                else (str(virt_item.get("description") or "") if virt_item is not None else "")
+            )
+
+            merged_raw: dict[str, Any] = dict(base_raw)
+            if not base_raw:
                 for k, v in raw_eq.items():
                     if v is not None and v != "" and v != 0 and v != {} and v != ():
                         merged_raw[k] = v
@@ -304,21 +335,24 @@ class ProfileService:
             effective_item_lvl = max(1, int(merged_raw.get("item_level") or hero["level"]))
 
             resolved = resolve_uti_presentation(merged_raw)
-            slot_key = str(
-                raw_eq.get("slot_hint")
-                or (base_item_row.slot if base_item_row else None)
-                or resolved["slot"]
-                or "main_hand"
-            )
+            slot_key = str(raw_eq.get("slot_hint") or base_slot or resolved["slot"] or "main_hand")
 
             socketed_runes: list[dict[str, Any]] = []
             rune_stat_bonuses: dict[str, float] = {}
 
             for sub_ref in raw_eq.get("subitems") or ():
-                rune_row = items_by_key.get(str(sub_ref).strip().lower())
-                if rune_row is None:
+                sub_key = str(sub_ref).strip().lower()
+                r_db = db_items_by_key.get(sub_key)
+                r_virt = virtual_by_key.get(sub_key)
+                if r_db is None and r_virt is None:
                     continue
-                rune_rf = dict(rune_row.raw_fields or {})
+                if r_db is not None:
+                    rune_name = r_db.name
+                    rune_rf = dict(r_db.raw_fields or {})
+                else:
+                    assert r_virt is not None
+                    rune_name = str(r_virt.get("name") or sub_ref)
+                    rune_rf = dict(r_virt.get("raw_fields") or {})
                 rune_rf["item_level"] = effective_item_lvl
                 rune_rf["host_powerscale"] = float(resolved["powerscale"])
                 rune_res = resolve_uti_presentation(rune_rf)
@@ -333,7 +367,7 @@ class ProfileService:
                 socketed_runes.append(
                     {
                         "tag": str(sub_ref),
-                        "name": rune_row.name,
+                        "name": rune_name,
                         "lines": rune_lines,
                         "stats": dict(rune_res.get("stat_bonuses") or {}),
                     }
@@ -343,19 +377,22 @@ class ProfileService:
                         rune_stat_bonuses.get(r_sk, 0.0) + float(r_sv or 0.0), 2
                     )
 
-            same_as_db = (
-                base_item_row is not None
+            has_catalog_match = db_row is not None or virt_item is not None
+            same_as_catalog = (
+                has_catalog_match
                 and not socketed_runes
-                and int((base_item_row.raw_fields or {}).get("item_level") or 1)
-                == effective_item_lvl
-                and (base_item_row.raw_fields or {}).get("properties")
-                == merged_raw.get("properties")
-                and int((base_item_row.raw_fields or {}).get("material") or 0)
-                == int(merged_raw.get("material") or 0)
+                and int(base_raw.get("item_level") or 1) == effective_item_lvl
+                and base_raw.get("properties") == merged_raw.get("properties")
+                and int(base_raw.get("material") or 0) == int(merged_raw.get("material") or 0)
             )
 
-            if base_item_row is not None and same_as_db:
-                item_row = base_item_row
+            if same_as_catalog:
+                if same_as_catalog:
+                    if db_row is not None:
+                        assigned_item_id = int(db_row.id)
+                    else:
+                        assert virt_item is not None
+                        assigned_item_id = int(virt_item["id"])
             else:
                 merged_raw["base_type_name"] = resolved["base_type_name"]
                 merged_raw["material_name"] = resolved["material_name"]
@@ -376,14 +413,9 @@ class ProfileService:
                 for r_sk, r_sv in rune_stat_bonuses.items():
                     combined_stats[r_sk] = round(combined_stats.get(r_sk, 0.0) + r_sv, 2)
 
-                item_name = (
-                    (base_item_row.name if base_item_row else "")
-                    or lookup_key
-                    or str(resolved["base_type_name"])
-                )
-                item_desc = base_item_row.description if base_item_row else ""
+                item_name = base_name or lookup_key or str(resolved["base_type_name"])
                 save_tag = f"{lookup_key or 'save_item'}_save_{idx_eq}"
-                existing_save = items_by_key.get(save_tag.lower())
+                existing_save = db_items_by_key.get(save_tag.lower())
 
                 item_row = self._repo.upsert_save_equipment_item(
                     user_id,
@@ -395,16 +427,17 @@ class ProfileService:
                         "item_type": resolved["base_type_name"],
                         "level_req": int(resolved["level_req"]),
                         "icon": resolved["icon"],
-                        "description": item_desc,
+                        "description": base_desc,
                         "stats": combined_stats,
                         "raw_fields": merged_raw,
                     },
                 )
-                items_by_key[save_tag.lower()] = item_row
+                db_items_by_key[save_tag.lower()] = item_row
+                assigned_item_id = int(item_row.id)
 
             if slot_key == "ring_1" and "ring_1" in equipped_slots:
                 slot_key = "ring_2"
-            equipped_slots[slot_key] = item_row.id
+            equipped_slots[slot_key] = assigned_item_id
 
         main_char.equipped_items = equipped_slots
         created.append(self._repo.save_character_model(main_char))

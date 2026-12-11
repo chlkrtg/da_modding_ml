@@ -47,14 +47,11 @@ class SqlAlchemyUserRepository:
         return self._to_domain(row) if row is not None else None
 
     def create(self, username: str, hashed_password: str) -> User:
-        from services.item_catalog_service import schedule_user_items_sync
-
         row = UserModel(username=username, hashed_password=hashed_password)
         self._session.add(row)
         self._session.commit()
         self._session.refresh(row)
         schedule_user_abilities_seed(row.id)
-        schedule_user_items_sync(row.id)
         return self._to_domain(row)
 
     def delete_by_id(self, user_id: int) -> bool:
@@ -154,19 +151,29 @@ class SqlAlchemyEquipmentRepository:
         return [c.to_dict() for c in chars]
 
     def sync_server_items(self, user_id: int) -> int:
-        from services.item_catalog_service import sync_user_items_from_server
-
-        return sync_user_items_from_server(self._session, user_id)
+        return 0
 
     def list_items(self, user_id: int) -> list[dict[str, Any]]:
-        items = list(
+        from services.item_catalog_service import get_virtual_base_items
+
+        db_rows = list(
             self._session.scalars(
                 select(EquipmentItemModel)
                 .where(EquipmentItemModel.user_id == user_id)
                 .order_by(EquipmentItemModel.id.desc())
             ).all()
         )
-        return [it.to_dict() for it in items]
+        user_items = [it.to_dict() for it in db_rows]
+        user_tags = {
+            str(it.get("item_tag") or "").strip().lower() for it in user_items if it.get("item_tag")
+        }
+
+        base_items = [
+            dict(b_it)
+            for b_it in get_virtual_base_items()
+            if str(b_it.get("item_tag") or "").strip().lower() not in user_tags
+        ]
+        return user_items + base_items
 
     def list_passive_abilities(self, user_id: int, module_uid: str) -> list[dict[str, Any]]:
         rows = list(
@@ -201,6 +208,29 @@ class SqlAlchemyEquipmentRepository:
     def update_item(
         self, user_id: int, item_id: int, updates: dict[str, Any]
     ) -> dict[str, Any] | None:
+        if item_id < 0:
+            from services.item_catalog_service import get_virtual_base_items
+
+            base_match = next(
+                (b for b in get_virtual_base_items() if int(b["id"]) == item_id), None
+            )
+            if base_match is None:
+                return None
+            clone_data = {
+                "item_tag": base_match["item_tag"],
+                "name": base_match["name"],
+                "slot": base_match["slot"],
+                "item_type": base_match["item_type"],
+                "class_restriction": base_match.get("class_restriction") or "all",
+                "level_req": base_match["level_req"],
+                "icon": base_match["icon"],
+                "description": base_match["description"],
+                "stats": dict(base_match["stats"]),
+                "raw_fields": dict(base_match["raw_fields"]),
+            }
+            clone_data.update(updates)
+            return self.create_item(user_id, clone_data)
+
         item = self._session.scalars(
             select(EquipmentItemModel).where(
                 EquipmentItemModel.id == item_id,
@@ -276,6 +306,8 @@ class SqlAlchemyProfileRepository:
         self._session = session
 
     def get_summary_counts(self, user_id: int) -> dict[str, Any]:
+        from services.item_catalog_service import get_virtual_base_items
+
         mods = list(
             self._session.scalars(
                 select(ModModuleModel).where(ModModuleModel.user_id == user_id)
@@ -289,7 +321,7 @@ class SqlAlchemyProfileRepository:
                 )
             ).all()
         )
-        items_count = int(
+        db_items_count = int(
             self._session.scalar(
                 select(func.count(EquipmentItemModel.id)).where(
                     EquipmentItemModel.user_id == user_id
@@ -302,7 +334,7 @@ class SqlAlchemyProfileRepository:
             "mod_names": [f"{m.title} ({m.uid})" for m in mods],
             "custom_abilities_count": len(custom_abs),
             "ab_names": [f"{a.name or a.label} (ID {a.ability_id})" for a in custom_abs[:12]],
-            "items_count": items_count,
+            "items_count": len(get_virtual_base_items()) + db_items_count,
         }
 
     def list_characters(self, user_id: int) -> list[dict[str, Any]]:
@@ -356,9 +388,6 @@ class SqlAlchemyProfileRepository:
         return True
 
     def ensure_user_items_synced(self, user_id: int) -> list[EquipmentItemModel]:
-        from services.item_catalog_service import sync_user_items_from_server
-
-        sync_user_items_from_server(self._session, user_id)
         return list(
             self._session.scalars(
                 select(EquipmentItemModel).where(EquipmentItemModel.user_id == user_id)
@@ -366,9 +395,7 @@ class SqlAlchemyProfileRepository:
         )
 
     def schedule_items_sync(self, user_id: int) -> None:
-        from services.item_catalog_service import schedule_user_items_sync
-
-        schedule_user_items_sync(user_id)
+        return None
 
     def add_character_and_flush(self, user_id: int, data: dict[str, Any]) -> CharacterModel:
         char = CharacterModel(user_id=user_id, **data)

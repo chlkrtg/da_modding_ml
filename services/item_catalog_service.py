@@ -593,6 +593,33 @@ def _load_parsed_server_uti_catalog() -> list[dict[str, Any]]:
     return catalog
 
 
+@lru_cache(maxsize=1)
+def get_virtual_base_items() -> list[dict[str, Any]]:
+    """Возвращает общий каталог базовых предметов DA2 с
+    виртуальными ID (-1, -2, ...) без записи в БД."""
+    catalog = _load_parsed_server_uti_catalog()
+    virtual_items: list[dict[str, Any]] = []
+    for idx, item_data in enumerate(catalog, start=1):
+        virtual_items.append(
+            {
+                "id": -idx,
+                "user_id": 0,
+                "item_tag": item_data["item_tag"],
+                "name": item_data["name"],
+                "slot": item_data["slot"],
+                "item_type": item_data["item_type"],
+                "class_restriction": "all",
+                "level_req": item_data["level_req"],
+                "icon": item_data["icon"],
+                "description": item_data["description"],
+                "stats": dict(item_data["stats"]),
+                "raw_fields": dict(item_data["raw_fields"]),
+                "is_base_catalog": True,
+            }
+        )
+    return virtual_items
+
+
 def _run_uti_sync_for_user(
     session: Any, user_id: int, uti_files: list[Path], sig: tuple[int, float]
 ) -> int:
