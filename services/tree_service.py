@@ -7,6 +7,7 @@ from typing import Any
 
 from domain.ability_tree import (
     CLASS_META,
+    _get_cached_base_templates,
     _seed_user_abilities_worker,
     build_user_class_trees,
     invalidate_user_trees_cache,
@@ -460,38 +461,74 @@ class ModTreeService:
         self, user_id: int, module_uid: str, ability_id: int
     ) -> UserAbilityModel:
         base_row = self._repo.get_ability(user_id, "campaign", ability_id)
-        if base_row is None:
-            raise LookupError("Способность не найдена")
-        return UserAbilityModel(
-            user_id=user_id,
-            module_uid=module_uid,
-            ability_id=base_row.ability_id,
-            class_key=base_row.class_key,
-            school_prefix=base_row.school_prefix,
-            label=base_row.label,
-            name=base_row.name,
-            description=base_row.description,
-            prereq_level=base_row.prereq_level,
-            prereq_investment=base_row.prereq_investment,
-            shape=base_row.shape,
-            is_upgrade=base_row.is_upgrade,
-            type_use=base_row.type_use,
-            icon=base_row.icon,
-            x=base_row.x,
-            y=base_row.y,
-            req_1=base_row.req_1,
-            req_2=base_row.req_2,
-            cost=base_row.cost,
-            cooldown=base_row.cooldown,
-            float_1=base_row.float_1,
-            float_2=base_row.float_2,
-            is_custom=base_row.is_custom,
-            is_deleted=False,
-            upgraded_description=base_row.upgraded_description,
-            upgraded_stats=dict(base_row.upgraded_stats or {}),
-            base_stats=dict(base_row.base_stats or {}),
-            raw_fields=dict(base_row.raw_fields or {}),
-        )
+        if base_row is not None:
+            return UserAbilityModel(
+                user_id=user_id,
+                module_uid=module_uid,
+                ability_id=base_row.ability_id,
+                class_key=base_row.class_key,
+                school_prefix=base_row.school_prefix,
+                label=base_row.label,
+                name=base_row.name,
+                description=base_row.description,
+                prereq_level=base_row.prereq_level,
+                prereq_investment=base_row.prereq_investment,
+                shape=base_row.shape,
+                is_upgrade=base_row.is_upgrade,
+                type_use=base_row.type_use,
+                icon=base_row.icon,
+                x=base_row.x,
+                y=base_row.y,
+                req_1=base_row.req_1,
+                req_2=base_row.req_2,
+                cost=base_row.cost,
+                cooldown=base_row.cooldown,
+                float_1=base_row.float_1,
+                float_2=base_row.float_2,
+                is_custom=base_row.is_custom,
+                is_deleted=False,
+                upgraded_description=base_row.upgraded_description,
+                upgraded_stats=dict(base_row.upgraded_stats or {}),
+                base_stats=dict(base_row.base_stats or {}),
+                raw_fields=dict(base_row.raw_fields or {}),
+            )
+
+        for c_key, schools in _get_cached_base_templates().items():
+            for school in schools:
+                spref = str(school["school_prefix"])
+                for node in school.get("nodes") or []:
+                    if int(node["id"]) == ability_id:
+                        return UserAbilityModel(
+                            user_id=user_id,
+                            module_uid=module_uid,
+                            ability_id=ability_id,
+                            class_key=c_key,
+                            school_prefix=spref,
+                            label=str(node["label"]),
+                            name=str(node["name"]),
+                            description=str(node.get("description", "")),
+                            prereq_level=int(node.get("prereq_level", 0)),
+                            prereq_investment=int(node.get("prereq_investment", 0)),
+                            shape=str(node["shape"]),
+                            is_upgrade=bool(node.get("is_upgrade", False)),
+                            type_use=int(node["type_use"]),
+                            icon=str(node["icon"]),
+                            x=float(node["x"]),
+                            y=float(node["y"]),
+                            req_1=int(node["req_1"]),
+                            req_2=int(node["req_2"]),
+                            cost=float(node["cost"]),
+                            cooldown=float(node["cooldown"]),
+                            float_1=float(node["float_1"]),
+                            float_2=float(node["float_2"]),
+                            is_custom=False,
+                            is_deleted=False,
+                            upgraded_description=str(node.get("upgraded_description", "")),
+                            upgraded_stats=dict(node.get("upgraded_stats") or {}),
+                            base_stats=dict(node.get("base_stats") or {}),
+                            raw_fields=dict(node.get("raw_fields") or {}),
+                        )
+        raise LookupError("Способность не найдена")
 
     def delete_ability(
         self, user_id: int, module_uid: str, ability_id: int, reset_override: bool
@@ -529,6 +566,13 @@ class ModTreeService:
             orig_row = self._repo.get_ability(user_id, "campaign", ability_id)
             if orig_row is not None:
                 return orig_row.to_node_dict()
+            from domain.ability_tree import _get_cached_base_templates
+
+            for schools in _get_cached_base_templates().values():
+                for school in schools:
+                    for node in school.get("nodes") or []:
+                        if int(node["id"]) == ability_id:
+                            return dict(node)
         return None
 
     def update_ability(
