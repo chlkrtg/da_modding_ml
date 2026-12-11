@@ -34,6 +34,10 @@ class UserRepositoryProtocol(Protocol):
 
     def create(self, username: str, hashed_password: str) -> User: ...
 
+    def delete_by_id(self, user_id: int) -> bool:
+        """Удаляет пользователя по идентификатору."""
+        ...
+
 
 class PredictionRepositoryProtocol(Protocol):
     """Контракт репозитория истории предсказаний."""

@@ -27,11 +27,22 @@ if (resetCampaignBtn) {
         });
         if (!ok) return;
 
-        const resp = await fetch("/api/modules/campaign/reset", {
-            method: "POST",
-            headers: {"X-CSRFToken": csrfToken}
-        });
-        if (resp.ok) window.location.reload();
+        if (typeof window.daShowBusy === "function") {
+            window.daShowBusy(tTree("tree_busy_reset"));
+        }
+        try {
+            const resp = await fetch("/api/modules/campaign/reset", {
+                method: "POST",
+                headers: {"X-CSRFToken": csrfToken}
+            });
+            if (resp.ok) {
+                window.location.reload();
+                return;
+            }
+        } catch (err) {
+            // Скроем шторку ниже при сетевой ошибке
+        }
+        if (typeof window.daHideBusy === "function") window.daHideBusy();
     });
 }
 
@@ -166,15 +177,24 @@ if (deleteModuleBtn) {
         });
         if (!ok) return;
 
-        const resp = await fetch("/api/modules/" + encodeURIComponent(uid), {
-            method: "DELETE",
-            headers: {"X-CSRFToken": csrfToken}
-        });
-        if (resp.ok) {
-            const url = new URL(window.location.href);
-            url.searchParams.set("module", "campaign");
-            window.location.href = url.toString();
+        if (typeof window.daShowBusy === "function") {
+            window.daShowBusy(tTree("tree_busy_delete"));
         }
+        try {
+            const resp = await fetch("/api/modules/" + encodeURIComponent(uid), {
+                method: "DELETE",
+                headers: {"X-CSRFToken": csrfToken}
+            });
+            if (resp.ok) {
+                const url = new URL(window.location.href);
+                url.searchParams.set("module", "campaign");
+                window.location.href = url.toString();
+                return;
+            }
+        } catch (err) {
+            // Скроем шторку ниже при сетевой ошибке
+        }
+        if (typeof window.daHideBusy === "function") window.daHideBusy();
     });
 }
 
@@ -228,7 +248,12 @@ if (addSchoolBtn) {
             title: tTree("tree_sch_new_title"),
             message: tTree("tree_sch_new_msg"),
             fields: [
-                {name: "title", label: tTree("tree_sch_name_lbl"), defaultValue: tTree("tree_sch_name_def"), placeholder: tTree("tree_sch_name_def")},
+                {
+                    name: "title",
+                    label: tTree("tree_sch_name_lbl"),
+                    defaultValue: tTree("tree_sch_name_def"),
+                    placeholder: tTree("tree_sch_name_def")
+                },
                 {name: "code", label: tTree("tree_sch_code_lbl"), defaultValue: "USURPER", placeholder: "USURPER"},
                 {name: "is_spec", label: tTree("tree_sch_type_lbl"), defaultValue: "1", placeholder: "1"}
             ],

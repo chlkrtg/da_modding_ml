@@ -284,6 +284,23 @@
         width: auto;
         text-align: left;
     }
+
+    #revokeConsentForm .da-nav-btn {
+        box-sizing: border-box !important;
+        height: 44px;
+        padding: 0 1rem;
+        font-size: 0.94rem;
+        background: linear-gradient(90deg, rgba(20, 14, 12, 0.92), rgba(110, 28, 24, 0.55), rgba(20, 14, 12, 0.92)) !important;
+        border: 1px solid rgba(212, 175, 99, 0.55) !important;
+        border-radius: 2px;
+        filter: none;
+    }
+
+    #revokeConsentForm .da-nav-btn:hover,
+    #revokeConsentForm .da-nav-btn:active {
+        border-color: var(--da-gold-bright) !important;
+        background: linear-gradient(90deg, rgba(28, 18, 14, 0.95), rgba(143, 29, 29, 0.72), rgba(28, 18, 14, 0.95)) !important;
+    }
 }
 
 @media (max-width: 640px) {
@@ -321,31 +338,67 @@
         text-align: center;
         font-size: 0.82rem;
     }
+
+        #revokeConsentForm .da-nav-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-width: 0;
+    }
 }
 
 /* На ноутбуках и низких экранах держим рамку вписанной в 1 экран со скроллом внутри */
 @media (min-width: 961px) and (max-height: 760px) {
     .da-info-page .da-auth-stage {
-        padding: 0.75rem 1.25rem;
+        padding: 0.5rem 1.25rem;
     }
-
     .da-info-page .da-info-header {
-        margin-top: 0.25rem;
-        margin-bottom: 0.5rem;
+        margin-top: 0.15rem;
+        margin-bottom: 0.4rem;
     }
-
     .da-info-page .da-info-title {
-        font-size: 1.55rem;
+        font-size: 1.5rem;
     }
-
     .da-info-page .da-info-frame {
-        padding: 2rem 8.5% 2.3rem;
+        padding: 2.75rem 8% 3.1rem;
     }
-
     .da-info-page .da-info-scroll {
-        max-height: 46vh;
+        max-height: 54vh;
         overflow-y: auto;
     }
 }
 
+#revokeConsentForm .da-nav-btn {
+    width: auto;
+    min-width: 0;
+    padding: 0.45rem 1.75rem;
+    height: auto;
+    min-height: 42px;
+}
 
+#daPrivacyConfirmModal .da-modal-header {
+    padding-inline: 1.5rem;
+}
+
+#daPrivacyConfirmModal .da-modal-actions {
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+#daPrivacyConfirmModal .da-modal-actions .da-nav-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 1rem;
+    white-space: nowrap;
+    justify-content: center;
+}
+
+#revokeConsentForm .da-nav-btn {
+    width: auto;
+    min-width: 0;
+    padding: 1.55rem 5.4rem;
+    height: auto;
+    min-height: 44px;
+    white-space: nowrap;
+}

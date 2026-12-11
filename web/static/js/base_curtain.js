@@ -85,3 +85,58 @@ document.addEventListener("DOMContentLoaded", () => {
         document.documentElement.classList.remove("da-page-loading");
     });
 });
+
+window.daShowBusy = function (titleText, stepText) {
+    const curtain = document.getElementById("daPageCurtain");
+    const titleEl = document.getElementById("daCurtainTitle");
+    const stepEl = document.getElementById("daCurtainStep");
+    if (!curtain) return;
+    if (titleEl && titleText) titleEl.textContent = titleText;
+    if (stepEl) stepEl.textContent = stepText || "";
+    curtain.classList.add("active");
+};
+
+window.daHideBusy = function () {
+    const curtain = document.getElementById("daPageCurtain");
+    if (!curtain) return;
+    curtain.classList.remove("active");
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+    const revokeForm = document.getElementById("revokeConsentForm");
+    const modal = document.getElementById("daPrivacyConfirmModal");
+    if (!revokeForm || !modal) return;
+
+    const cancelTop = document.getElementById("daPrivCancelTopBtn");
+    const cancelBtn = document.getElementById("daPrivCancelBtn");
+    const confirmBtn = document.getElementById("daPrivConfirmBtn");
+    let confirmed = false;
+
+    const closeModal = () => {
+        modal.style.display = "none";
+    };
+
+    revokeForm.addEventListener("submit", (e) => {
+        if (confirmed) return;
+        e.preventDefault();
+        modal.style.display = "flex";
+    });
+
+    if (cancelTop) cancelTop.addEventListener("click", closeModal);
+    if (cancelBtn) cancelBtn.addEventListener("click", closeModal);
+    modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeModal();
+    });
+
+    if (confirmBtn) {
+        confirmBtn.addEventListener("click", () => {
+            confirmed = true;
+            closeModal();
+            const msg = revokeForm.dataset.confirm || "";
+            if (typeof window.daShowBusy === "function") {
+                window.daShowBusy(msg);
+            }
+            revokeForm.submit();
+        });
+    }
+});

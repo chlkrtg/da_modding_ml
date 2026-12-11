@@ -57,6 +57,14 @@ class SqlAlchemyUserRepository:
         schedule_user_items_sync(row.id)
         return self._to_domain(row)
 
+    def delete_by_id(self, user_id: int) -> bool:
+        row = self._session.get(UserModel, user_id)
+        if row is None:
+            return False
+        self._session.delete(row)
+        self._session.commit()
+        return True
+
 
 class SqlAlchemyPredictionRepository:
     """Репозиторий для работы с таблицей predictions."""

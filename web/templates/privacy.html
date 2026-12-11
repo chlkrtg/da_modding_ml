@@ -17,6 +17,29 @@
 
                 <div class="da-info-scroll">
                     {{ t('priv_body_html') | safe }}
+
+                    <div class="da-priv-contacts mt-3">
+                        <div class="text-gold fw-bold text-uppercase small mb-1">
+                            {{ t('priv_contacts_title') }}
+                        </div>
+                        <div class="small">{{ t('priv_contacts_body') }}</div>
+                    </div>
+
+                    {% if current_user.is_authenticated %}
+                    <div class="da-priv-revoke mt-3">
+                        <div class="text-gold fw-bold text-uppercase small mb-1">
+                            {{ t('priv_revoke_title') }}
+                        </div>
+                        <p class="small mb-2">{{ t('priv_revoke_desc') }}</p>
+                        <form method="post" action="{{ url_for('auth_bp.revoke_consent') }}" id="revokeConsentForm"
+                              data-confirm="{{ t('priv_revoke_confirm') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="da-nav-btn text-danger">
+                                {{ t('priv_revoke_btn') }}
+                            </button>
+                        </form>
+                    </div>
+                    {% endif %}
                 </div>
 
                 <div class="da-info-footer-actions">
@@ -31,4 +54,28 @@
         </div>
     </div>
 </div>
+
+{% if current_user.is_authenticated %}
+<div id="daPrivacyConfirmModal" class="da-modal-overlay">
+    <div class="da-gothic-modal-box">
+        <div class="da-modal-header">
+            <span class="text-gold text-uppercase fw-bold da-modal-title">
+                {{ t('priv_revoke_title') }}
+            </span>
+            <button type="button" id="daPrivCancelTopBtn" class="da-modal-close-btn">✕</button>
+        </div>
+        <div class="da-modal-message">
+            {{ t('priv_revoke_confirm') }}
+        </div>
+        <div class="da-modal-actions">
+            <button type="button" id="daPrivCancelBtn" class="da-nav-btn">
+                {{ t('priv_revoke_cancel') }}
+            </button>
+            <button type="button" id="daPrivConfirmBtn" class="da-nav-btn text-danger">
+                {{ t('priv_revoke_confirm_btn') }}
+            </button>
+        </div>
+    </div>
+</div>
+{% endif %}
 {% endblock %}

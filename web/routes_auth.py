@@ -7,6 +7,7 @@ from flask import session as flask_session
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.wrappers import Response as WerkzeugResponse
 
+from domain.i18n import get_translator
 from services.app_service import AuthError
 from web.deps import get_app_service
 from web.forms import AuthForm, RegisterForm
@@ -82,3 +83,19 @@ def logout() -> WerkzeugResponse:
 def about_page() -> str:
     """Страница описания архитектуры и возможностей приложения."""
     return render_template("about.html")
+
+
+@auth_bp.route("/privacy/revoke", methods=["POST"], endpoint="revoke_consent")
+@login_required
+def revoke_consent() -> WerkzeugResponse:
+    """Отзыв согласия на обработку ПДн и полное удаление учётной записи пользователя."""
+    lang = _current_lang()
+    tr = get_translator(lang)
+    uid = int(current_user.id)
+
+    with get_app_service() as service:
+        service.delete_user_account(uid)
+
+    logout_user()
+    flash(tr["priv_revoked_ok"], "info")
+    return redirect(url_for("index"))

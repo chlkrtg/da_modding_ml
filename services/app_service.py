@@ -195,6 +195,10 @@ class AppService:
         """Возвращает пользователя по ID (для Flask-Login)."""
         return self._users.get_by_id(user_id)
 
+    def delete_user_account(self, user_id: int) -> bool:
+        """Удаляет учётную запись пользователя и все связанные с ней данные."""
+        return self._users.delete_by_id(user_id)
+
     def evaluate_and_save(self, user_id: int, features: dict[str, Any]) -> Prediction:
         """Отправляет признаки в ML API и сохраняет результат в историю."""
         result = self._ml.predict(features)
