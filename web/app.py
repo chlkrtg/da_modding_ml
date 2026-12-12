@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from dotenv import dotenv_values
-from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask import session as flask_session
 from flask_login import (
     LoginManager,
@@ -284,6 +284,47 @@ def history_page() -> str:
     with get_app_service() as service:
         items = service.get_user_history(user_id=current_user.id)
     return render_template("history.html", items=items)
+
+
+@app.errorhandler(404)
+def page_not_found(err: Any) -> Any:
+    """Атмосферный экран 404 с Гоблинами."""
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Not Found"}), 404
+    return (
+        render_template(
+            "error.html",
+            page_title_key="err_404_page_title",
+            badge_key="err_404_badge",
+            heading_key="err_404_heading",
+            desc_key="err_404_desc",
+            video_file="error_404.mp4",
+        ),
+        404,
+    )
+
+
+@app.errorhandler(403)
+def forbidden_page(err: Any) -> Any:
+    """Атмосферный экран 403 с Флемет."""
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Forbidden"}), 403
+    return (
+        render_template(
+            "error.html",
+            page_title_key="err_403_page_title",
+            badge_key="err_403_badge",
+            heading_key="err_403_heading",
+            desc_key="err_403_desc",
+            video_file="error_403.mp4",
+        ),
+        403,
+    )
+
+
+@app.route("/fade-forbidden")
+def trigger_403() -> Any:
+    abort(403)
 
 
 if __name__ == "__main__":
