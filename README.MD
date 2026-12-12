@@ -75,19 +75,19 @@ web/ & ml_api/   → Точки входа: веб-приложение Flask (�
 ## Скриншоты интерфейса
 
 ### Главный экран и навигация
-![Главное меню](docs/screenshots/main_menu.png)
+![Главное меню](docs/screenshots/main_menu.PNG)
 
 ### Чат «Архивариус Киркволла» (ML + RAG + LLM)
-![Чат с Архивариусом](docs/screenshots/archivist_chat.png)
+![Чат с Архивариусом](docs/screenshots/archivist_chat.PNG)
 
 ### Интерактивное древо способностей и редактор
-![Древо способностей](docs/screenshots/ability_tree.png)
+![Древо способностей](docs/screenshots/ability_tree.PNG)
 
 ### Снаряжение и калькулятор характеристик
-![Оружейная и калькулятор](docs/screenshots/equipment_calculator.png)
+![Оружейная и калькулятор](docs/screenshots/equipment_calculator.PNG)
 
 ### Профиль героя и импорт сохранений `.das`
-![Профиль и герои](docs/screenshots/hero_profile.png)
+![Профиль и герои](docs/screenshots/hero_profile.PNG)
 
 ---
 
