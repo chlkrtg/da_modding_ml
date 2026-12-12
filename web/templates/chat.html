@@ -40,7 +40,8 @@
             <div class="da-gothic-feed" id="chatBox" data-sessions='{{ initial_sessions | tojson | safe }}'></div>
 
             <div class="da-gothic-input-row">
-                <input type="text" id="chatInput" class="da-gothic-input" placeholder="{{ t('chat_input_ph') }}">
+                <textarea id="chatInput" class="da-gothic-input da-chat-textarea" rows="1"
+                          placeholder="{{ t('chat_input_ph') }}"></textarea>
                 <button id="sendBtn" type="button" class="da-nav-btn">{{ t('chat_btn_send') }}</button>
             </div>
         </div>
@@ -62,42 +63,20 @@
                 </button>
             </div>
             <div class="da-inspector-box" id="inspectorBox">
-                <div class="da-tags-ref-card">
+                <div class="da-tags-ref-card" id="lastAnalysisCard">
                     <div class="text-gold text-uppercase small fw-bold da-tags-ref-title">
-                        {{ t('chat_tags_title') }}
+                        {{ t('chat_insp_title') }}
                     </div>
-                    <div class="small da-tags-ref-list">
-                        <div><code class="text-gold">&lt;damage/&gt;</code> · <code
-                                class="text-gold">&lt;force/&gt;</code> {{ t('chat_tag_1') }} (<code>float_1</code>,
-                            <code>float_2</code>)
-                        </div>
-                        <div><code class="text-gold">&lt;duration/&gt;</code> · <code class="text-gold">&lt;interval/&gt;</code>
-                            {{ t('chat_tag_2') }} (<code>float_3</code>, <code>float_4</code>)
-                        </div>
-                        <div><code class="text-gold">&lt;radius/&gt;</code> · <code class="text-gold">&lt;procchance/&gt;</code>
-                            {{ t('chat_tag_3') }}
-                        </div>
-                        <div><code class="text-gold">&lt;float5x100/&gt;%</code> · <code class="text-gold">&lt;float5/&gt;</code>
-                            {{ t('chat_tag_4') }}
-                        </div>
-                        <div><code class="text-gold">&lt;float6x100/&gt;%</code> · <code class="text-gold">&lt;float8x100/&gt;%</code>
-                            {{ t('chat_tag_5') }}
-                        </div>
-                        <div><code class="text-gold">&lt;passive1/&gt;</code> · <code class="text-gold">&lt;upgrade1/&gt;</code>
-                            {{ t('chat_tag_6') }}
-                        </div>
-                        <div><code class="text-gold">ОШЕЛОМЛЯЮТСЯ (&lt;staggericon/&gt;)</code> · <code
-                                class="text-gold">ХРУПКИЕ (&lt;brittleicon/&gt;)</code> · <code class="text-gold">ДЕЗОРИЕНТИРОВАНЫ
-                            (&lt;desorienticon/&gt;)</code> {{ t('chat_tag_7') }}
-                        </div>
+                    <div class="text-da-muted small">
+                        {{ t('chat_insp_empty') | safe }}
                     </div>
                 </div>
 
                 <div class="da-branch-footer">
-                    <span class="small text-nowrap">
-                        <span class="text-da-muted">{{ t('chat_branch_msgs') }}</span>
-                        <strong class="text-gold" id="branchMsgCount">0</strong>
-                    </span>
+                 <span class="small text-nowrap">
+                     <span class="text-da-muted">{{ t('chat_branch_msgs') }}</span>
+                     <strong class="text-gold" id="branchMsgCount">0</strong>
+                 </span>
                     <button type="button" id="clearBranchBtn" class="da-nav-btn da-clear-branch-btn">
                         {{ t('chat_btn_clear') }}
                     </button>

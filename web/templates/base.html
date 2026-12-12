@@ -41,6 +41,25 @@
     {% block content %}{% endblock %}
 </main>
 
+<div id="daCookieBanner" class="da-cookie-banner" role="dialog" aria-live="polite" hidden>
+    <div class="da-cookie-inner">
+        <div class="da-cookie-copy">
+            <div class="da-cookie-title">{{ t('cookie_title') }}</div>
+            <p class="da-cookie-text">
+                {{ t('cookie_text') }}<a href="{{ url_for('privacy_page') }}" class="da-cookie-link">{{ t('cookie_link') }}</a>.
+            </p>
+        </div>
+        <div class="da-cookie-actions">
+            <button type="button" id="daCookieDeclineBtn" class="da-nav-btn da-cookie-btn da-cookie-btn--ghost">
+                {{ t('cookie_decline') }}
+            </button>
+            <button type="button" id="daCookieAcceptBtn" class="da-nav-btn da-cookie-btn">
+                {{ t('cookie_accept') }}
+            </button>
+        </div>
+    </div>
+</div>
+
 {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -140,3 +140,30 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 });
+
+document.addEventListener("DOMContentLoaded", () => {
+    const banner = document.getElementById("daCookieBanner");
+    if (!banner) return;
+
+    const STORAGE_KEY = "da2_cookie_consent";
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    if (!saved) {
+        banner.hidden = false;
+    }
+
+    const acceptBtn = document.getElementById("daCookieAcceptBtn");
+    const declineBtn = document.getElementById("daCookieDeclineBtn");
+
+    const saveChoice = (value) => {
+        window.localStorage.setItem(STORAGE_KEY, value);
+        if (value === "accepted") {
+            document.cookie = "da2_cookie_consent=accepted; path=/; max-age=31536000; SameSite=Lax";
+        } else {
+            document.cookie = "da2_cookie_consent=; path=/; max-age=0; SameSite=Lax";
+        }
+        banner.hidden = true;
+    };
+
+    if (acceptBtn) acceptBtn.addEventListener("click", () => saveChoice("accepted"));
+    if (declineBtn) declineBtn.addEventListener("click", () => saveChoice("declined"));
+});

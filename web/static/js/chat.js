@@ -17,6 +17,7 @@ const llmStatusPill = document.getElementById("llmStatusPill");
 const llmStatusText = document.getElementById("llmStatusText");
 const branchMsgCountEl = document.getElementById("branchMsgCount");
 const clearBranchBtn = document.getElementById("clearBranchBtn");
+const lastAnalysisCard = document.getElementById("lastAnalysisCard");
 
 function updateBranchCounter() {
     if (!branchMsgCountEl) return;
@@ -42,8 +43,12 @@ if (clearBranchBtn) {
             if (resp.ok) {
                 sessions[targetMode].history = new Array();
                 sessions[targetMode].domHtml = createWelcomeHtml(targetMode);
+                sessions[targetMode].inspectorHtml = defaultInspectorHtml;
                 if (currentMode === targetMode) {
                     chatBox.innerHTML = sessions[targetMode].domHtml;
+                    if (lastAnalysisCard) {
+                        lastAnalysisCard.innerHTML = sessions[targetMode].inspectorHtml;
+                    }
                     updateBranchCounter();
                 }
             }
@@ -54,7 +59,7 @@ if (clearBranchBtn) {
 }
 
 const defaultInspectorHtml =
-    `<div class="text-gold text-uppercase small fw-bold mb-2">${tr.chat_insp_title || ""}</div>` +
+    `<div class="text-gold text-uppercase small fw-bold da-tags-ref-title">${tr.chat_insp_title || ""}</div>` +
     `<div class="text-da-muted small">${tr.chat_insp_empty || ""}</div>`;
 
 const modeMeta = {
@@ -149,9 +154,9 @@ function buildBotResponseHtml(modeKey, replyText, features, prediction) {
 
         const tlkHtml = f.tlk_template
             ? '<div class="da-tlk-template-box mb-2">' +
-              `<div class="small text-gold text-uppercase fw-bold mb-1">${tr.chat_tlk_header || ""}</div>` +
-              '<div class="da-msg-pre">' + formatTlkWithTags(f.tlk_template) + '</div>' +
-              '</div>'
+            `<div class="small text-gold text-uppercase fw-bold mb-1">${tr.chat_tlk_header || ""}</div>` +
+            '<div class="da-msg-pre">' + formatTlkWithTags(f.tlk_template) + '</div>' +
+            '</div>'
             : "";
 
         techDetailsHtml =
@@ -166,7 +171,7 @@ function buildBotResponseHtml(modeKey, replyText, features, prediction) {
             '</div>';
 
         inspectorHtml =
-            `<div class="text-gold text-uppercase small fw-bold mb-2">${tr.chat_insp_title || ""}</div>` +
+            `<div class="text-gold text-uppercase small fw-bold da-tags-ref-title">${tr.chat_insp_title || ""}</div>` +
             '<div class="small mb-1"><span class="text-da-muted">Label:</span> <strong class="text-gold">' + escapeHtml(p.suggested_label || "—") + '</strong></div>' +
             `<div class="small mb-1"><span class="text-da-muted">${tr.chat_insp_analog || ""}</span> <strong>` + escapeHtml(protoTitle) + '</strong></div>' +
             `<div class="small mb-1"><span class="text-da-muted">${tr.chat_insp_fields || ""}</span> ` + chips.slice(1).join(", ") + '</div>' +
@@ -213,6 +218,9 @@ new Array("refactor", "lore", "balance").forEach((mKey) => {
 let currentMode = "refactor";
 updateBranchCounter();
 chatBox.innerHTML = sessions[currentMode].domHtml;
+if (lastAnalysisCard) {
+    lastAnalysisCard.innerHTML = sessions[currentMode].inspectorHtml;
+}
 chatBox.scrollTop = chatBox.scrollHeight;
 
 function switchMode(newMode) {
@@ -225,6 +233,9 @@ function switchMode(newMode) {
     if (chatInput) chatInput.placeholder = meta.hint;
 
     chatBox.innerHTML = sessions[currentMode].domHtml;
+    if (lastAnalysisCard) {
+        lastAnalysisCard.innerHTML = sessions[currentMode].inspectorHtml;
+    }
     chatBox.scrollTop = chatBox.scrollHeight;
     updateBranchCounter();
 }
@@ -300,6 +311,65 @@ function buildTypingHtml() {
     );
 }
 
+function animateBotReply(finalSessionHtml, fullText, targetMode) {
+    return new Promise((resolve) => {
+        const botName = escapeHtml(tr.chat_bot_name || "");
+        const badgeTitle = escapeHtml((modeMeta[targetMode] && modeMeta[targetMode].badge) || "");
+        const tempWrapper = document.createElement("div");
+        tempWrapper.innerHTML = finalSessionHtml;
+        const lastBotBubble = tempWrapper.querySelector(".da-gothic-msg.bot:last-of-type");
+        if (!lastBotBubble) {
+            chatBox.innerHTML = finalSessionHtml;
+            chatBox.scrollTop = chatBox.scrollHeight;
+            resolve();
+            return;
+        }
+
+        const typingBubble = document.getElementById("daTypingBubble");
+        const streamHtml =
+            '<div class="da-gothic-msg bot" id="daStreamingBubble">' +
+            '<div class="da-reply-header">' +
+            `<span class="small text-gold fw-bold">${botName}</span>` +
+            '<span class="da-reply-badge">' + badgeTitle + '</span>' +
+            '</div>' +
+            '<div class="mb-2 da-llm-reply-body" id="daStreamingText"></div>' +
+            '</div>';
+
+        if (typingBubble) {
+            typingBubble.outerHTML = streamHtml;
+        } else {
+            chatBox.insertAdjacentHTML("beforeend", streamHtml);
+        }
+
+        const streamTextEl = document.getElementById("daStreamingText");
+        const tokens = fullText.match(/\S+\s*/g) || [fullText];
+        let idx = 0;
+
+        const timer = setInterval(() => {
+            if (currentMode !== targetMode || !streamTextEl) {
+                clearInterval(timer);
+                resolve();
+                return;
+            }
+            const chunk = tokens.slice(idx, idx + 2).join("");
+            streamTextEl.textContent += chunk;
+            idx += 2;
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            if (idx >= tokens.length) {
+                clearInterval(timer);
+                const streamBubble = document.getElementById("daStreamingBubble");
+                lastBotBubble.style.animation = "none";
+                if (streamBubble) {
+                    streamBubble.replaceWith(lastBotBubble);
+                }
+                chatBox.scrollTop = chatBox.scrollHeight;
+                resolve();
+            }
+        }, 28);
+    });
+}
+
 async function sendPrompt() {
     if (isSending) return;
     const now = Date.now();
@@ -320,6 +390,7 @@ async function sendPrompt() {
     }
 
     chatInput.value = "";
+    autoResizeChatInput();
     chatInput.disabled = true;
     sendBtn.disabled = true;
     const botName = escapeHtml(tr.chat_bot_name || "");
@@ -365,8 +436,15 @@ async function sendPrompt() {
         }
 
         if (currentMode === targetMode) {
-            chatBox.innerHTML = activeSession.domHtml;
-            chatBox.scrollTop = chatBox.scrollHeight;
+            if (lastAnalysisCard) {
+                lastAnalysisCard.innerHTML = activeSession.inspectorHtml;
+            }
+            if (rendered.mainReplyText) {
+                await animateBotReply(activeSession.domHtml, rendered.mainReplyText, targetMode);
+            } else {
+                chatBox.innerHTML = activeSession.domHtml;
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }
         }
     } catch (err) {
         const netErrHtml =
@@ -388,9 +466,22 @@ async function sendPrompt() {
     }
 }
 
+function autoResizeChatInput() {
+    if (!chatInput) return;
+    chatInput.style.height = "auto";
+    const maxH = window.innerWidth <= 640 ? 132 : 148;
+    const minH = window.innerWidth <= 640 ? 46 : 52;
+    const nextH = Math.min(Math.max(chatInput.scrollHeight, minH), maxH);
+    chatInput.style.height = `${nextH}px`;
+}
+
+if (chatInput) {
+    chatInput.addEventListener("input", autoResizeChatInput);
+}
+
 sendBtn.addEventListener("click", sendPrompt);
 chatInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
         if (!isSending) sendPrompt();
     }

@@ -402,3 +402,23 @@
     min-height: 44px;
     white-space: nowrap;
 }
+
+.da-priv-contacts,
+.da-priv-revoke {
+    margin-top: 1.15rem;
+    padding: 0.95rem 1.15rem;
+    background: linear-gradient(180deg, rgba(24, 18, 15, 0.78) 0%, rgba(12, 9, 8, 0.88) 100%);
+    border: 1px solid rgba(212, 175, 99, 0.38);
+    border-left: 3px solid var(--da-gold, #d4af63);
+    border-radius: 2px;
+}
+
+.da-priv-revoke {
+    border-left-color: #a82828;
+}
+
+.da-priv-contacts .text-gold,
+.da-priv-revoke .text-gold {
+    letter-spacing: 0.06em;
+    margin-bottom: 0.4rem !important;
+}
