@@ -223,6 +223,17 @@ class AppService:
         raw_msg = message.strip()
         if ":" in raw_msg:
             raw_title, clean_description = [part.strip() for part in raw_msg.split(":", 1)]
+            # Убираем разговорные вступления вроде «Как тебе способность? Тысяча порезов»
+            if "?" in raw_title:
+                after_q = raw_title.rsplit("?", 1)[-1].strip()
+                if after_q:
+                    raw_title = after_q
+            raw_title = re.sub(
+                r"^(?:как\s+тебе|оцени|разбери|проверь|создай|придумай)\s+(?:способност\w*|умени\w*|заклинан\w*|талант\w*)\s*[-—.,!?]?\s*",
+                "",
+                raw_title,
+                flags=re.IGNORECASE,
+            ).strip()
             ability_name = re.sub(
                 r"^(?:пассивн\w+\s+эффект|пассивн\w+|активн\w+)\s*[-—:]\s*",
                 "",
@@ -453,59 +464,49 @@ class AppService:
         mode: str,
         features: dict[str, Any],
         prediction: dict[str, Any],
+        lang: str = "ru",
     ) -> str:
         """Формирует ответ Архивариуса Круга в зависимости от выбранного режима кодекса."""
+        tr = get_translator(lang)
+        if mode == "lore":
+            return tr["chat_lore_offline_reply"]
+
         protos = prediction.get("prototypes") or []
         top_proto = protos[0] if isinstance(protos, list) and len(protos) > 0 else {}
         proto_title = (
             f"{top_proto['name']} ({top_proto['label']})"
             if top_proto.get("name")
-            else str(top_proto.get("label", "не найден"))
+            else str(top_proto.get("label", tr["chat_proto_none"]))
         )
         lore_pct = round(float(prediction.get("lore_score", 0.0)) * 100, 1)
         balance = str(prediction.get("balance_verdict", "balanced"))
         conf_pct = round(float(prediction.get("balance_confidence", 0.0)) * 100, 1)
 
-        if mode == "lore":
-            verdict_ru = (
-                "соответствует канону Тедаса"
-                if prediction.get("is_lore_friendly")
-                else "содержит отклонения от канона Круга"
-            )
-            analog_names = ", ".join(
-                str(p.get("name") or p.get("label")) for p in protos[:3] if isinstance(p, dict)
-            )
-            return (
-                f"[Кодекс и Лор] Способность «{prediction.get('suggested_label')}» {verdict_ru} "
-                f"(индекс лорности: {lore_pct}%). Ближайшие "
-                f"каноничные аналоги: {analog_names or proto_title}."
-            )
-
         if mode == "balance":
-            advice = (
-                "Рекомендую увеличить перезарядку или стоимость ресурса."
+            advice_key = (
+                "chat_bal_advice_op"
                 if balance == "overpowered"
-                else (
-                    "Можно усилить множитель урона (float_1) или снизить откат."
-                    if balance == "underpowered"
-                    else "Параметры сбалансированы относительно стоимости и перезарядки."
-                )
+                else ("chat_bal_advice_up" if balance == "underpowered" else "chat_bal_advice_ok")
             )
-            return (
-                f"[Аудит баланса] Вердикт: {balance.upper()} (уверенность: {conf_pct}%). "
-                f"Стоимость: {features.get('cost')}, откат: {features.get('cooldown')} с, "
-                f"урон float_1: {features.get('damage_mult')}x. {advice}"
+            return tr["chat_bal_reply_tpl"].format(
+                verdict=balance.upper(),
+                conf=conf_pct,
+                cost=features.get("cost"),
+                cd=features.get("cooldown"),
+                dmg=features.get("damage_mult"),
+                advice=tr[advice_key],
             )
 
+        sec_unit = tr["chat_unit_sec"]
         extra_parts: list[str] = []
         if features.get("damage_mult"):
             extra_parts.append(f"float_1={features['damage_mult']}x")
         if features.get("hit_count"):
             extra_parts.append(f"float_2={features['hit_count']}x")
         if features.get("duration"):
-            extra_parts.append(f"float_3={features['duration']}с")
+            extra_parts.append(f"float_3={features['duration']}{sec_unit}")
         if features.get("float_4"):
-            extra_parts.append(f"float_4={features['float_4']}с")
+            extra_parts.append(f"float_4={features['float_4']}{sec_unit}")
         if features.get("modifier_pct"):
             extra_parts.append(f"float_5={features['modifier_pct']}%")
         for fi in range(6, 13):
@@ -515,14 +516,19 @@ class AppService:
             if features.get(f"int_{ii}"):
                 extra_parts.append(f"int_{ii}={features[f'int_{ii}']}")
 
-        stats_line = ", ".join(extra_parts) if extra_parts else "базовые параметры"
-
-        return (
-            f"[Рефакторинг в поля] Label: {prediction.get('suggested_label')} | "
-            f"class={features.get('type_category')}, use={features.get('type_use')}, "
-            f"elem={features.get('element_type')}, target={features.get('target_type')} | "
-            f"cost={features.get('cost')}, cooldown={features.get('cooldown')}с, {stats_line} | "
-            f"Аналог: {proto_title} (лорность: {lore_pct}%, баланс: {balance})."
+        stats_line = ", ".join(extra_parts) if extra_parts else tr["chat_ref_base_params"]
+        return tr["chat_ref_reply_tpl"].format(
+            label=prediction.get("suggested_label"),
+            cls=features.get("type_category"),
+            use=features.get("type_use"),
+            elem=features.get("element_type"),
+            target=features.get("target_type"),
+            cost=features.get("cost"),
+            cd=features.get("cooldown"),
+            stats=stats_line,
+            proto=proto_title,
+            lore=lore_pct,
+            verdict=balance,
         )
 
     @staticmethod

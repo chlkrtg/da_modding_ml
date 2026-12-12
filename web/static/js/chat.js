@@ -4,6 +4,7 @@ const statusUrl = (stageEl && stageEl.dataset.statusUrl) || "/chat/status";
 const chatUrl = (stageEl && stageEl.dataset.chatUrl) || "/chat";
 const clearUrl = (stageEl && stageEl.dataset.clearUrl) || "/chat/clear";
 const tr = JSON.parse((stageEl && stageEl.dataset.i18n) || "{}");
+const currentUsername = (stageEl && stageEl.dataset.username) || tr.chat_user_name || "User";
 
 const chatBox = document.getElementById("chatBox");
 const initialSessionsData = JSON.parse(chatBox.dataset.sessions || "{}");
@@ -106,7 +107,7 @@ function createWelcomeHtml(modeKey) {
 }
 
 function buildUserMsgHtml(text) {
-    const userName = escapeHtml(tr.chat_user_name || "");
+    const userName = escapeHtml(currentUsername);
     return (
         '<div class="da-gothic-msg user">' +
         `<div class="small text-gold fw-bold mb-1">${userName}</div>` +
@@ -152,12 +153,16 @@ function buildBotResponseHtml(modeKey, replyText, features, prediction) {
             if (f["int_" + ii]) chips.push(`int_${ii}: <strong>${f["int_" + ii]}</strong>`);
         }
 
-        const tlkHtml = f.tlk_template
+        const hasLlmTlk = Boolean(p.llm_fields && p.llm_fields.tlk_template);
+        const showTlkBlock = modeKey === "refactor" ? Boolean(f.tlk_template) : hasLlmTlk;
+
+        const tlkHtml = showTlkBlock
             ? '<div class="da-tlk-template-box mb-2">' +
             `<div class="small text-gold text-uppercase fw-bold mb-1">${tr.chat_tlk_header || ""}</div>` +
             '<div class="da-msg-pre">' + formatTlkWithTags(f.tlk_template) + '</div>' +
             '</div>'
             : "";
+
 
         techDetailsHtml =
             tlkHtml +

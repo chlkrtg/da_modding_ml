@@ -198,7 +198,6 @@ class MLService:
         }
 
     @staticmethod
-    @staticmethod
     def _is_ability_prompt(text: str, mode: str) -> bool:
         """Определяет, описывает ли пользователь конкретную способность или её концепт."""
         cleaned = text.strip()
@@ -208,6 +207,9 @@ class MLService:
 
         if mode == "refactor":
             return True
+
+        if mode == "lore":
+            return False
 
         # Если пользователь просто просит помочь без описания идеи/класса/эффекта — ведём диалог
         if mode == "balance" and len(cleaned.split()) <= 6:
@@ -238,9 +240,6 @@ class MLService:
             )
             if not any(h in lowered for h in concrete_hints):
                 return False
-
-        if re.search(r"\bман[аыу]\b", lowered):
-            return True
 
         if re.search(r"\bман[аыу]\b", lowered):
             return True
@@ -572,6 +571,46 @@ class MLService:
 
         try:
             if not is_ability:
+                if mode == "lore":
+                    lowered_desc = description.lower()
+                    looks_like_skill_request = (
+                        ":" in description
+                        and any(
+                            w in lowered_desc
+                            for w in (
+                                "урон",
+                                "ман",
+                                "вынослив",
+                                "откат",
+                                "перезаряд",
+                                "сек",
+                                "способност",
+                                "умени",
+                                "заклинан",
+                                "баланс",
+                                "конус",
+                                "атакует",
+                                "враг",
+                                "damage",
+                                "mana",
+                                "stamina",
+                                "cooldown",
+                                "ability",
+                                "spell",
+                            )
+                        )
+                    ) or bool(
+                        re.search(
+                            r"(?:оцени\w*|разбер\w*|как\s+тебе|сдела\w*|созда\w*|придума\w*|провер\w*)\s+[\w\s,«»\"'-]{0,25}(?:способност|умени|заклинан|талант|абилк|скилл|ability|skill|spell)",
+                            lowered_desc,
+                        )
+                    )
+                    if looks_like_skill_request:
+                        from domain.i18n import get_translator
+
+                        tr = get_translator(str(fallback_features.get("lang") or "ru"))
+                        return tr["chat_lore_redirect"], {}
+
                 intent_type, extracted_entity = self._analyze_user_intent(
                     llm_url,
                     model_name,
@@ -726,38 +765,41 @@ class MLService:
                         "role": "system",
                         "content": (
                             f"{persona_prompt}\n"
-                            "Dragon Age II — это однопользовательская тактическая партийная RPG "
-                            "(отряд из 4 персонажей с тактической паузой и межклассовыми комбо"
-                            " ХРУПКОСТЬ / ДЕЗОРИЕНТАЦИЯ / ОШЕЛОМЛЕНИЕ). "
-                            "Никогда не пиши про онлайн-игры или «игроков» — говори "
-                            "о герое, отряде и противниках. "
-                            "Если в описании есть порезы, клинки "
-                            "или скрытность — ставь префикс ROGUE_, "
-                            "если щит/меч — WARRIOR_, если заклинания — MAGE_.\n"
-                            "Ты — старший чародей-конструктор и геймдизайнер Dragon Age II.\n"
-                            "Помоги пользователю создать сбалансированную "
-                            "способность по его концепту.\n"
-                            "Правила ответа:\n"
-                            "1) Пиши обычным чистым текстом "
-                            "(строго БЕЗ символов ### и **), 2–3 содержательных "
-                            "абзаца: раскрой идею способности в бою, "
-                            "её баланс по затратам/перезарядке и предложи "
-                            "тематическое улучшение (UPGRADE).\n"
-                            "2) В самом конце ответа обязательно "
-                            "добавь блок ```json ... ``` с готовыми полями DA2:\n"
-                            '{"ability_name": "Название способности", "label": "MAGE_...", '
-                            '"cost": <число>, "cooldown": <число>, '
-                            '"damage_mult": <число>, "hit_count": <число>, '
-                            '"duration": <число>, "float_4": <число>, "mod'
-                            'ifier_pct": <число>, '
-                            '"tlk_template": "Художественное описание '
-                            "без цифр (1–2 предложения).\\n\\n"
-                            'Урон: <damage/>\\nДлительность: <duration/> сек."}\n'
-                            "Заполняй только те числовые поля, которые подходят концепту."
-                            "В поле tlk_template пиши строго в стиле игровых "
-                            "тултипов Dragon Age II:"
-                            " «Разбойник/Маг/Воин делает то-то, нанося урон...» — 1–2 "
-                            "сухих ёмких предложения без художественной воды."
+                            "Dragon Age II — это тактическая партийная фэнтези-RPG "
+                            "(отряд из 4 героев "
+                            "с тактической паузой и межклассовыми комбо ХРУПКОСТЬ"
+                            " / ДЕЗОРИЕНТАЦИЯ / "
+                            "ОШЕЛОМЛЕНИЕ). Никогда не пиши мета-слова «игра», "
+                            "«механика игры», «онлайн» "
+                            "или «игроки» — говори о герое, отряде и противниках.\n"
+                            "Выбор префикса Label: для храмовников, воинов, мечей,"
+                            " щитов, ударов и "
+                            "аур подавления магии ставь WARRIOR_; для клинков, ядов"
+                            " и скрытности — "
+                            "ROGUE_; только для заклинаний магов — MAGE_.\n"
+                            "Если пользователь просит несколько способностей"
+                            " (например, 2 или 3) — "
+                            "кратко опиши каждую из них в основном тексте, "
+                            "а в блок ```json ... ``` "
+                            "помести параметры первой (главной) способности.\n"
+                            "В поле tlk_template описывай только реальное "
+                            "боевое действие в бою "
+                            "(удар клинком, волна красного лириума, "
+                            "выжигание маны, оглушение), "
+                            "1–2 сухих ёмких предложения в стиле игровых "
+                            "тултипов DA2 без воды."
+                            "СТРОГО ЗАПРЕЩЕНО писать в основном тексте "
+                            "служебные слова «tlk_template», «Cost:», «CD:», "
+                            "«float_» или «JSON» — весь технический блок "
+                            "оформляй ТОЛЬКО в самом конце внутри ```json ... ```.\n"
+                            "Никогда не копируй названия из списка похожих"
+                            " механик (никакого «Вредительства» и "
+                            "«контроля над Казематами») — придумывай "
+                            "оригинальные храмовнические названия "
+                            "(например, «Кара красного лириума», "
+                            "«Клинок Правосудия», «Печать усмирения»).\n"
+                            "Пиши от третьего лица: рамовник наносит... "
+                            "Воин высвобождает волну..."
                             f"{examples_block}"
                         ),
                     },
@@ -771,12 +813,15 @@ class MLService:
                         "content": (
                             f"Концепт пользователя: {description}\n"
                             f"Близкие механики в DA2 для ориентира "
-                            f"баланса: {analog_summary or 'нет'}."
+                            f"баланса: {analog_summary or 'нет'}.\n\n"
+                            "Обязательно заверши ответ блоком ```json ... ``` с параметрами "
+                            "(ability_name, label, cost, cooldown, damage_mult,"
+                            " duration, modifier_pct, tlk_template)."
                         ),
                     },
                 ]
                 raw_text = self._call_ollama_chat(
-                    llm_url, model_name, balance_messages, temperature=0.35, max_tokens=650
+                    llm_url, model_name, balance_messages, temperature=0.35, max_tokens=950
                 )
                 extracted_fields = {}
                 json_match = re.search(r"```json\s*(\{.*?\})\s*```", raw_text, flags=re.DOTALL)
@@ -795,6 +840,13 @@ class MLService:
                         raw_text[: json_match.start()].strip(),
                         flags=re.MULTILINE,
                     )
+                    clean_reply = re.sub(
+                        r"^\s*(?:tlk_template|Cost|CD|Label|float_\d+|int_\d+)\s*:.*$",
+                        "",
+                        clean_reply,
+                        flags=re.IGNORECASE | re.MULTILINE,
+                    )
+                    clean_reply = re.sub(r"\n{3,}", "\n\n", clean_reply).strip()
                     clean_reply = clean_reply.replace("**", "").strip()
                     return (
                         clean_reply or "Концепт способности сформирован и проверен на баланс:",

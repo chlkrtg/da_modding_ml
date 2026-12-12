@@ -2,6 +2,7 @@
 {% block content %}
 <div class="da-chat-stage"
      data-csrf="{{ csrf_token() }}"
+     data-username="{{ current_user.username }}"
      data-status-url="{{ url_for('chat_status') }}"
      data-chat-url="{{ url_for('chat_page') }}"
      data-clear-url="{{ url_for('chat_clear') }}"

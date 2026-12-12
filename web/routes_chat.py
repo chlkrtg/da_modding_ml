@@ -43,12 +43,14 @@ def chat_page() -> str | tuple[Response, int] | Response:
         if not message:
             return jsonify({"error": "Введите описание способности"}), 400
 
+        lang = "en" if request.cookies.get("da2_lang") == "en" else "ru"
         try:
             with get_app_service() as service:
                 features = service.parse_chat_prompt(message)
                 features["mode"] = mode
                 features["raw_message"] = message
                 features["history"] = history
+                features["lang"] = lang
                 prediction_record = service.evaluate_and_save(
                     user_id=current_user.id,
                     features=features,
@@ -62,6 +64,7 @@ def chat_page() -> str | tuple[Response, int] | Response:
                     mode=mode,
                     features=merged_features,
                     prediction=pred,
+                    lang=lang,
                 )
             return jsonify(
                 {
@@ -80,6 +83,7 @@ def chat_page() -> str | tuple[Response, int] | Response:
         "lore": [],
         "balance": [],
     }
+    lang = "en" if request.cookies.get("da2_lang") == "en" else "ru"
     with get_app_service() as service:
         records = service.get_user_history(user_id=current_user.id, limit=60)
         for rec in reversed(records):
@@ -97,6 +101,7 @@ def chat_page() -> str | tuple[Response, int] | Response:
                 mode=rec_mode,
                 features=merged_feat,
                 prediction=pred,
+                lang=lang,
             )
             initial_sessions[rec_mode].append(
                 {
