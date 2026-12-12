@@ -141,9 +141,9 @@ def parse_das_save(blob: bytes) -> dict[str, Any]:
     if isinstance(raw_name, tuple):
         strref_val, str_text = int(raw_name[0] or 0), str(raw_name[1] or "").strip("\x00").strip()
         hero_name = (
-                str_text
-                or tlk_map.get(strref_val, "")
-                or (f"Хоук #{strref_val}" if strref_val else "Хоук")
+            str_text
+            or tlk_map.get(strref_val, "")
+            or (f"Хоук #{strref_val}" if strref_val else "Хоук")
         )
     else:
         hero_name = str(raw_name or "Хоук").strip("\x00").strip() or "Хоук"
@@ -185,7 +185,7 @@ def parse_das_save(blob: bytes) -> dict[str, Any]:
         if isinstance(raw_ab, int) and raw_ab > 0:
             abilities.append(raw_ab)
 
-    _DAS_EQUIP_SLOT_BY_POS_X: dict[int, str] = {
+    das_equip_slot_by_pos_x: dict[int, str] = {
         0: "main_hand",
         1: "off_hand",
         4: "armor",
@@ -206,7 +206,7 @@ def parse_das_save(blob: bytes) -> dict[str, Any]:
         pos_vec = eq_struct.get(4)
         slot_from_pos = ""
         if isinstance(pos_vec, (list, tuple)) and len(pos_vec) >= 1:
-            slot_from_pos = _DAS_EQUIP_SLOT_BY_POS_X.get(int(round(float(pos_vec[0]))), "")
+            slot_from_pos = das_equip_slot_by_pos_x.get(int(round(float(pos_vec[0]))), "")
 
         prop_ids = eq_struct.get(1013) or []
         prop_powers_raw = eq_struct.get(1014) or []
@@ -234,9 +234,7 @@ def parse_das_save(blob: bytes) -> dict[str, Any]:
         resref_str = str(eq_struct.get(GFF_TEMPLATERESREF) or "").strip("\x00")
         raw_subitems = eq_struct.get(1019) or []
         subitems: list[str] = [
-            str(s).strip("\x00").strip()
-            for s in raw_subitems
-            if str(s).strip("\x00").strip()
+            str(s).strip("\x00").strip() for s in raw_subitems if str(s).strip("\x00").strip()
         ]
 
         equipped_raw.append(

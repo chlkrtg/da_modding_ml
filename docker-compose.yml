@@ -10,10 +10,11 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-da_modding}" ]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 30s
 
   fastapi:
     build:
@@ -21,24 +22,31 @@ services:
       dockerfile: Dockerfile.fastapi
     environment:
       MODELS_DIR: /app/ml_api/models
+      LLM_API_URL: ${LLM_API_URL:-}
+      LLM_MODEL_NAME: ${LLM_MODEL_NAME:-qwen2.5:7b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8000:8000"
     volumes:
       - ml_models:/app/ml_api/models
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
-      interval: 10s
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" ]
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 15
+      start_period: 120s
 
   flask:
     build:
       context: .
       dockerfile: Dockerfile.flask
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg2://postgres:postgres@db:5432/da_modding}
-      ML_API_URL: ${ML_API_URL:-http://fastapi:8000}
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-da_modding}
+      ML_API_URL: http://fastapi:8000
       SECRET_KEY: ${SECRET_KEY:-dragon-age-modding-secret-key}
+      MAINTENANCE_MODE: ${MAINTENANCE_MODE:-0}
+      MAINTENANCE_BYPASS_TOKEN: ${MAINTENANCE_BYPASS_TOKEN:-}
     ports:
       - "5000:5000"
     depends_on:

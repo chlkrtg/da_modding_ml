@@ -4,10 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Generator
-
-# Задаём SQLite до импорта infrastructure.db, чтобы не трогать рабочую PostgreSQL
-os.environ["DATABASE_URL"] = "sqlite:///:memory:"
-os.environ["SECRET_KEY"] = "test-secret-key"
+from pathlib import Path
 
 import pytest
 from flask.testing import FlaskClient
@@ -18,11 +15,18 @@ from sqlalchemy.pool import StaticPool
 import domain.ability_tree as ability_tree_mod
 import infrastructure.db as db_mod
 import services.mod_export_service as export_mod
+import web.app as web_app_mod
 import web.deps as deps_mod
 import web.routes_modules as routes_modules_mod
 import web.routes_tree as routes_tree_mod
 from infrastructure.db import Base
 from infrastructure.models import UserModel
+
+os.environ["MAINTENANCE_MODE"] = "0"
+web_app_mod._ROOT_ENV = Path("__pytest_missing_env__")
+# Задаём SQLite до импорта infrastructure.db, чтобы не трогать рабочую PostgreSQL
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+os.environ["SECRET_KEY"] = "test-secret-key"
 
 test_engine = create_engine(
     "sqlite:///:memory:",

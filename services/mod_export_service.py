@@ -231,7 +231,7 @@ def _read_gda_template_schema(
                 df = _read_gda_table(fpath)
                 if not df.empty and "ID" in df.columns:
                     cols = list(df.columns)
-                    spec_by_hash = {h: t for h, t in ABI_BASE_GDA_COLUMNS}
+                    spec_by_hash = dict(ABI_BASE_GDA_COLUMNS)
                     from infrastructure.bioware.gda import _da2_col_crc32
 
                     type_names = {0: "string", 1: "int", 2: "float", 3: "bool"}

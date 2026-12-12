@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 
 from ml_api.app import app
@@ -56,3 +57,39 @@ def test_predict_endpoint() -> None:
         assert data["suggested_label"].startswith("MAGE_")
         assert 0.0 <= data["lore_score"] <= 1.0
         assert data["balance_verdict"] in ("balanced", "overpowered", "underpowered")
+
+
+def test_predict_local_refactor_and_chat_modes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Проверка локального ML-рефакторинга с тегами .tlk и режима лор-чата при выключенной LLM."""
+    monkeypatch.setenv("LLM_API_URL", "")
+    with TestClient(app) as client:
+        # 1. Режим рефакторинга способности без LLM
+        resp_ref = client.post(
+            "/predict",
+            json={
+                "mode": "refactor",
+                "description": "Огненное копьё наносит 2.2x урона "
+                "огнём и поджигает на 6 сек. Мана 30, откат 15 сек.",
+            },
+        )
+        assert resp_ref.status_code == 200
+        ref_data = resp_ref.json()
+        assert ref_data["suggested_label"].startswith("MAGE_")
+        assert len(ref_data["llm_reply"]) > 10
+        llm_fields = ref_data.get("llm_fields") or {}
+        tpl = str(llm_fields.get("tlk_template") or "")
+        assert "<damage/>" in tpl
+
+        # 2. Режим вопроса по лору (mode="lore") при выключенной LLM
+        resp_chat = client.post(
+            "/predict",
+            json={
+                "mode": "lore",
+                "description": "Кто такой рыцарь-командор Мередит "
+                "и где находится Круг магов Киркволла?",
+            },
+        )
+        assert resp_chat.status_code == 200
+        chat_data = resp_chat.json()
+        assert chat_data["is_ability_analysis"] is False
+        assert chat_data["balance_verdict"] in ("balanced", "overpowered", "underpowered")

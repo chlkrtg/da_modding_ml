@@ -36,7 +36,7 @@ def test_parse_uti_xml_and_binary_gff3() -> None:
     assert parsed["tag"] == "test_staff_01"
     assert parsed["base_item"] == 1200
     assert parsed["material"] == 1000
-    assert parsed["level"] == 15
+    assert parsed["item_level"] == 15
     assert parsed["unique"] == 1
     assert parsed["properties"] == [{"property_id": 5400, "power": 1.0}]
 

@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from infrastructure import ml_client as ml_client_module
 from infrastructure.db import Base
 from infrastructure.repositories import (
     SqlAlchemyPredictionRepository,
@@ -16,7 +17,6 @@ from infrastructure.repositories import (
 )
 from services.app_service import AppService, AuthError
 from web import app as web_module
-from web import deps as deps_module
 
 
 class FakeMLClient:
@@ -103,8 +103,7 @@ def test_app_service_auth_and_history(db_session: Session) -> None:
 
 def test_flask_routes_end_to_end(monkeypatch: pytest.MonkeyPatch) -> None:
     """Интеграционный тест регистрации, чата, истории и экспорта .xls во Flask."""
-    monkeypatch.setattr(web_module, "HttpMLClient", lambda base_url: FakeMLClient())
-    monkeypatch.setattr(deps_module, "HttpMLClient", lambda base_url: FakeMLClient())
+    monkeypatch.setattr(ml_client_module, "HttpMLClient", lambda base_url: FakeMLClient())
 
     web_module.app.config["TESTING"] = True
     web_module.app.config["WTF_CSRF_ENABLED"] = False
@@ -114,10 +113,16 @@ def test_flask_routes_end_to_end(monkeypatch: pytest.MonkeyPatch) -> None:
         resp_index = client.get("/")
         assert resp_index.status_code == 200
 
-        # Регистрация
+        # Регистрация (с обязательным согласием на обработку ПДн)
+        # Регистрация с раздельным принятием условий и согласия 152-ФЗ
         resp_reg = client.post(
             "/register",
-            data={"username": "varric", "password": "password123"},
+            data={
+                "username": "varric",
+                "password": "password123",
+                "agree_terms": "y",
+                "agree_privacy": "y",
+            },
             follow_redirects=True,
         )
         assert resp_reg.status_code == 200
@@ -144,3 +149,53 @@ def test_flask_routes_end_to_end(monkeypatch: pytest.MonkeyPatch) -> None:
         assert resp_export.status_code == 200
         assert resp_export.headers["Content-Type"] == "application/vnd.ms-excel"
         assert len(resp_export.data) > 0
+
+
+def test_chat_maintenance_mode_and_privacy_revoke(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Проверяет работу чата, режим техработ 503 + bypass и отзыв согласия на ПДн."""
+    monkeypatch.setattr(ml_client_module, "HttpMLClient", lambda base_url: FakeMLClient())
+
+    web_module.app.config["TESTING"] = True
+    web_module.app.config["WTF_CSRF_ENABLED"] = False
+
+    with web_module.app.test_client() as client:
+        # 1. Регистрация пользователя (в БД не дублируются 2000+ базовых предметов)
+        reg = client.post(
+            "/register",
+            data={
+                "username": "anders_mage",
+                "password": "password123",
+                "agree_terms": "y",
+                "agree_privacy": "y",
+            },
+            follow_redirects=True,
+        )
+        assert reg.status_code == 200
+
+        # 2. Запрос в чат в контексте DA2 проходит свободно
+        ok_chat = client.post(
+            "/chat",
+            json={"message": "Ходячая бомба мага крови наносит урон духом 2.0x"},
+        )
+        assert ok_chat.status_code == 200
+
+        # 3. Включаем режим технических работ и проверяем 503 + обход по токену
+        monkeypatch.setenv("MAINTENANCE_MODE", "1")
+        monkeypatch.setenv("MAINTENANCE_BYPASS_TOKEN", "secret-bypass-42")
+        monkeypatch.setattr(web_module, "_ROOT_ENV", web_module._ROOT_ENV.with_name(".env.missing"))
+
+        maint_resp = client.get("/")
+        assert maint_resp.status_code == 503
+
+        bypass_resp = client.get("/?bypass=secret-bypass-42")
+        assert bypass_resp.status_code == 302
+        assert client.get("/").status_code == 200
+
+        monkeypatch.setenv("MAINTENANCE_MODE", "0")
+
+        # 4. Отзыв согласия на обработку ПДн удаляет аккаунт и разлогинивает
+        revoke_resp = client.post("/privacy/revoke", follow_redirects=False)
+        assert revoke_resp.status_code == 302
+        assert client.get("/profile").status_code == 302
