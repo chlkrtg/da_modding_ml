@@ -219,6 +219,42 @@
   gap: 0.75rem;
 }
 
+@media (min-width: 1481px) {
+  .da-history-frame {
+    padding: 12.2rem 16% 11.8rem;
+  }
+
+  .da-history-frame .da-frame-title {
+    font-size: 1.15rem;
+  }
+
+  .da-history-table {
+    font-size: 1.02rem;
+  }
+
+  .da-history-table th {
+    font-size: 0.9rem;
+    padding: 0.72rem 0.55rem;
+  }
+
+  .da-history-table td {
+    padding: 0.74rem 0.55rem;
+  }
+
+  .da-history-table td.small {
+    font-size: 0.96rem !important;
+  }
+
+  .da-history-table code {
+    font-size: 0.96rem;
+  }
+
+  .da-badge-verdict {
+    font-size: 0.84rem;
+    padding: 0.25rem 0.65rem;
+  }
+}
+
 /* === Адаптация Истории под ноутбуки (1280px - 1480px и масштаб Windows 125%-150%) === */
 @media (max-width: 1480px) {
     .da-history-stage {

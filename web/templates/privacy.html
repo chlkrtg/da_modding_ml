@@ -32,7 +32,7 @@
                         </div>
                         <p class="small mb-2">{{ t('priv_revoke_desc') }}</p>
                         <form method="post" action="{{ url_for('auth_bp.revoke_consent') }}" id="revokeConsentForm"
-                              data-confirm="{{ t('priv_revoke_confirm') }}">
+                              data-busy-title="{{ t('priv_revoke_title') }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="da-nav-btn text-danger">
                                 {{ t('priv_revoke_btn') }}

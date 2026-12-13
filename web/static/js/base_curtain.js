@@ -132,7 +132,7 @@ document.addEventListener("DOMContentLoaded", () => {
         confirmBtn.addEventListener("click", () => {
             confirmed = true;
             closeModal();
-            const msg = revokeForm.dataset.confirm || "";
+            const msg = revokeForm.dataset.busyTitle || "";
             if (typeof window.daShowBusy === "function") {
                 window.daShowBusy(msg);
             }
@@ -166,4 +166,60 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (acceptBtn) acceptBtn.addEventListener("click", () => saveChoice("accepted"));
     if (declineBtn) declineBtn.addEventListener("click", () => saveChoice("declined"));
+});
+
+function closeAllGothicSelects(exceptEl = null) {
+    document.querySelectorAll("select.da-gothic-select[size]").forEach((s) => {
+        if (s !== exceptEl) {
+            s.removeAttribute("size");
+        }
+    });
+}
+
+document.addEventListener("focusin", (e) => {
+    const sel = e.target;
+    if (sel && sel.matches && sel.matches("select.da-gothic-select") && sel.options.length > 7) {
+        closeAllGothicSelects(sel);
+        if (!sel.parentElement || !sel.parentElement.classList.contains("da-select-anchor")) {
+            const wrap = document.createElement("span");
+            wrap.className = "da-select-anchor";
+            wrap.style.width = `${sel.offsetWidth}px`;
+            wrap.style.minHeight = `${sel.offsetHeight}px`;
+            sel.parentNode.insertBefore(wrap, sel);
+            wrap.appendChild(sel);
+        }
+        sel.size = 7;
+    }
+});
+
+document.addEventListener("focusout", (e) => {
+    const sel = e.target;
+    if (sel && sel.matches && sel.matches("select.da-gothic-select") && sel.hasAttribute("size")) {
+        delete sel.dataset.wasOpen;
+        sel.removeAttribute("size");
+    }
+});
+
+document.addEventListener("change", (e) => {
+    const sel = e.target;
+    if (sel && sel.matches && sel.matches("select.da-gothic-select") && sel.hasAttribute("size")) {
+        sel.removeAttribute("size");
+        sel.blur();
+    }
+});
+
+document.addEventListener("click", (e) => {
+    const target = e.target;
+    const sel = target && target.tagName === "OPTION" ? target.parentElement : target;
+    if (sel && sel.matches && sel.matches("select.da-gothic-select") && sel.hasAttribute("size")) {
+        if (target.tagName === "OPTION" || sel.dataset.wasOpen === "1") {
+            delete sel.dataset.wasOpen;
+            sel.removeAttribute("size");
+            sel.blur();
+        } else {
+            sel.dataset.wasOpen = "1";
+        }
+    } else {
+        closeAllGothicSelects();
+    }
 });

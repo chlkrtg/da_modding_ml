@@ -121,6 +121,32 @@ _DA2_STEM_TRANSLATIONS: list[tuple[str, str]] = [
     ("сфер", "ORB"),
 ]
 
+_STOP_WORDS_RU: set[str] = {
+    "каждые",
+    "каждый",
+    "каждую",
+    "секунду",
+    "секунды",
+    "секунд",
+    "наносит",
+    "врагу",
+    "врагам",
+    "цели",
+    "урон",
+    "магии",
+    "равный",
+    "если",
+    "рядом",
+    "этот",
+    "при",
+    "для",
+    "или",
+    "после",
+    "затем",
+    "всех",
+    "вокруг",
+}
+
 
 def _translate_ru_word(word: str) -> str:
     w = word.lower()
@@ -135,7 +161,11 @@ def _slugify_prompt(message: str) -> str:
     latin_words = [w for w in re.findall(r"[a-zA-Z]+", title_part) if len(w) >= 3]
     if latin_words:
         return "_".join(latin_words[:3]).upper()
-    ru_words = [w for w in re.findall(r"[а-яА-ЯёЁ]+", title_part.lower()) if len(w) >= 3][:3]
+    ru_words = [
+        w
+        for w in re.findall(r"[а-яА-ЯёЁ]+", title_part.lower())
+        if len(w) >= 3 and w not in _STOP_WORDS_RU
+    ][:3]
     if not ru_words:
         return "CHAT_GENERATED_SKILL"
     translated = [_translate_ru_word(w) for w in ru_words]
@@ -228,21 +258,28 @@ class AppService:
     def parse_chat_prompt(self, message: str) -> dict[str, Any]:
         """Преобразует описание способности на естественном языке в полные поля движка DA2."""
         raw_msg = message.strip()
-        if ":" in raw_msg:
-            raw_title, clean_description = [part.strip() for part in raw_msg.split(":", 1)]
+        lines_with_colon = [ln.strip() for ln in raw_msg.splitlines() if ":" in ln]
+        if lines_with_colon:
+            raw_title, rest_first_line = [
+                part.strip() for part in lines_with_colon[0].split(":", 1)
+            ]
+            other_lines = [
+                ln.strip() for ln in raw_msg.splitlines() if ln.strip() != lines_with_colon[0]
+            ]
+            clean_description = "\n".join([rest_first_line, *other_lines]).strip()
             # Убираем разговорные вступления вроде «Как тебе способность? Тысяча порезов»
             if "?" in raw_title:
                 after_q = raw_title.rsplit("?", 1)[-1].strip()
                 if after_q:
                     raw_title = after_q
             raw_title = re.sub(
-                r"^(?:как\s+тебе|оцени|разбери|проверь|создай|придумай)\s+(?:способност\w*|умени\w*|заклинан\w*|талант\w*)\s*[-—.,!?]?\s*",
+                r"^(?:как\s+тебе|оцени|разбери|проверь|создай|придумай)\s+(?:способност\w*|умени\w*|заклинан\w*|талант\w*)\s*[–—.,!?-]?\s*",
                 "",
                 raw_title,
                 flags=re.IGNORECASE,
             ).strip()
             ability_name = re.sub(
-                r"^(?:пассивн\w+\s+эффект|пассивн\w+|активн\w+)\s*[-—:]\s*",
+                r"^(?:пассивн\w+\s+эффект|пассивн\w+|активн\w+)\s*[–—:-]\s*",
                 "",
                 raw_title,
                 flags=re.IGNORECASE,
@@ -374,7 +411,7 @@ class AppService:
             r"^\s*(?:раз[а]?|срабатыван\w*|удар\w*|цел\w*|враг\w*|противник\w*|скачк\w*|заряд\w*|стрел\w*|волн\w*|копи[йя]|ти[кк]\w*)"
         )
 
-        for num_match in re.finditer(r"(\d+(?:[.,]\d+)?)\s*(%?)", text):
+        for num_match in re.finditer(r"(-?\d+(?:[.,]\d+)?)\s*(%?)", text):
             if _is_used(*num_match.span()):
                 continue
             raw_num = num_match.group(1).replace(",", ".")
@@ -547,25 +584,49 @@ class AppService:
             lore_text = custom_lore if custom_lore[-1] in ".!?" else f"{custom_lore}."
         else:
             lore_text = clean_description.strip()
-            cleanup_patterns = [
-                r"[,;.]?\s*(?:стоимост[ьи]|затрат[аы]?|расход)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:ман[аыу]|выносливост[иь]|энерги[ия])?",
-                r"[,;.]?\s*\d+(?:[.,]\d+)?\s*(?:ман[аыу]|выносливост[иь]|энерги[ия])",
-                r"[,;.]?\s*(?:откат|перезарядк[аиу]?|кулдаун|cd|cooldown)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:сек\w*)?",
-                r"[,;.]?\s*\d+(?:[.,]\d+)?\s*сек\w*\s*(?:откат\w*|перезаряд\w*|кулдаун\w*)",
-                r"[,;.]?\s*(?:множител[ья]?|урон)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:x|х)?",
-                r"[,;.]?\s*\d+(?:[.,]\d+)?\s*(?:x|х)\s*(?:урон\w*)?",
-                r"[,;.]?\s*(?:на|длительность[ю]?|в течение)\s*\d+(?:[.,]\d+)?\s*сек\w*",
-                r"[,;.]?\s*(?:кажды[йех]|раз в|интервал\w*)\s*\d+(?:[.,]\d+)?\s*сек\w*",
-                r"[,;.]?\s*\d+(?:[.,]\d+)?\s*%",
+            replacements: list[tuple[str, str]] = [
+                # Убираем технические приписки о стоимости и откате в конце/середине
+                (
+                    r"[,;.]?\s*(?:стоимост[ьи]|затрат[аы]?|расход)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:ман[аыу]|выносливост[иь]|энерги[ия])?",
+                    "",
+                ),
+                (r"[,;.]?\s*\d+(?:[.,]\d+)?\s*(?:ман[аыу]|выносливост[иь]|энерги[ия])", ""),
+                (
+                    r"[,;.]?\s*(?:откат|перезарядк[аиу]?|кулдаун|cd|cooldown)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:сек\w*)?",
+                    "",
+                ),
+                (r"[,;.]?\s*\d+(?:[.,]\d+)?\s*сек\w*\s*(?:откат\w*|перезаряд\w*|кулдаун\w*)", ""),
+                # Заменяем числовые обороты на естественные словесные формулировки
+                (r"\b(?:кажды[йех]|раз в|интервал\w*)\s+\d+(?:[.,]\d+)?\s*сек\w*", "периодически"),
+                (
+                    r"\b(?:на|в течение|длительность[ю]?)\s+\d+(?:[.,]\d+)?\s*сек\w*",
+                    "на некоторое время",
+                ),
+                (
+                    r"\b(?:множител[ья]?|урон)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:x|х)(?![а-яa-z])",
+                    "значительный урон",
+                ),
+                (r"\b\d+(?:[.,]\d+)?\s*(?:x|х)\s*(?:урон\w*)?", "повышенный урон"),
+                (r"\b(?:в размере|равн\w*)\s+\d+(?:[.,]\d+)?\s*%", "пропорционально"),
+                (r"\b(?:не\s+более|до)\s+\d+(?:[.,]\d+)?\s*%", "не более определённой доли"),
+                (r"-\d+(?:[.,]\d+)?\b", "штраф"),
+                (r"\b\d+(?:[.,]\d+)?\s*%", "долю"),
+                (
+                    r"\b(?:не\s+более\s+чем\s+на|не\s+более|до)\s+\d+(?:[.,]\d+)?\s*(?:ед\.?|единиц\w*)",
+                    "до установленного предела",
+                ),
+                (r"\b\d+\s+раз[а]?\s+за\s+бой\b", "ограниченное число раз за бой"),
             ]
-            for pat in cleanup_patterns:
-                lore_text = re.sub(pat, "", lore_text, flags=re.IGNORECASE)
+            for pat, repl in replacements:
+                lore_text = re.sub(pat, repl, lore_text, flags=re.IGNORECASE)
 
             lore_text = re.sub(r"\s{2,}", " ", lore_text)
             lore_text = re.sub(r"\s+([,.;!?])", r"\1", lore_text)
             lore_text = re.sub(r"[,;:]+\s*([.!?]|$)", r"\1", lore_text).strip(" ,;-")
-            if lore_text and lore_text[-1] not in ".!?":
-                lore_text += "."
+            if lore_text:
+                lore_text = lore_text[0].upper() + lore_text[1:]
+                if lore_text[-1] not in ".!?":
+                    lore_text += "."
 
         element_labels = {
             0: "Физический урон",

@@ -21,9 +21,8 @@
 .da-video-vignette {
     position: absolute;
     inset: 0;
-    background:
-        radial-gradient(ellipse at 50% 45%, rgba(12, 9, 8, 0.25) 0%, rgba(7, 5, 5, 0.85) 88%),
-        linear-gradient(180deg, rgba(10, 7, 7, 0.78) 0%, rgba(10, 7, 7, 0.2) 30%, rgba(8, 6, 6, 0.86) 100%);
+    background: radial-gradient(ellipse at 50% 45%, rgba(12, 9, 8, 0.25) 0%, rgba(7, 5, 5, 0.85) 88%),
+    linear-gradient(180deg, rgba(10, 7, 7, 0.78) 0%, rgba(10, 7, 7, 0.2) 30%, rgba(8, 6, 6, 0.86) 100%);
 }
 
 .da-gear-header-bar {
@@ -710,103 +709,135 @@ html, body {
     opacity: 0.65;
 }
 
-/* === Адаптация Снаряжения под ноутбуки (1281px - 1480px и масштаб Windows 125%-150%) === */
 @media (max-width: 1480px) {
     .da-gear-header-bar {
-        padding: 12px 20px 8px;
+        padding: 10px 20px 6px;
     }
+
     .da-gear-header-bar .da-nav-btn {
         min-width: 135px;
-        height: 40px;
+        height: 38px;
         padding: 0 1rem;
-        font-size: 0.92rem;
+        font-size: 0.9rem;
     }
+
     .da-gear-shell {
-        padding: 4px 20px 14px;
+        padding: 4px 20px 12px;
     }
+
     .da-gear-main {
-        grid-template-columns: 490px minmax(0, 1fr);
+        grid-template-columns: 480px minmax(0, 1fr);
         gap: 16px;
     }
+
     .da-doll-panel,
     .da-inv-panel {
-        padding: 14px 16px;
-        height: calc(100vh - 142px);
-        min-height: 460px;
+        padding: 12px 14px;
+        height: calc(100vh - 134px);
+        min-height: 440px;
     }
+
+    .da-doll-panel {
+        overflow-y: auto;
+    }
+
     .da-doll-hero-header {
-        padding-bottom: 8px;
-        margin-bottom: 10px;
+        padding-bottom: 6px;
+        margin-bottom: 8px;
     }
+
+    .da-gear-hero-select {
+        height: 36px;
+    }
+
     .da-doll-stage {
-        grid-template-columns: 62px 1fr 62px;
-        gap: 10px;
+        grid-template-columns: 52px 1fr 52px;
+        gap: 8px;
     }
+
     .da-slot-col {
-        gap: 6px;
+        gap: 5px;
     }
+
     .da-equip-slot {
-        width: 58px;
-        height: 58px;
-    }
-    .da-equip-slot img.da-item-icon {
         width: 48px;
         height: 48px;
     }
+
+    .da-equip-slot img.da-item-icon {
+        width: 40px;
+        height: 40px;
+    }
+
     .da-equip-slot img.da-slot-empty-bg {
-        width: 52px;
-        height: 52px;
+        width: 42px;
+        height: 42px;
     }
+
     .da-doll-silhouette {
-        min-height: 230px;
-        padding: 10px;
+        min-height: 170px;
+        padding: 8px;
     }
+
     .da-doll-silhouette img {
-        height: 112px !important;
-        width: 112px !important;
+        height: 82px !important;
+        width: 82px !important;
     }
+
+    .da-doll-center-name {
+        margin-top: 6px !important;
+        font-size: 1.02rem;
+    }
+
     #saveEquipBtn {
-        height: 40px !important;
-        font-size: 0.94rem !important;
-        padding: 0 16px !important;
+        height: 36px !important;
+        margin-top: 8px !important;
+        font-size: 0.88rem !important;
+        padding: 0 14px !important;
     }
+
     .da-calc-section {
         margin-top: 8px;
         padding-top: 8px;
     }
-        .da-calc-title {
-        font-size: 1.05rem;
-        margin-bottom: 12px;
+
+    .da-calc-title {
+        font-size: 0.88rem;
+        margin-bottom: 6px;
+        flex-shrink: 0;
     }
 
     .da-gear-stat-tabs {
-        gap: 8px;
-        margin-bottom: 12px;
+        gap: 5px;
+        margin-bottom: 8px;
+        flex-shrink: 0;
     }
 
     .da-gear-stat-tab {
-        padding: 11px 14px;
-        font-size: 0.94rem;
+        padding: 6px 8px;
+        font-size: 0.8rem;
     }
 
     .da-calc-stats-grid {
+        flex: 1 1 auto;
+        min-height: 130px;
         max-height: none;
-        overflow: visible;
-        padding-right: 0;
-        gap: 10px;
+        overflow-y: auto;
+        padding-right: 4px;
+        gap: 6px;
     }
 
     .da-calc-stat-card {
-        min-height: 54px;
-        padding: 11px 16px;
+        min-height: 38px;
+        padding: 5px 10px;
     }
 
     .da-calc-stat-card span {
-        font-size: 1.02rem;
+        font-size: 0.86rem;
     }
 
     .da-calc-stat-card strong {
-        font-size: 1.2rem;
+        font-size: 0.98rem;
     }
 
     .da-inv-search-row {
@@ -814,6 +845,7 @@ html, body {
         padding-bottom: 10px;
         margin-bottom: 10px;
     }
+
     .da-inv-stat-select {
         flex: 0 1 205px;
         min-width: 165px;
@@ -894,9 +926,8 @@ html, body {
         padding: 1rem 0.95rem 1.15rem;
         background: linear-gradient(180deg, rgba(24, 19, 16, 0.96) 0%, rgba(12, 9, 8, 0.98) 100%) !important;
         border: 1px solid var(--da-gold-dim);
-        box-shadow:
-            inset 0 0 0 1px rgba(212, 175, 99, 0.14),
-            0 12px 28px rgba(0, 0, 0, 0.9);
+        box-shadow: inset 0 0 0 1px rgba(212, 175, 99, 0.14),
+        0 12px 28px rgba(0, 0, 0, 0.9);
         border-radius: 2px;
         overflow: visible;
     }

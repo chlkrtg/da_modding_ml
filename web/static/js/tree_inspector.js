@@ -187,7 +187,7 @@ function renderDescriptionHtml(rawDesc, abilityData = selectedAbilityData, isUpg
                 if (/<force\s*\/?>/i.test(line) && Math.abs(getNum("float_2")) < 1e-9) return false;
                 if (/<duration\s*\/?>/i.test(line) && Math.abs(getNum("float_3")) < 1e-9) return false;
                 if (/<interval\s*\/?>/i.test(line) && Math.abs(getNum("float_4")) < 1e-9) return false;
-                const mInt = line.match(/<int([1-3])\s*\/?>/i);
+                const mInt = line.match(/<int([1-3])(?:div1000)?\s*\/?>/i);
                 if (mInt && Math.round(getNum("int_" + mInt[1])) === 0) return false;
                 return true;
             });
@@ -213,6 +213,10 @@ function renderDescriptionHtml(rawDesc, abilityData = selectedAbilityData, isUpg
             .replace(/&lt;interval\s*\/&gt;/gi, () => String(getNum("float_4")))
             .replace(/&lt;float([1-9]|1[0-2])x100\s*\/&gt;/gi, (_m, n) => String(Math.round(getNum("float_" + n) * 100)))
             .replace(/&lt;float([1-9]|1[0-2])\s*\/&gt;/gi, (_m, n) => String(getNum("float_" + n)))
+            .replace(/&lt;int([1-3])div1000\s*\/&gt;/gi, (_m, n) => {
+                const sec = getNum("int_" + n) / 1000;
+                return Number.isInteger(sec) ? String(sec) : String(Number(sec.toFixed(2)));
+            })
             .replace(/&lt;int([1-3])\s*\/&gt;/gi, (_m, n) => String(Math.round(getNum("int_" + n))))
             .replace(/&lt;passive([1-9]|1[0-2])(?:x100)?\s*\/&gt;/gi, (_m, n) => {
                 const pid = getNum("passive_" + n);

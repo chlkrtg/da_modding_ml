@@ -24,138 +24,50 @@ function openAbilityEditor(data, pendingX, pendingY) {
     const nameStrrefHint = nameStrref > 0 ? ("string_name = " + nameStrref) : ("string_name = " + autoWord);
     const descStrrefHint = descStrref > 0 ? ("string_description = " + descStrref) : ("string_description = " + autoWord);
 
+    const nodeEl = document.querySelector('.da-node[data-node-id="' + data.id + '"]');
+    const activeSchool = (
+        (nodeEl && nodeEl.dataset.school) ||
+        (nodeEl && nodeEl.closest(".da-school-card") && nodeEl.closest(".da-school-card").dataset.school) ||
+        data.school_prefix ||
+        data.school ||
+        ""
+    );
+
     const curSelfId = String(data.id);
     const schoolPeers = Object.values(NODES_BY_ID)
-        .filter((n) => (
-            n.school_prefix === data.school_prefix &&
-            String(n.id) !== curSelfId &&
-            !n.is_upgrade &&
-            Number(n.type_use) !== 4
-        ))
-        .sort((a, b) => Number(a.id) - Number(b.id));
-
-    const buildReqOptions = (selectedId) => {
-        const cur = Number(selectedId || 0);
-        const opts = ['<option value="0"' + (cur === 0 ? " selected" : "") + '>' + escAttr(tTree("tree_ed_no_req")) + '</option>'];
-        schoolPeers.forEach((peer) => {
-            const sel = Number(peer.id) === cur ? " selected" : "";
-            opts.push(
-                '<option value="' + peer.id + '"' + sel + '>' +
-                escAttr(peer.name) + ' (' + escAttr(peer.label) + ' · ID ' + peer.id + ')' +
-                '</option>'
+        .filter((n) => {
+            const peerEl = document.querySelector('.da-node[data-node-id="' + n.id + '"]');
+            const peerSchool = (peerEl && peerEl.dataset.school) || n.school_prefix || n.school || "";
+            return (
+                peerSchool === activeSchool &&
+                String(n.id) !== curSelfId &&
+                !n.is_upgrade &&
+                Number(n.type_use) !== 4
             );
-        });
-        return opts.join("");
-    };
+        })
+        .sort((a, b) => Number(a.id) - Number(b.id));
 
     const upgradePeers = Object.values(NODES_BY_ID)
-        .filter((n) => (
-            n.school_prefix === data.school_prefix &&
-            String(n.id) !== curSelfId &&
-            (n.is_upgrade || Number(n.type_use) === 4)
-        ))
+        .filter((n) => {
+            const peerEl = document.querySelector('.da-node[data-node-id="' + n.id + '"]');
+            const peerSchool = (peerEl && peerEl.dataset.school) || n.school_prefix || n.school || "";
+            return (
+                peerSchool === activeSchool &&
+                String(n.id) !== curSelfId &&
+                (n.is_upgrade || Number(n.type_use) === 4)
+            );
+        })
         .sort((a, b) => Number(a.id) - Number(b.id));
-
-    const buildUpgradeOptions = (selectedId) => {
-        const cur = Number(selectedId || 0);
-        const opts = ['<option value="0"' + (cur === 0 ? " selected" : "") + '>' + escAttr(tTree("tree_ed_no_up")) + '</option>'];
-        upgradePeers.forEach((up) => {
-            const sel = Number(up.id) === cur ? " selected" : "";
-            opts.push(
-                '<option value="' + up.id + '"' + sel + '>' +
-                escAttr(up.name) + ' (ID ' + up.id + ')' +
-                '</option>'
-            );
-        });
-        return opts.join("");
-    };
-
-    const upgradeSlotsHtml = [];
-    if (!data.is_upgrade && (data.shape === "active" || data.shape === "modal")) {
-        upgradeSlotsHtml.push(
-            '<div class="da-editor-section-title da-editor-sec-row">' +
-            '<span>' + escAttr(tTree("tree_ed_up_sec")) + '</span>' +
-            '<button type="button" id="createUpgradeBtn" class="da-nav-btn py-0 px-2 da-editor-mini-btn">' + escAttr(tTree("tree_ed_up_new_btn")) + '</button>' +
-            '</div>',
-            '<div class="da-editor-grid-2">'
-        );
-        for (let uIdx = 1; uIdx <= 4; uIdx++) {
-            const curUpId = Number(raw["upgrade_" + uIdx] || 0);
-            upgradeSlotsHtml.push(
-                '<div><label class="da-gothic-label">upgrade_' + uIdx + '</label>' +
-                '<select id="edUpgrade' + uIdx + '" class="da-gothic-select">' + buildUpgradeOptions(curUpId) + '</select></div>'
-            );
-        }
-        upgradeSlotsHtml.push('</div>');
-    }
-
-    const floatGridHtml = ['<div class="da-editor-grid-3">'];
-    for (let idx = 1; idx <= 12; idx++) {
-        const key = "float_" + idx;
-        const val = idx <= 2 ? (data[key] ?? pickStat(key)) : pickStat(key);
-        floatGridHtml.push(
-            '<div><label class="da-gothic-label">' + key + '</label>' +
-            '<input type="number" step="0.1" id="edFloat' + idx + '" class="da-gothic-input" value="' + val + '"></div>'
-        );
-    }
-    floatGridHtml.push('</div>');
-
-    const intGridHtml = ['<div class="da-editor-grid-3">'];
-    for (let idx = 1; idx <= 3; idx++) {
-        const key = "int_" + idx;
-        intGridHtml.push(
-            '<div><label class="da-gothic-label">' + key + '</label>' +
-            '<input type="number" step="1" id="edInt' + idx + '" class="da-gothic-input" value="' + pickStat(key) + '"></div>'
-        );
-    }
-    intGridHtml.push('</div>');
-
-    const passiveGridHtml = [
-        '<div class="da-editor-section-title da-editor-sec-row">' +
-        '<span>' + escAttr(tTree("tree_ed_pas_sec")) + '</span>' +
-        '<div class="d-flex gap-2">' +
-        '<button type="button" id="browsePassivesBtn" class="da-nav-btn py-0 px-2 da-editor-mini-btn">' + escAttr(tTree("tree_ed_browse_btn")) + '</button>' +
-        '<button type="button" id="createCustomPassiveBtn" class="da-nav-btn py-0 px-2 da-editor-mini-btn">' + escAttr(tTree("tree_ed_pas_new_btn")) + '</button>' +
-        '</div>' +
-        '</div>',
-        '<div class="da-editor-grid-2">'
-    ];
-    for (let idx = 1; idx <= 10; idx++) {
-        const key = "passive_" + idx;
-        const pVal = Number(pickStat(key) || 0);
-        const pInfo = pVal > 0 ? PASSIVES_MAP[String(pVal)] : null;
-        const hint = pInfo ? escAttr(pInfo.summary) : "—";
-        passiveGridHtml.push(
-            '<div><label class="da-gothic-label">' + key + ' <span id="edPassiveHint' + idx + '" class="da-tree-info-text">(' + hint + ')</span></label>' +
-            '<input type="number" step="1" id="edPassive' + idx + '" data-pidx="' + idx + '" class="da-gothic-input" value="' + pVal + '"></div>'
-        );
-    }
-    passiveGridHtml.push('</div>');
 
     const aoePriVal = Number(raw.aoe_primary || 0);
     const aoeSecVal = Number(raw.aoe_secondary || 0);
+
     const describeAoe = (val) => {
         if (!val) return "—";
         const info = PERSISTENT_MAP[String(val)];
         return info ? info.summary : ("ID " + val);
     };
-    const aoeGridHtml = [
-        '<div class="da-editor-section-title da-editor-sec-row">' +
-        '<span>' + escAttr(tTree("tree_ed_aoe_sec")) + '</span>' +
-        '<div class="d-flex gap-2">' +
-        '<button type="button" id="browsePersistentBtn" class="da-nav-btn py-0 px-2 da-editor-mini-btn">' + escAttr(tTree("tree_ed_browse_btn")) + '</button>' +
-        '<button type="button" id="createCustomPersistentBtn" class="da-nav-btn py-0 px-2 da-editor-mini-btn">' + escAttr(tTree("tree_ed_aoe_new_btn")) + '</button>' +
-        '</div>' +
-        '</div>',
-        '<div class="da-editor-grid-2">',
-        '<div><label class="da-gothic-label">aoe_primary <span id="edAoePriHint" class="da-tree-info-text">(' + escAttr(describeAoe(aoePriVal)) + ')</span></label>' +
-        '<input type="number" step="1" id="edAoePrimary" class="da-gothic-input" value="' + aoePriVal + '"></div>',
-        '<div><label class="da-gothic-label">aoe_secondary <span id="edAoeSecHint" class="da-tree-info-text">(' + escAttr(describeAoe(aoeSecVal)) + ')</span></label>' +
-        '<input type="number" step="1" id="edAoeSecondary" class="da-gothic-input" value="' + aoeSecVal + '"></div>',
-        '</div>'
-    ];
-
-        inspectorContent.innerHTML = "";
+    inspectorContent.innerHTML = "";
     const formRoot = document.createElement("div");
     formRoot.className = "da-editor-form";
 
@@ -354,8 +266,6 @@ function openAbilityEditor(data, pendingX, pendingY) {
 
     inspectorContent.appendChild(formRoot);
 
-    const nodeEl = document.querySelector('.da-node[data-node-id="' + data.id + '"]');
-
     bindPassivesEditorTools();
     bindPersistentEditorTools(data);
 
@@ -480,7 +390,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
                 body: JSON.stringify({
                     module_uid: ACTIVE_MODULE_UID,
                     class_key: ACTIVE_CLASS_KEY,
-                    school_prefix: data.school_prefix,
+                    school_prefix: activeSchool,
                     name: form.name,
                     shape: "upgrade",
                     type_use: 4,
@@ -568,7 +478,7 @@ function openAbilityEditor(data, pendingX, pendingY) {
         wrap.appendChild(inp);
         wrap.appendChild(plusBtn);
 
-                const stepVal = parseFloat(inp.step) || 1;
+        const stepVal = parseFloat(inp.step) || 1;
         const decimals = (String(stepVal).split(".")[1] || "").length;
         const adjust = (dir) => {
             const cur = parseFloat(inp.value) || 0;

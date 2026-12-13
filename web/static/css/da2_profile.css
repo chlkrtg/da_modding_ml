@@ -709,11 +709,13 @@
 
 #dasImportForm button[type="submit"] {
     margin-top: 6px !important;
-    height: 46px;
-    font-size: 1.25rem;
-    min-width: 156px !important;
-    padding: 0 1.35rem !important;
-    letter-spacing: 0.08em;
+    width: 100%;
+    height: 44px;
+    font-size: 1.02rem;
+    min-width: 0 !important;
+    padding: 0 1rem !important;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
 }
 
 #heroEditorCard > .da-profile-title {
@@ -825,7 +827,7 @@
         min-width: 0;
         height: calc(100vh - 96px);
         min-height: 640px;
-        padding: 52px 54px 78px;
+        padding: 52px 82px 78px;
     }
 
     .da-main-inner,
@@ -898,6 +900,11 @@
         height: 32px;
         padding: 4px 6px;
         font-size: 0.96rem;
+    }
+
+    #dasImportForm button[type="submit"] {
+        font-size: 0.94rem;
+        height: 40px;
     }
 }
 

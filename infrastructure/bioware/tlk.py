@@ -310,7 +310,7 @@ def format_da2_description(raw_text: str, stats: dict[str, Any], lang: str = "ru
 
     for ii in range(1, 4):
         if int(stats.get(f"int_{ii}", 0) or 0) == 0:
-            zero_patterns.append(rf"<int{ii}\s*/?>")
+            zero_patterns.append(rf"<int{ii}(?:div1000)?\s*/?>")
 
     if zero_patterns:
         if 5 in zero_float_indices and 6 in zero_float_indices:
@@ -334,6 +334,7 @@ def format_da2_description(raw_text: str, stats: dict[str, Any], lang: str = "ru
 
     for i in range(1, 4):
         val = stats.get(f"int_{i}", 0)
+        replacements[rf"<int{i}div1000\s*/?>"] = _fmt_num(float(val or 0) / 1000.0)
         replacements[rf"<int{i}\s*/?>"] = _fmt_num(val)
 
     passives_map = load_passive_abilities_map()

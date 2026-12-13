@@ -458,9 +458,12 @@ class MLService:
     ) -> dict[str, Any]:
         """Очищает художественную часть tlk_template от чисел и нормализует слоты float."""
         cleaned = dict(fields)
+        if len(user_text.strip()) > 140:
+            cleaned.pop("tlk_template", None)
 
         # 1. Чистим верхний художественный абзац tlk_template от голых цифр времени/процентов
         raw_tpl = str(cleaned.get("tlk_template") or "").strip()
+        # Убираем голые отрицательные числа из художественного текста
         if raw_tpl:
             parts = raw_tpl.split("\n\n", 1)
             prose = parts[0]
@@ -470,29 +473,53 @@ class MLService:
                 prose,
                 flags=re.IGNORECASE,
             )
+            prose = re.sub(
+                r"\b(?:не\s+более|до)\s+\d+(?:[.,]\d+)?\s*%",
+                "не более определённой доли",
+                prose,
+                flags=re.IGNORECASE,
+            )
             prose = re.sub(r"\b\d+(?:[.,]\d+)?\s*%", "<float5x100/>%", prose, count=1)
+            prose = re.sub(r"-\d+(?:[.,]\d+)?\b", "штраф", prose)
             prose = re.sub(r"\s{2,}", " ", prose).strip()
             cleaned["tlk_template"] = f"{prose}\n\n{parts[1]}" if len(parts) > 1 else prose
 
-        # 2. Заменяем голые числа в блоке параметров tlk_template на теги движка
+        # Оставляем в блоке параметров только реально ненулевые поля
         if "\n\n" in cleaned.get("tlk_template", ""):
             prose_part, tags_part = cleaned["tlk_template"].split("\n\n", 1)
-            tags_part = re.sub(
-                r"(Урон\s*:\s*)\d+(?:[.,]\d+)?", r"\1<damage/>", tags_part, flags=re.IGNORECASE
+            valid_lines: list[str] = []
+            for ln in tags_part.splitlines():
+                low = ln.lower()
+                if "урон:" in low and not float(cleaned.get("damage_mult") or 0):
+                    continue
+                if "сила:" in low and not float(cleaned.get("hit_count") or 0):
+                    continue
+                if "длительность:" in low and not float(cleaned.get("duration") or 0):
+                    continue
+                if "интервал:" in low and not float(cleaned.get("float_4") or 0):
+                    continue
+                if "модификатор" in low and not float(
+                    cleaned.get("modifier_pct") or cleaned.get("float_5") or 0
+                ):
+                    continue
+                valid_lines.append(ln)
+            cleaned["tlk_template"] = (
+                f"{prose_part}\n\n" + "\n".join(valid_lines) if valid_lines else prose_part
             )
-            tags_part = re.sub(
-                r"(Длительность\s*:\s*)\d+(?:[.,]\d+)?",
-                r"\1<duration/>",
-                tags_part,
-                flags=re.IGNORECASE,
-            )
-            tags_part = re.sub(
-                r"(Интервал\s*:\s*)\d+(?:[.,]\d+)?",
-                r"\1<interval/>",
-                tags_part,
-                flags=re.IGNORECASE,
-            )
-            cleaned["tlk_template"] = f"{prose_part}\n\n{tags_part}"
+
+        # Не принимаем заглушки вроде MAGE_047 или CLASS_ABILITY_NAME
+        lbl = str(cleaned.get("label") or "").strip().upper()
+        if (
+            re.fullmatch(r"(?:MAGE|WARRIOR|ROGUE)_[0-9_]+", lbl)
+            or "CLASS_ABILITY_NAME" in lbl
+            or "ПЕРЕВОД" in lbl
+        ):
+            cleaned.pop("label", None)
+
+        # Если пользователь явно указал название на кириллице,
+        # не даём LLM заменить его на английское
+        if ":" in user_text and re.search(r"[а-яА-ЯёЁ]", user_text.split(":", 1)[0]):
+            cleaned.pop("ability_name", None)
 
         # 3. Процентные модификаторы в DA2 хранятся в долях (20 -> 0.2, 100 -> 1.0)
         for key in ("modifier_pct", "float_5"):
@@ -696,14 +723,19 @@ class MLService:
                             f"{persona_prompt}\n"
                             "Ты — старший чародей-конструктор и редактор "
                             "локализации Dragon Age II.\n"
-                            "1) Напиши 2 живых, содержательных предложения о механике, синергии и "
-                            "применении способности пользователя в бою (без шаблонных фраз).\n"
+                            "1) Напиши 2 связных предложения одним абзацем (БЕЗ нумерации 1), 2) "
+                            "и БЕЗ слова «пользователь» — говори о маге/воине и противниках) "
+                            "о тактической роли и синергии способности в бою.\n"
                             "2) В самом конце ответа добавь блок ```json ... ``` с полями DA2:\n"
-                            '{"ability_name": "...", "label": "MAGE_...", '
-                            '"cost": 35, "cooldown": 18, '
-                            '"damage_mult": 1.5, "hit_count": 1.0, '
-                            '"duration": 5.0, "float_4": 1.0, '
+                            '{"ability_name": "<название на языке пользователя>", '
+                            '"label": "<MAGE|WARRIOR|ROGUE>_<ПЕРЕВОД_НАЗВАНИЯ_НА_ENGLISH_CAPS>", '
+                            '"cost": 0, "cooldown": 0, '
+                            '"damage_mult": 0.0, "hit_count": 0.0, '
+                            '"duration": 0.0, "float_4": 0.0, '
                             '"modifier_pct": 0.5, "tlk_template": "..."}\n'
+                            "Правило для label: переведи название способности на английский язык "
+                            "в стиле DA2 (UPPER_SNAKE_CASE, например «Основы мироздания» -> "
+                            "MAGE_FOUNDATIONS_OF_CREATION). Запрещено писать CLASS_ABILITY_NAME.\n"
                             "Строгий формат поля tlk_template "
                             "(как в официальных файлах .tlk игры):\n"
                             "- Сверху: 1–2 предложения литературного описания в стиле "
@@ -719,6 +751,8 @@ class MLService:
                             "- Заполняй числовые поля только теми значениями, "
                             "которые следуют из описания пользователя "
                             "(проценты переводи в доли, например 50% -> 0.5)."
+                            "Придумывай уникальный label на английском языке строго "
+                            "по названию способности пользователя, никогда не копируй примеры"
                             f"{examples_block}"
                         ),
                     },
@@ -742,7 +776,7 @@ class MLService:
                     llm_url, model_name, refactor_messages, temperature=0.25, max_tokens=600
                 )
                 extracted_fields: dict[str, Any] = {}
-                json_match = re.search(r"```json\s*(\{.*?\})\s*```", raw_text, flags=re.DOTALL)
+                json_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", raw_text, flags=re.DOTALL)
                 if json_match:
                     try:
                         parsed_json = json.loads(json_match.group(1))
@@ -752,7 +786,13 @@ class MLService:
                             )
                     except json.JSONDecodeError:
                         extracted_fields = {}
-                    clean_reply = raw_text[: json_match.start()].strip()
+                    clean_reply = re.sub(
+                        r"^\s*\d+\)\s*",
+                        "",
+                        raw_text[: json_match.start()].strip(),
+                        flags=re.MULTILINE,
+                    )
+                    clean_reply = re.sub(r"\n{2,}", " ", clean_reply).strip()
                     return (
                         clean_reply or "Способность разобрана и переведена в поля .gda и .xml:",
                         extracted_fields,
@@ -824,7 +864,7 @@ class MLService:
                     llm_url, model_name, balance_messages, temperature=0.35, max_tokens=950
                 )
                 extracted_fields = {}
-                json_match = re.search(r"```json\s*(\{.*?\})\s*```", raw_text, flags=re.DOTALL)
+                json_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", raw_text, flags=re.DOTALL)
                 if json_match:
                     try:
                         parsed_json = json.loads(json_match.group(1))
@@ -846,7 +886,7 @@ class MLService:
                         clean_reply,
                         flags=re.IGNORECASE | re.MULTILINE,
                     )
-                    clean_reply = re.sub(r"\n{3,}", "\n\n", clean_reply).strip()
+                    clean_reply = re.sub(r"\n{2,}", " ", clean_reply).strip()
                     clean_reply = clean_reply.replace("**", "").strip()
                     return (
                         clean_reply or "Концепт способности сформирован и проверен на баланс:",
@@ -905,7 +945,7 @@ class MLService:
             raw_text = self._call_ollama_chat(
                 llm_url, model_name, messages, temperature=0.22, max_tokens=420
             )
-            json_match = re.search(r"```json\s*(\{.*?\})\s*```", raw_text, flags=re.DOTALL)
+            json_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", raw_text, flags=re.DOTALL)
             if json_match:
                 try:
                     extracted_fields = json.loads(json_match.group(1))
@@ -950,12 +990,16 @@ class MLService:
         proto_name = str(top.get("name_ru") or top.get("name") or top.get("label") or "")
         sim_pct = round(float(top.get("similarity") or 0.0) * 100.0, 1)
 
-        cost = float(fallback_features.get("cost") or top.get("cost") or 20.0)
-        cooldown = float(fallback_features.get("cooldown") or top.get("cooldown") or 15.0)
-        dmg_mult = float(fallback_features.get("damage_mult") or top.get("damage_mult") or 1.5)
-        duration = float(fallback_features.get("duration") or top.get("duration") or 0.0)
+        raw_cost = fallback_features.get("cost")
+        cost = float(raw_cost if raw_cost is not None else (top.get("cost") or 20.0))
+
+        raw_cd = fallback_features.get("cooldown")
+        cooldown = float(raw_cd if raw_cd is not None else (top.get("cooldown") or 15.0))
+
+        dmg_mult = float(fallback_features.get("damage_mult") or 0.0)
+        duration = float(fallback_features.get("duration") or 0.0)
         interval = float(fallback_features.get("float_4") or 0.0)
-        mod_pct = float(fallback_features.get("modifier_pct") or top.get("modifier_pct") or 0.0)
+        mod_pct = float(fallback_features.get("modifier_pct") or 0.0)
 
         raw_text = description.strip()
         user_title = ""
@@ -985,16 +1029,16 @@ class MLService:
             )
         if duration > 0:
             clean_body = re.sub(
-                r"\b\d+(?:[.,]\d+)?\s*(?:сек\.?|секунд[ыу]?|sec\.?)\b",
-                "<duration/> сек.",
+                r"\b(?:на|в течение)\s+\d+(?:[.,]\d+)?\s*(?:сек\.?|секунд[ыу]?|sec\.?)\b",
+                "на <duration/> сек.",
                 clean_body,
                 count=1,
                 flags=re.IGNORECASE,
             )
         if interval > 0:
             clean_body = re.sub(
-                r"\b\d+(?:[.,]\d+)?\s*(?:сек\.?|секунд[ыуа]?|sec\.?)\b",
-                "<interval/> сек.",
+                r"\b(?:кажды[йех]|раз в)\s+\d+(?:[.,]\d+)?\s*(?:сек\.?|секунд[ыуа]?|sec\.?)\b",
+                "каждые <interval/> сек.",
                 clean_body,
                 count=1,
                 flags=re.IGNORECASE,
@@ -1008,7 +1052,7 @@ class MLService:
             )
         if clean_body:
             clean_body = clean_body[0].upper() + clean_body[1:]
-        raw_tpl = clean_body + "."
+        raw_tpl = str(fallback_features.get("tlk_template") or "").strip() or (clean_body + ".")
 
         fields: dict[str, Any] = {
             "ability_name": str(fallback_features.get("ability_name") or user_title),
