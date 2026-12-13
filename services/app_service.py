@@ -211,8 +211,15 @@ class AppService:
         return saved
 
     def get_user_history(self, user_id: int, limit: int = 50) -> list[Prediction]:
-        """Возвращает историю предсказаний пользователя."""
-        return self._predictions.list_by_user(user_id=user_id, limit=limit)
+        """Возвращает историю разборов способностей пользователя (без лор-чата)."""
+        all_rows = self._predictions.list_by_user(user_id=user_id, limit=limit * 3)
+        abilities_only = [
+            row
+            for row in all_rows
+            if row.prediction.get("is_ability_analysis", True) is not False
+            and row.input_data.get("mode") != "lore"
+        ]
+        return abilities_only[:limit]
 
     def clear_chat_history(self, user_id: int, mode: str) -> int:
         """Удаляет историю сообщений пользователя для выбранной ветки чата."""

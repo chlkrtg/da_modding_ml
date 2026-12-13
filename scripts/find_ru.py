@@ -1,98 +1,36 @@
-import io
+"""Поиск захардкоженных русских строк в HTML, JS и Python-файлах веб-слоя."""
+
+from __future__ import annotations
+
 import re
-import tokenize
 from pathlib import Path
 
-CYRILLIC_RE = re.compile(r"[а-яА-ЯёЁ]")
-
-IGNORE_DIRS = {
-    ".venv",
-    ".git",
-    "__pycache__",
-    ".mypy_cache",
-    ".ruff_cache",
-    ".pytest_cache",
-    "node_modules",
-    "data",
-    "alembic",
-}
-
-IGNORE_FILES = {
-    Path("domain/i18n.py"),
-    Path("find_ru.py"),
-}
+CYRILLIC_RE = re.compile(r"[а-яА-ЯёЁ]{2,}")
+FALLBACK_OR_RE = re.compile(r'\|\|\s*["\'][^"\']*[а-яА-ЯёЁ][^"\']*["\']')
+BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/|<!--.*?-->", re.DOTALL)
 
 
-def scan_py(path: Path) -> list[tuple[int, str]]:
-    """Ищет строковые литералы с кириллицей в .py (игнорируя # комментарии и докстринги)."""
-    hits: list[tuple[int, str]] = []
-    source = path.read_text(encoding="utf-8", errors="ignore")
-    prev_type = tokenize.INDENT
-    try:
-        tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
-    except tokenize.TokenError:
-        return hits
-
-    for tok in tokens:
-        if tok.type == tokenize.STRING and CYRILLIC_RE.search(tok.string):
-            # Пропускаем модульные/классовые/функциональные docstring
-            is_docstring = prev_type in (
-                tokenize.ENCODING,
-                tokenize.INDENT,
-                tokenize.NEWLINE,
-                tokenize.NL,
-            )
-            if not is_docstring:
-                hits.append((tok.start[0], tok.string.strip()))
-        if tok.type not in (tokenize.NL, tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT):
-            prev_type = tok.type
-    return hits
-
-
-def scan_html_or_js(path: Path) -> list[tuple[int, str]]:
-    """Ищет кириллицу в .html и .js, отбрасывая комментарии."""
-    hits: list[tuple[int, str]] = []
-    text = path.read_text(encoding="utf-8", errors="ignore")
-
-    if path.suffix == ".html":
-        text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
-        text = re.sub(r"\{#.*?#\}", "", text, flags=re.DOTALL)
-    elif path.suffix == ".js":
-        text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
-        text = re.sub(r"//.*", "", text)
-
-    for lineno, line in enumerate(text.splitlines(), start=1):
-        if CYRILLIC_RE.search(line):
-            hits.append((lineno, line.strip()))
-    return hits
-
-
-def main() -> None:
-    root = Path(".")
-    total = 0
+def scan_web_files(root: Path) -> None:
+    target_exts = {".html", ".js", ".py"}
+    found_total = 0
 
     for path in sorted(root.rglob("*")):
-        if not path.is_file():
+        if not path.is_file() or path.suffix not in target_exts:
             continue
-        rel = path.relative_to(root)
-        if any(part in IGNORE_DIRS for part in rel.parts) or rel in IGNORE_FILES:
-            continue
+        raw = path.read_text(encoding="utf-8")
+        cleaned_blocks = BLOCK_COMMENT_RE.sub(
+            lambda m: "\n" * m.group(0).count("\n"),
+            raw,
+        )
+        for line_no, line in enumerate(cleaned_blocks.splitlines(), start=1):
+            code_part = re.split(r"(?<!:)//|#", line, maxsplit=1)[0]
+            code_part = FALLBACK_OR_RE.sub("", code_part)
+            if CYRILLIC_RE.search(code_part):
+                print(f"{path}:{line_no}: {line.strip()}")
+                found_total += 1
 
-        if path.suffix == ".py":
-            matches = scan_py(path)
-        elif path.suffix in {".html", ".js"}:
-            matches = scan_html_or_js(path)
-        else:
-            continue
-
-        if matches:
-            print(f"\n=== {rel.as_posix()} ({len(matches)}) ===")
-            for lineno, snippet in matches:
-                print(f"  L{lineno}: {snippet}")
-            total += len(matches)
-
-    print(f"\nИтого найдено вхождений: {total}")
+    print(f"\nНайдено строк с возможным хардкодом: {found_total}")
 
 
 if __name__ == "__main__":
-    main()
+    scan_web_files(Path("web"))

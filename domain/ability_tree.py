@@ -40,7 +40,8 @@ def build_class_trees(
     class_key: str,
     custom_abilities: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Собирает все школы (деревья) для выбранного класса из abi_base + .xml локализации."""
+    """Собирает все школы (деревья) для выбранного класса из abi_base
+    + .tlk / .xml локализации."""
     meta = CLASS_META.get(class_key, CLASS_META["mage"])
     class_prefix = str(meta["prefix"])
     id_min = int(meta["id_min"])
@@ -295,7 +296,7 @@ def build_class_trees(
                 n["upgraded_description"] = str(n.get("description", ""))
                 n["upgraded_stats"] = {}
 
-        # Ставим улучшения строго вдоль граней родителя
+        # Ставим улучшения СТРОГО вдоль граней родителя
         for n in nodes:
             req_1 = int(n["req_1"])
             if str(n["shape"]) == "upgrade" and req_1 in id_to_node:
@@ -384,7 +385,7 @@ def _is_disk_cache_fresh() -> bool:
 
 
 def _get_cached_base_templates() -> dict[str, list[dict[str, Any]]]:
-    """Читает готовый JSON-кэш за ~3 мс или один раз парсит Excel/XML и сохраняет на диск."""
+    """Читает готовый JSON-кэш или один раз парсит Excel/XML и сохраняет на диск."""
     global _CACHED_TEMPLATES
     if _CACHED_TEMPLATES is not None:
         return _CACHED_TEMPLATES
@@ -533,7 +534,7 @@ def build_user_class_trees(
         school["edges"] = edges
         trees.append(school)
 
-    # Добавляем полностью пользовательские ветки/специализации, созданные в модуле
+    # Добавляем полностью пользовательские ветки / специализации, созданные в модуле
     custom_by_school: dict[str, list[UserAbilityModel]] = {}
     for ov in overrides_by_id.values():
         if not ov.is_deleted and ov.school_prefix not in seen_school_prefixes:

@@ -115,7 +115,6 @@ class Ability:
     balance_verdict: str = "unknown"
 
     # ── Методы ──
-
     def get_upgrade_ids(self) -> list[int]:
         ids = (self.upgrade_1, self.upgrade_2, self.upgrade_3, self.upgrade_4)
         return [u for u in ids if u != 0]

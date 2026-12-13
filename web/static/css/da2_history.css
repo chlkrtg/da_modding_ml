@@ -1,385 +1,434 @@
 /* === Экран "История создания" (симметричная широкая рамка из da2_history_half.png) === */
 .da-history-stage {
-  position: fixed;
-  inset: 0;
-  z-index: 1060;
-  display: flex;
-  flex-direction: column;
-  padding: 1.5rem clamp(1.5rem, 5vw, 5rem) 2rem;
-  background-image:
-    url("../img/startmenu_IFB.png"),
+    position: fixed;
+    inset: 0;
+    z-index: 1060;
+    display: flex;
+    flex-direction: column;
+    padding: 1.5rem clamp(1.5rem, 5vw, 5rem) 2rem;
+    background-image: url("../img/startmenu_IFB.png"),
     url("../img/startmenu_IE9.png");
-  background-size: cover, cover;
-  background-position: center bottom, center;
-  overflow: hidden;
+    background-size: cover, cover;
+    background-position: center bottom, center;
+    overflow: hidden;
 }
 
 .da-history-stage::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at center, rgba(6, 5, 5, 0.82) 0%, rgba(2, 2, 2, 0.96) 100%);
-  pointer-events: none;
-  z-index: 1;
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, rgba(6, 5, 5, 0.82) 0%, rgba(2, 2, 2, 0.96) 100%);
+    pointer-events: none;
+    z-index: 1;
 }
 
 .da-history-header,
 .da-history-frame {
-  position: relative;
-  z-index: 2;
+    position: relative;
+    z-index: 2;
 }
 
 .da-history-header {
-  font-size: 1.6rem !important;
-  color: #f7d98c;
-  letter-spacing: 0.14em;
-  text-shadow: 0 2px 10px #000, 0 0 16px rgba(242, 207, 133, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 0.25rem;
+    font-size: 1.6rem !important;
+    color: #f7d98c;
+    letter-spacing: 0.14em;
+    text-shadow: 0 2px 10px #000, 0 0 16px rgba(242, 207, 133, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 0.25rem;
 }
 
 /* Широкая готическая рамка, склеенная из левой и отзеркаленной правой половин */
 .da-history-frame {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 12.2rem 15.5% 11.8rem;
-  filter: drop-shadow(0 22px 48px rgba(0, 0, 0, 0.95));
-  animation: daGothicReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 12.2rem 15.5% 11.8rem;
+    filter: drop-shadow(0 22px 48px rgba(0, 0, 0, 0.95));
+    animation: daGothicReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .da-history-frame::before,
 .da-history-frame::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 50.2%;
-  background: url("../img/LoginInfoSharing_I82.png") no-repeat left center / 100% 100%;
-  pointer-events: none;
-  z-index: -1;
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 50.2%;
+    background: url("../img/LoginInfoSharing_I82.png") no-repeat left center / 100% 100%;
+    pointer-events: none;
+    z-index: -1;
 }
 
 .da-history-frame::before {
-  left: 0;
+    left: 0;
 }
 
 .da-history-frame::after {
-  right: 0;
-  transform: scaleX(-1);
+    right: 0;
+    transform: scaleX(-1);
 }
 
 /* Таблица записей строго внутри контура рамки */
 .da-history-scroll {
-  flex: 1;
-  min-width: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding-right: 0.35rem;
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 0.35rem;
 }
 
 .da-history-table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-  color: #ebe1ce;
-  font-size: 0.88rem;
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    color: #ebe1ce;
+    font-size: 0.88rem;
 }
 
 .da-history-table th {
-  position: sticky;
-  top: 0;
-  background: rgba(18, 14, 12, 0.96);
-  color: var(--da-gold-bright);
-  text-transform: uppercase;
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
-  padding: 0.6rem 0.5rem;
-  border-bottom: 1px solid var(--da-gold-dim);
-  z-index: 2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+    position: sticky;
+    top: 0;
+    background: rgba(18, 14, 12, 0.96);
+    color: var(--da-gold-bright);
+    text-transform: uppercase;
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    padding: 0.6rem 0.5rem;
+    border-bottom: 1px solid var(--da-gold-dim);
+    z-index: 2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .da-history-table td {
-  padding: 0.58rem 0.5rem;
-  border-bottom: 1px solid rgba(110, 85, 41, 0.25);
-  background: rgba(12, 9, 8, 0.55);
-  vertical-align: middle;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+    padding: 0.58rem 0.5rem;
+    border-bottom: 1px solid rgba(110, 85, 41, 0.25);
+    background: rgba(12, 9, 8, 0.55);
+    vertical-align: middle;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* Точные пропорции 7 колонок, чтобы ни одна не выпирала */
 .da-history-table th:nth-child(1),
-.da-history-table td:nth-child(1) { width: 4%; }
+.da-history-table td:nth-child(1) {
+    width: 4%;
+}
 
 .da-history-table th:nth-child(2),
-.da-history-table td:nth-child(2) { width: 14%; }
+.da-history-table td:nth-child(2) {
+    width: 14%;
+}
 
 .da-history-table th:nth-child(3),
-.da-history-table td:nth-child(3) { width: 25%; }
+.da-history-table td:nth-child(3) {
+    width: 25%;
+}
 
 .da-history-table th:nth-child(4),
-.da-history-table td:nth-child(4) { width: 15%; }
+.da-history-table td:nth-child(4) {
+    width: 15%;
+}
 
 .da-history-table th:nth-child(5),
-.da-history-table td:nth-child(5) { width: 9%; }
+.da-history-table td:nth-child(5) {
+    width: 9%;
+}
 
 .da-history-table th:nth-child(6),
-.da-history-table td:nth-child(6) { width: 11%; }
+.da-history-table td:nth-child(6) {
+    width: 11%;
+}
 
 .da-history-table th:nth-child(7),
-.da-history-table td:nth-child(7) { width: 22%; }
+.da-history-table td:nth-child(7) {
+    width: 22%;
+}
 
 .da-history-table tr:hover td {
-  background: rgba(34, 22, 16, 0.82);
+    background: rgba(34, 22, 16, 0.82);
 }
+
 .da-badge-verdict {
-  display: inline-block;
-  padding: 0.2rem 0.65rem;
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  border: 1px solid var(--da-gold-dim);
-  background: rgba(16, 12, 10, 0.9);
-  color: var(--da-gold-bright);
+    display: inline-block;
+    padding: 0.2rem 0.65rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    border: 1px solid var(--da-gold-dim);
+    background: rgba(16, 12, 10, 0.9);
+    color: var(--da-gold-bright);
 }
 
 /* Кастомный скроллбар в духе Dragon Age II (для истории, чата и свитков) */
 * {
-  scrollbar-width: thin;
-  scrollbar-color: var(--da-gold-dim) rgba(10, 8, 7, 0.6);
+    scrollbar-width: thin;
+    scrollbar-color: var(--da-gold-dim) rgba(10, 8, 7, 0.6);
 }
 
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+    width: 6px;
+    height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(10, 8, 7, 0.55);
-  border-radius: 3px;
+    background: rgba(10, 8, 7, 0.55);
+    border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, var(--da-gold-dim) 0%, var(--da-gold) 50%, var(--da-gold-dim) 100%);
-  border-radius: 3px;
+    background: linear-gradient(180deg, var(--da-gold-dim) 0%, var(--da-gold) 50%, var(--da-gold-dim) 100%);
+    border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--da-gold-bright);
+    background: var(--da-gold-bright);
 }
 
 .da-header-crest {
-  height: 67px;
-  filter: brightness(0) invert(0.88) sepia(0.3);
+    height: 67px;
+    filter: brightness(0) invert(0.88) sepia(0.3);
 }
 
 .da-history-title {
-  font-size: 1.45rem;
-  color: #f7d98c;
-  letter-spacing: 0.14em;
-  text-shadow: 0 2px 10px #000;
+    font-size: 1.45rem;
+    color: #f7d98c;
+    letter-spacing: 0.14em;
+    text-shadow: 0 2px 10px #000;
 }
 
 .da-history-empty-text {
-  font-size: 1.1rem;
+    font-size: 1.1rem;
+}
+
+.da-history-empty-box {
+  height: 100%;
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.75rem;
 }
 
 /* === Адаптация Истории под ноутбуки (1280px - 1480px и масштаб Windows 125%-150%) === */
 @media (max-width: 1480px) {
-  .da-history-stage {
-    padding: 0.9rem 1.5rem 1.2rem;
-  }
-  .da-history-header {
-    font-size: 1.25rem !important;
-    gap: 0.65rem;
-  }
-  .da-history-header .da-nav-btn {
-    min-width: 145px;
-    height: 42px;
-    padding: 0 1rem;
-    font-size: 0.94rem;
-  }
-  .da-history-frame {
-    padding: 7.5rem 12% 7.2rem;
-  }
-  .da-history-table {
-    font-size: 0.82rem;
-  }
+    .da-history-stage {
+        padding: 0.9rem 1.5rem 1.2rem;
+    }
+
+    .da-history-header {
+        font-size: 1.25rem !important;
+        gap: 0.65rem;
+    }
+
+    .da-history-header .da-nav-btn {
+        min-width: 145px;
+        height: 42px;
+        padding: 0 1rem;
+        font-size: 0.94rem;
+    }
+
+    .da-history-frame {
+        padding: 7.4rem 16.5% 7.2rem;
+    }
+
+    .da-history-table {
+        font-size: 0.78rem;
+    }
 }
 
 /* === Адаптация Истории под планшеты и смартфоны (<= 960px) === */
 @media (max-width: 960px) {
-  html,
-  body {
-    overflow-y: auto !important;
-    height: auto !important;
-  }
+    html,
+    body {
+        overflow-y: auto !important;
+        height: auto !important;
+    }
 
-  .da-history-stage {
-    position: relative;
-    inset: auto;
-    min-height: 100dvh;
-    height: auto;
-    padding: 0.85rem 0.75rem 3rem;
-    overflow: visible;
-  }
+    .da-history-stage {
+        position: relative;
+        inset: auto;
+        min-height: 100dvh;
+        height: auto;
+        padding: 0.85rem 0.75rem 3rem;
+        overflow: visible;
+    }
 
-  .da-history-header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.65rem;
-    margin-bottom: 0.85rem;
-  }
+    .da-history-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.65rem;
+        margin-bottom: 0.85rem;
+    }
 
-  .da-history-header > div:first-child {
-    justify-content: center;
-    text-align: center;
-  }
+    .da-history-header > div:first-child {
+        justify-content: center;
+        text-align: center;
+    }
 
-  .da-history-header > div:first-child .da-title {
-    font-size: 1.22rem !important;
-    letter-spacing: 0.1em !important;
-  }
+    .da-history-header > div:first-child .da-title {
+        font-size: 1.22rem !important;
+        letter-spacing: 0.1em !important;
+    }
 
-  .da-history-header > div:last-child {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.5rem;
-    width: 100%;
-  }
+    .da-history-header > div:last-child {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.5rem;
+        width: 100%;
+    }
 
-  .da-history-header .da-nav-btn {
-    box-sizing: border-box;
-    flex: 1 1 calc(50% - 0.5rem);
-    min-width: 0;
-    height: 40px;
-    padding: 0 0.65rem;
-    font-size: 0.86rem;
-    background: linear-gradient(90deg, rgba(20, 14, 12, 0.92), rgba(110, 28, 24, 0.55), rgba(20, 14, 12, 0.92)) !important;
-    border: 1px solid rgba(212, 175, 99, 0.5) !important;
-    border-radius: 2px;
-  }
+    .da-history-header .da-nav-btn {
+        box-sizing: border-box;
+        flex: 1 1 calc(50% - 0.5rem);
+        min-width: 0;
+        height: 40px;
+        padding: 0 0.65rem;
+        font-size: 0.86rem;
+        background: linear-gradient(90deg, rgba(20, 14, 12, 0.92), rgba(110, 28, 24, 0.55), rgba(20, 14, 12, 0.92)) !important;
+        border: 1px solid rgba(212, 175, 99, 0.5) !important;
+        border-radius: 2px;
+    }
 
-  .da-history-header .da-nav-btn:last-child {
-    flex: 1 1 100%;
-  }
+    .da-history-header .da-nav-btn:last-child {
+        flex: 1 1 100%;
+    }
 
-  /* Заменяем узкую склеенную PNG-рамку на обсидиановую карточку с золотой обводкой */
-  .da-history-frame {
-    flex: none;
-    padding: 1rem 0.9rem 1.15rem;
-    background: linear-gradient(180deg, rgba(24, 19, 16, 0.96) 0%, rgba(12, 9, 8, 0.98) 100%) !important;
-    border: 1px solid var(--da-gold-dim);
-    box-shadow:
-      inset 0 0 0 1px rgba(212, 175, 99, 0.14),
-      0 12px 28px rgba(0, 0, 0, 0.9);
-    border-radius: 2px;
-    filter: none;
-  }
+    /* Заменяем узкую склеенную PNG-рамку на обсидиановую карточку с золотой обводкой */
+    .da-history-frame {
+        flex: none;
+        padding: 1rem 0.9rem 1.15rem;
+        background: linear-gradient(180deg, rgba(24, 19, 16, 0.96) 0%, rgba(12, 9, 8, 0.98) 100%) !important;
+        border: 1px solid var(--da-gold-dim);
+        box-shadow: inset 0 0 0 1px rgba(212, 175, 99, 0.14),
+        0 12px 28px rgba(0, 0, 0, 0.9);
+        border-radius: 2px;
+        filter: none;
+    }
 
-  .da-history-frame::before,
-  .da-history-frame::after {
-    display: none;
-  }
+    .da-history-frame::before,
+    .da-history-frame::after {
+        display: none;
+    }
 
-  .da-history-frame .da-frame-title {
-    font-size: 0.92rem;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-  }
+    .da-history-frame .da-frame-title {
+        font-size: 0.92rem;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+    }
 
-  .da-history-scroll {
-    overflow: visible;
-    padding-right: 0;
-  }
+    .da-history-scroll {
+        overflow: visible;
+        padding-right: 0;
+    }
 
     .da-history-scroll .da-nav-btn {
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0 auto;
-    width: 100%;
-    max-width: 320px;
-    min-width: 0;
-    height: 44px;
-    padding: 0 1rem;
-    font-size: 0.94rem;
-    background: linear-gradient(90deg, rgba(20, 14, 12, 0.92), rgba(110, 28, 24, 0.55), rgba(20, 14, 12, 0.92)) !important;
-    border: 1px solid rgba(212, 175, 99, 0.55) !important;
-    border-radius: 2px;
-  }
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto;
+        width: 100%;
+        max-width: 320px;
+        min-width: 0;
+        height: 44px;
+        padding: 0 1rem;
+        font-size: 0.94rem;
+        background: linear-gradient(90deg, rgba(20, 14, 12, 0.92), rgba(110, 28, 24, 0.55), rgba(20, 14, 12, 0.92)) !important;
+        border: 1px solid rgba(212, 175, 99, 0.55) !important;
+        border-radius: 2px;
+    }
 }
 
 /* === Превращаем таблицу в компактные карточки на смартфонах (<= 720px) === */
 @media (max-width: 720px) {
-  .da-history-table,
-  .da-history-table tbody,
-  .da-history-table tr,
-  .da-history-table td {
-    display: block;
-    width: 100% !important;
-  }
+    .da-history-table,
+    .da-history-table tbody,
+    .da-history-table tr,
+    .da-history-table td {
+        display: block;
+        width: 100% !important;
+    }
 
-  .da-history-table thead {
-    display: none;
-  }
+    .da-history-table thead {
+        display: none;
+    }
 
     .da-history-table tr {
-    box-sizing: border-box;
-    margin-bottom: 0.75rem;
-    padding: 0.65rem 0.75rem;
-    background: rgba(14, 10, 9, 0.9);
-    border: 1px solid rgba(212, 175, 99, 0.32);
-    border-left: 3px solid var(--da-gold);
-  }
+        box-sizing: border-box;
+        margin-bottom: 0.75rem;
+        padding: 0.65rem 0.75rem;
+        background: rgba(14, 10, 9, 0.9);
+        border: 1px solid rgba(212, 175, 99, 0.32);
+        border-left: 3px solid var(--da-gold);
+    }
 
-  .da-history-table td code {
-    word-break: break-all;
-    text-align: right;
-  }
+    .da-history-table td code {
+        word-break: break-all;
+        text-align: right;
+    }
 
-  .da-history-table td {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.28rem 0;
-    border-bottom: 1px solid rgba(110, 85, 41, 0.16);
-    background: transparent !important;
-    white-space: normal;
-    text-align: right;
-  }
+    .da-history-table td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.28rem 0;
+        border-bottom: 1px solid rgba(110, 85, 41, 0.16);
+        background: transparent !important;
+        white-space: normal;
+        text-align: right;
+    }
 
-  .da-history-table td:last-child {
-    border-bottom: none;
-  }
+    .da-history-table td:last-child {
+        border-bottom: none;
+    }
 
-  .da-history-table td::before {
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--da-muted);
-    text-align: left;
-    flex-shrink: 0;
-  }
+    .da-history-table td::before {
+        content: attr(data-label);
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--da-muted);
+        text-align: left;
+        flex-shrink: 0;
+    }
 
-  .da-history-table td:nth-child(1)::before { content: "ID"; }
-  .da-history-table td:nth-child(2)::before { content: "Дата"; }
-  .da-history-table td:nth-child(3)::before { content: "Label"; }
-  .da-history-table td:nth-child(4)::before { content: "Cost / CD / Dmg"; }
-  .da-history-table td:nth-child(5)::before { content: "Лорность"; }
-  .da-history-table td:nth-child(6)::before { content: "Баланс"; }
-  .da-history-table td:nth-child(7)::before { content: "Топ прототип"; }
+    .da-history-table td:nth-child(1)::before {
+        content: "ID";
+    }
+
+    .da-history-table td:nth-child(2)::before {
+        content: "Дата";
+    }
+
+    .da-history-table td:nth-child(3)::before {
+        content: "Label";
+    }
+
+    .da-history-table td:nth-child(4)::before {
+        content: "Cost / CD / Dmg";
+    }
+
+    .da-history-table td:nth-child(5)::before {
+        content: "Лорность";
+    }
+
+    .da-history-table td:nth-child(6)::before {
+        content: "Баланс";
+    }
+
+    .da-history-table td:nth-child(7)::before {
+        content: "Топ прототип";
+    }
 }

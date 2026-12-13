@@ -67,14 +67,12 @@ function focusOnSchool(card) {
     const inspCol = document.getElementById("inspectorColumn");
     if (inspCol) inspCol.style.display = "flex";
     if (treeInspector) treeInspector.classList.remove("is-hidden");
-    if (inspectorHeaderTitle) inspectorHeaderTitle.textContent = "Инспектор умения";
+    if (inspectorHeaderTitle) inspectorHeaderTitle.textContent = tTree("tree_insp_title");
     if (inspectorToolbar) inspectorToolbar.style.display = "none";
 
     balanceResultBox.innerHTML = "";
     inspectorContent.innerHTML =
-        '<div class="text-da-muted small">' +
-        'Нажмите на любой узел способности в выбранной ветке, чтобы изучить его характеристики или открыть редактор.' +
-        '</div>';
+        `<div class="text-da-muted small">${tTree("tree_cam_pick_hint")}</div>`;
 
     const rightWrap = document.getElementById("rightModuleWrapper");
     if (rightWrap) rightWrap.style.display = "none";
@@ -124,7 +122,7 @@ async function requestExitTree() {
 
         const cleanup = (res) => {
             modal.style.display = "none";
-            cancelBtn.textContent = "Отмена";
+            cancelBtn.textContent = tTree("tree_modal_cancel");
             inputsEl.innerHTML = "";
             inputsEl.style.display = "none";
             okBtn.onclick = null;

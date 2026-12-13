@@ -14,8 +14,6 @@ COPY ml_api/ ./ml_api/
 COPY scripts/ ./scripts/
 COPY data/ ./data/
 
-RUN uv run --no-dev python -m scripts.train_models
-
 EXPOSE 8000
 
-CMD ["sh", "-c", "test -f /app/ml_api/models/balance_model.joblib || uv run --no-dev python -m scripts.train_models && uv run uvicorn ml_api.app:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "test -f /app/ml_api/models/balance_model.joblib || uv run --no-dev python -m scripts.train_models && uv run --no-dev uvicorn ml_api.app:app --host 0.0.0.0 --port 8000"]

@@ -1,71 +1,73 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="da-history-stage">
-  <div class="da-history-header">
-    <div class="d-flex align-items-center gap-2">
-      <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt="" class="da-header-crest">
-      <span class="da-title mb-0 da-history-title">{{ t('hist_title') }}</span>
-    </div>
-
-    <div class="d-flex gap-2">
-      <a href="{{ url_for('chat_page') }}" class="da-nav-btn">{{ t('hist_btn_chat') }}</a>
-      <a href="{{ url_for('tree_page') }}" class="da-nav-btn">{{ t('hist_btn_tree') }}</a>
-      <a href="{{ url_for('index') }}" class="da-nav-btn">{{ t('hist_btn_menu') }}</a>
-    </div>
-  </div>
-
-  <div class="da-history-frame">
-    <div class="da-frame-title">
-      <span>{{ t('hist_sub') }}</span>
-      <span class="small text-da-muted">{{ t('hist_count') }} {{ items|length }}</span>
-    </div>
-
-    <div class="da-history-scroll">
-      {% if items %}
-        <table class="da-history-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>{{ t('hist_col_date') }}</th>
-              <th>{{ t('hist_col_label') }}</th>
-              <th>{{ t('hist_col_stats') }}</th>
-              <th>{{ t('hist_col_lore') }}</th>
-              <th>{{ t('hist_col_balance') }}</th>
-              <th>{{ t('hist_col_proto') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for item in items %}
-              <tr>
-                <td class="text-da-muted">{{ item.id }}</td>
-                <td class="small text-da-muted text-nowrap">
-                  {{ item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '-' }}
-                </td>
-                <td class="text-gold">
-                  <code>{{ item.prediction.get('suggested_label', '-') }}</code>
-                </td>
-                <td class="small text-nowrap">
-                  {{ item.input_data.get('cost', 0) }} /
-                  {{ item.input_data.get('cooldown', 0) }}s /
-                  {{ item.input_data.get('damage_mult', 0) }}x
-                </td>
-                <td><strong>{{ (item.get_lore_score() * 100) | round(1) }}%</strong></td>
-                <td><span class="da-badge-verdict">{{ item.get_balance_verdict() }}</span></td>
-                <td class="small">
-                  {% set protos = item.get_prototypes() %}
-                  <code>{{ protos[0].get('label', '-') if protos else '-' }}</code>
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      {% else %}
-        <div class="text-center py-5 text-da-muted">
-          <div class="mb-3 da-history-empty-text">{{ t('hist_empty') }}</div>
-          <a href="{{ url_for('chat_page') }}" class="da-nav-btn">{{ t('hist_empty_btn') }}</a>
+    <div class="da-history-header">
+        <div class="d-flex align-items-center gap-2">
+            <img src="{{ url_for('static', filename='img/startmenu_I11B.png') }}" alt="" class="da-header-crest">
+            <span class="da-title mb-0 da-history-title">{{ t('hist_title') }}</span>
         </div>
-      {% endif %}
+
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('chat_page') }}" class="da-nav-btn">{{ t('hist_btn_chat') }}</a>
+            <a href="{{ url_for('tree_page') }}" class="da-nav-btn">{{ t('hist_btn_tree') }}</a>
+            <a href="{{ url_for('index') }}" class="da-nav-btn">{{ t('hist_btn_menu') }}</a>
+        </div>
     </div>
-  </div>
+
+    <div class="da-history-frame">
+        <div class="da-frame-title">
+            <span>{{ t('hist_sub') }}</span>
+            <span class="small text-da-muted">{{ t('hist_count') }} {{ items|length }}</span>
+        </div>
+
+        <div class="da-history-scroll">
+            {% if items %}
+            <table class="da-history-table">
+                <thead>
+                <tr>
+                    <th>#</th>
+                    <th>{{ t('hist_col_date') }}</th>
+                    <th>{{ t('hist_col_label') }}</th>
+                    <th>{{ t('hist_col_stats') }}</th>
+                    <th>{{ t('hist_col_lore') }}</th>
+                    <th>{{ t('hist_col_balance') }}</th>
+                    <th>{{ t('hist_col_proto') }}</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for item in items %}
+                <tr>
+                    <td class="text-da-muted" data-label="#">{{ item.id }}</td>
+                    <td class="small text-da-muted text-nowrap" data-label="{{ t('hist_col_date') }}">
+                        {{ item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '-' }}
+                    </td>
+                    <td class="text-gold" data-label="{{ t('hist_col_label') }}">
+                        <code>{{ item.prediction.get('suggested_label', '-') }}</code>
+                    </td>
+                    <td class="small text-nowrap" data-label="{{ t('hist_col_stats') }}">
+                        {{ item.input_data.get('cost', 0) }} /
+                        {{ item.input_data.get('cooldown', 0) }}s /
+                        {{ item.input_data.get('damage_mult', 0) }}x
+                    </td>
+                    <td data-label="{{ t('hist_col_lore') }}"><strong>{{ (item.get_lore_score() * 100) | round(1)
+                        }}%</strong></td>
+                    <td data-label="{{ t('hist_col_balance') }}"><span class="da-badge-verdict">{{ item.get_balance_verdict() }}</span>
+                    </td>
+                    <td class="small" data-label="{{ t('hist_col_proto') }}">
+                        {% set protos = item.get_prototypes() %}
+                        <code>{{ protos[0].get('label', '-') if protos else '-' }}</code>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <div class="da-history-empty-box">
+                <div class="mb-3 da-history-empty-text">{{ t('hist_empty') }}</div>
+                <a href="{{ url_for('chat_page') }}" class="da-nav-btn">{{ t('hist_empty_btn') }}</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
 </div>
 {% endblock %}
