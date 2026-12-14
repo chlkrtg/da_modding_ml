@@ -1,3 +1,7 @@
+![Python](https://img.shields.io/badge/python-3.11-blue)
+![Docker](https://img.shields.io/badge/docker-compose-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+
 ## Дисклеймер
 Dragon Age and all related materials are trademarks of Electronic Arts Inc. 
 This is a non-commercial fan-made tool created for educational and personal use. 
