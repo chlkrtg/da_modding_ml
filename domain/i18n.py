@@ -658,6 +658,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "err_403_badge": "Расколотая гора · 403",
         "err_403_heading": "Эта тропа ведёт в никуда",
         "err_403_desc": "Вы сошли с тракта у алтаря Флемет. Поспешите, пока Аша'белланар не вернулась в свои владения.",
+        "tree_exp_pack_erf": "Упаковать в .erf",
     },
     "en": {
         "site_title": "Dragon Age Modding ML Suite",
@@ -1310,6 +1311,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "err_403_badge": "Sundermount · 403",
         "err_403_heading": "This Path Leads Nowhere",
         "err_403_desc": "You have strayed from your path not far from Flemeth’s altar. Make haste, before Asha'bellanar returns to her domain.",
+        "tree_exp_pack_erf": "Pack into .erf",
     },
 }
 

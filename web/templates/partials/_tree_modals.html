@@ -97,7 +97,7 @@
                 <div class="da-export-card-head">
                     <label class="da-export-check-row mb-0">
                         <input type="checkbox" class="da-export-part" value="strings" checked>
-                        <span><strong>{{ active_module.uid.lower() }}_c_ru-ru.tlk / en-us.tlk + .xml</strong></span>
+                        <span><strong>{{ active_module.uid.lower() }}_c_ru-ru.tlk / en-us.tlk</strong></span>
                     </label>
                     <span class="da-export-path">core/data/*.tlk</span>
                 </div>
@@ -106,7 +106,13 @@
         </div>
 
         <div class="mb-3">
-            <label class="da-gothic-label">{{ t('tree_exp_strref_lbl') }}</label>
+            <div class="da-export-space-row">
+                <label class="da-gothic-label">{{ t('tree_exp_strref_lbl') }}</label>
+                <label class="da-export-check-row">
+                    <input type="checkbox" class="da-export-part" value="pack_erf" checked>
+                    <span>{{ t('tree_exp_pack_erf') }}</span>
+                </label>
+            </div>
             <select id="exportStrrefMode" class="da-gothic-select">
                 <option value="addon" selected>{{ t('tree_exp_strref_addon') }}</option>
                 <option value="patch">{{ t('tree_exp_strref_patch') }}</option>

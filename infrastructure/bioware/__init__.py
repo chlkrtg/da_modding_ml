@@ -33,6 +33,8 @@ from infrastructure.bioware.tlk import (
 )
 from infrastructure.bioware.uti import parse_uti_item
 
+from .erf import ErfArchive, ErfEntry, build_erf, build_erf_v2, build_erf_v3
+
 __all__ = [
     "ABI_BASE_GDA_COLUMNS",
     "DA2_SAVE_STAT_INDEX_MAP",
@@ -60,4 +62,9 @@ __all__ = [
     "read_gff4_bytes",
     "resolve_ability_passives",
     "read_tlk_bytes",
+    "ErfArchive",
+    "ErfEntry",
+    "build_erf",
+    "build_erf_v2",
+    "build_erf_v3",
 ]

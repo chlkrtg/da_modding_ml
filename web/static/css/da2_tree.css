@@ -710,6 +710,20 @@
     transform: scale(1) rotate(45deg);
 }
 
+.da-export-space-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+/* Убираем отступы и принудительную ширину 100%, если они заданы в базовых классах */
+.da-export-space-row .da-gothic-label,
+.da-export-space-row .da-export-check-row {
+  margin: 0;
+  width: auto;
+}
+
 .da-analogy-opts-row {
     display: flex;
     flex-direction: row;

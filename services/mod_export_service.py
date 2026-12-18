@@ -15,6 +15,7 @@ from infrastructure.bioware import (
     GUITYPES_GDA_COLUMNS,
     PASSIVE_ABILITIES_GDA_COLUMNS,
     PERSISTENT_GDA_COLUMNS,
+    build_erf,
     build_g2da_bytes,
     build_tlk_bytes,
     load_passive_abilities_map,
@@ -343,12 +344,6 @@ def build_module_export_files(
         strings_entries.append((desc_id, ab.description))
 
     if "strings" in selected_parts:
-        lines = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', "<tlk>"]
-        for sid, text_val in strings_entries:
-            lines.append(f'\t<string id="{sid}">{escape(text_val or "")}</string>')
-        lines.append("</tlk>\n")
-        files[f"strings_{uid}.xml"] = "\n".join(lines).encode("utf-8")
-
         tlk_bytes = build_tlk_bytes(strings_entries)
         uid_lower = uid.lower()
         files[f"{uid_lower}_c_ru-ru.tlk"] = tlk_bytes
@@ -507,6 +502,14 @@ def build_module_export_files(
         ]
         files["persistent.gda"] = build_g2da_bytes(PERSISTENT_GDA_COLUMNS, persistent_rows)
 
+    packable_exts = (".gda", ".tlk", ".dds", ".uti", ".anb", ".mmh", ".mao", ".ncs")
+    erf_payload = {k: v for k, v in files.items() if k.lower().endswith(packable_exts)}
+    if erf_payload and "pack_erf" in selected_parts:
+        mod_slug = uid.strip().lower()
+        files[f"{mod_slug}.erf"] = build_erf(erf_payload)
+        for packed_name in erf_payload:
+            files.pop(packed_name, None)
+
     return files
 
 
@@ -550,18 +553,21 @@ def _coerce_xls_cell(val: Any, col_type: str) -> Any:
 
 
 def pack_files_to_zip(files: dict[str, bytes], module_uid: str) -> bytes:
-    """Упаковывает файлы мода в каноничную структуру папок BioWare Addins/<uid>/."""
+    """Упаковывает файлы мода в структуру папок BioWare Addins/<uid>/."""
     buf = io.BytesIO()
     root = module_uid.strip()
+    is_packed_erf = any(k.lower().endswith(".erf") for k in files)
+
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for empty_dir in (
-            f"{root}/core/data/gda/",
-            f"{root}/core/data/icons/",
-            f"{root}/core/data/ncs and nss/",
-            f"{root}/core/data/uti/",
-            f"{root}/module/",
-        ):
-            zf.writestr(empty_dir, b"")
+        if not is_packed_erf:
+            for empty_dir in (
+                f"{root}/core/data/gda/",
+                f"{root}/core/data/icons/",
+                f"{root}/core/data/ncs and nss/",
+                f"{root}/core/data/uti/",
+                f"{root}/module/",
+            ):
+                zf.writestr(empty_dir, b"")
 
         for fname, content in files.items():
             if fname == "manifest.xml":

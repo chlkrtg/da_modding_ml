@@ -20,6 +20,8 @@ from domain.equipment import (
 from domain.i18n import get_translator
 from infrastructure.bioware import (
     DA2_SAVE_STAT_INDEX_MAP,
+    ErfArchive,
+    build_erf,
     load_tlk_strings,
     parse_uti_item,
     read_gda_to_dataframe,
@@ -569,28 +571,58 @@ def build_item_payload_from_uti(raw_bytes: bytes, fallback_tag: str = "") -> dic
 
 @lru_cache(maxsize=1)
 def _load_parsed_server_uti_catalog() -> list[dict[str, Any]]:
-    """Один раз парсит и кэширует все эталонные .uti/.xml из data/uti/ в памяти."""
+    """Один раз парсит и кэширует все эталонные .uti/.xml (включая вложенные в .erf) в памяти."""
     if not UTI_SERVER_DIR.exists():
         return []
 
+    sources: list[tuple[str, bytes]] = []
     uti_only = sorted(UTI_SERVER_DIR.rglob("*.uti"))
     uti_stems = {p.stem.lower() for p in uti_only}
     xml_only = [p for p in sorted(UTI_SERVER_DIR.rglob("*.xml")) if p.stem.lower() not in uti_stems]
-    uti_files = uti_only + xml_only
+
+    for fpath in uti_only + xml_only:
+        sources.append((fpath.name, fpath.read_bytes()))
+
+    for erf_path in sorted(UTI_SERVER_DIR.rglob("*.erf")) + sorted(UTI_SERVER_DIR.rglob("*.rim")):
+        try:
+            arc = ErfArchive.from_file(erf_path)
+            for entry_name in arc.list_files():
+                if entry_name.lower().endswith(".uti"):
+                    sources.append((Path(entry_name).name, arc.read_file(entry_name)))
+        except Exception:
+            continue
 
     catalog: list[dict[str, Any]] = []
     seen_tags: set[str] = set()
-    for fpath in uti_files:
+    for fname, raw_blob in sources:
         try:
-            item_data = build_item_payload_from_uti(fpath.read_bytes(), fpath.stem)
+            item_data = build_item_payload_from_uti(raw_blob, Path(fname).stem)
         except Exception:
             continue
         tag_val = str(item_data.get("item_tag") or "").strip()
         if not tag_val or tag_val in seen_tags:
             continue
         seen_tags.add(tag_val)
+        if fname.lower().endswith(".uti"):
+            item_data["_raw_uti_bytes"] = raw_blob
         catalog.append(item_data)
     return catalog
+
+
+def pack_server_uti_to_resources_erf(output_path: Path | None = None) -> bytes:
+    """Упаковывает все .uti из серверного каталога в бинарный контейнер resources.erf."""
+    catalog = _load_parsed_server_uti_catalog()
+    uti_entries: dict[str, bytes] = {}
+    for item_data in catalog:
+        raw_blob = item_data.get("_raw_uti_bytes")
+        if isinstance(raw_blob, bytes) and raw_blob:
+            tag_slug = str(item_data.get("item_tag") or "item").strip().lower()
+            uti_entries[f"{tag_slug}.uti"] = raw_blob
+    erf_bytes = build_erf(uti_entries)
+    if output_path is not None:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_bytes(erf_bytes)
+    return erf_bytes
 
 
 @lru_cache(maxsize=1)
@@ -678,10 +710,11 @@ def _run_uti_sync_for_user(
                 changed_count += 1
             continue
 
+        clean_item = {k: v for k, v in item_data.items() if not k.startswith("_")}
         new_item = EquipmentItemModel(
             user_id=user_id,
             class_restriction="all",
-            **item_data,
+            **clean_item,
         )
         new_models.append(new_item)
         existing_by_tag[tag_val] = new_item

@@ -145,7 +145,8 @@ def api_export_module(uid: str) -> Response | tuple[Response, int]:
     payload = request.get_json(silent=True) or {}
     parts = payload.get("parts") or []
     strref_mode = str(payload.get("strref_mode") or "addon").strip()
-    if not isinstance(parts, list) or not parts:
+    real_parts = [p for p in parts if str(p) != "pack_erf"]
+    if not isinstance(parts, list) or not real_parts:
         return jsonify({"error": "Выберите хотя бы один компонент для экспорта"}), 400
 
     try:
@@ -165,7 +166,7 @@ def api_export_module(uid: str) -> Response | tuple[Response, int]:
         fname, content = next(iter(files.items()))
         if fname.endswith(".xml"):
             mime = "application/xml"
-        elif fname.endswith(".gda"):
+        elif fname.endswith((".gda", ".erf")):
             mime = "application/octet-stream"
         else:
             mime = "application/vnd.ms-excel"
@@ -193,5 +194,24 @@ def api_export_module(uid: str) -> Response | tuple[Response, int]:
             "Content-Disposition": f"attachment; filename*=UTF-8''{encoded_zip}",
             "X-Export-Filename": encoded_zip,
             "X-Last-Exported-At": exported_str,
+        },
+    )
+
+
+@modules_bp.route(
+    "/api/modules/resources.erf", methods=["GET", "POST"], endpoint="api_export_resources_erf"
+)
+@login_required
+def api_export_resources_erf() -> Response:
+    """Упаковывает серверные .uti-шаблоны в единый контейнер resources.erf и отдаёт клиенту."""
+    from services.item_catalog_service import pack_server_uti_to_resources_erf
+
+    erf_bytes = pack_server_uti_to_resources_erf()
+    return Response(
+        erf_bytes,
+        mimetype="application/octet-stream",
+        headers={
+            "Content-Disposition": 'attachment; filename="resources.erf"',
+            "X-Export-Filename": "resources.erf",
         },
     )
