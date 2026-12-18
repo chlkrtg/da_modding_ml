@@ -1,3 +1,12 @@
+![Python](https://img.shields.io/badge/python-3.11-blue)
+![Docker](https://img.shields.io/badge/docker-compose-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+
+## Дисклеймер
+Dragon Age and all related materials are trademarks of Electronic Arts Inc. 
+This is a non-commercial fan-made tool created for educational and personal use. 
+We are not affiliated with EA or BioWare.
+
 # Dragon Age Modding ML Suite
 
 Полнофункциональная веб-платформа для анализа игровых механик, создания веток способностей, расчёта боевых характеристик персонажей и сборки модификаций для **Dragon Age II** с гибридным ИИ-ассистентом (**4 ML-модели `scikit-learn` + RAG по кодексу Тедаса + LLM Qwen 2.5**) и нативной поддержкой бинарных форматов движка Eclipse / Lycium (`.gda`, `.tlk`, `.uti`, `.das`, `.xls`, `.zip`).
